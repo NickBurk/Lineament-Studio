@@ -604,7 +604,7 @@ class Project:
                 ),
             )
             if slope is not None:
-                slope_method.validate_output(output)
+                slope_method.validate_output(output, cancelled=cancelled)
             if slope is None:
                 with rasterio.open(output, "r+") as dataset:
                     dataset.update_tags(tile_size=tile)

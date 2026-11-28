@@ -219,7 +219,7 @@ def run(
     notify(progress, 1.0)
 
 
-def validate_output(path):
+def validate_output(path, *, cancelled=lambda: False):
     """Verify the persisted internal mask and finite degree values in bounded windows."""
     import numpy as np
     from rasterio.enums import MaskFlags
@@ -228,6 +228,8 @@ def validate_output(path):
         if dataset.mask_flag_enums[0] != [MaskFlags.per_dataset]:
             raise ValueError("Slope requires an internal validity mask")
         for window in windows(dataset.width, dataset.height, 1024):
+            if cancelled():
+                raise Cancelled()
             values = dataset.read(1, window=window)
             valid = dataset.read_masks(1, window=window) != 0
             if (
