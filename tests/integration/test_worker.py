@@ -3,6 +3,7 @@
 from io import BytesIO
 import subprocess
 import sys
+import time
 from uuid import UUID, uuid4
 
 import numpy as np
@@ -15,8 +16,9 @@ from lineament_core.infrastructure.data.project import Project
 from lineament_core.lifecycle import ExitCode, JobLifecycle, JobState
 from lineament_core.science.hillshade import VERSION
 from lineament_core.wire import encode_command
-from lineament_core.wire import decode_version_offer
+from lineament_core.wire import Cancel, decode_version_offer
 from lineament_core.worker import serve
+from lineament_core.infrastructure.execution import Cancelled
 
 
 def test_worker_publishes_and_reopens_real_hillshade(tmp_path):
@@ -103,3 +105,45 @@ def test_worker_probe_and_malformed_request():
     )
     assert invalid.returncode == ExitCode.INVALID_REQUEST
     assert invalid.stdout == b""
+
+
+def test_invalid_control_aborts_before_publication(tmp_path, monkeypatch):
+    project = Project.create(tmp_path / "Проект")
+    project_id = UUID(project.snapshot()["project_id"])
+    project.close()
+    source_id = uuid4()
+    job = Job(
+        uuid4(),
+        ProjectRef(project_id),
+        AlgorithmRef("hillshade", VERSION),
+        {"source": SourceAssetRef(source_id)},
+        {"azimuth": 315, "altitude": 45, "z_factor": 1, "vertical_metres_per_unit": 1},
+        "standard",
+    )
+    monkeypatch.setattr(
+        Project,
+        "snapshot",
+        lambda self: {
+            "project_id": str(project_id),
+            "assets": [{"asset_id": str(source_id)}],
+        },
+    )
+    published = []
+
+    def wait_for_control(self, **kwargs):
+        for _ in range(200):
+            if kwargs["cancelled"]():
+                raise Cancelled()
+            time.sleep(0.005)
+        published.append(True)
+        return str(uuid4())
+
+    monkeypatch.setattr(Project, "register_result", wait_for_control)
+    for control in (encode_command(Cancel(uuid4())), b"{broken}\n"):
+        output = BytesIO()
+        status = serve(
+            tmp_path / "Проект", BytesIO(encode_command(job) + control), output
+        )
+        assert status is ExitCode.INVALID_REQUEST
+        assert not published
+        assert b'"type":"completed"' not in output.getvalue()

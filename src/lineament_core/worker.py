@@ -79,6 +79,7 @@ def serve(project_root: Path, source, target) -> ExitCode:
     lifecycle = JobLifecycle(job)
     lock = Lock()
     sequence = 0
+    invalid_control = False
 
     def emit(kind, data=None):
         nonlocal sequence
@@ -90,11 +91,11 @@ def serve(project_root: Path, source, target) -> ExitCode:
 
     def cancelled():
         with lock:
-            return lifecycle.state is JobState.CANCEL_REQUESTED
+            return invalid_control or lifecycle.state is JobState.CANCEL_REQUESTED
 
     def before_commit():
         with lock:
-            if lifecycle.state is JobState.CANCEL_REQUESTED:
+            if invalid_control or lifecycle.state is JobState.CANCEL_REQUESTED:
                 raise Cancelled()
             emit(EventKind.COMMIT_STARTED)
 
@@ -106,6 +107,7 @@ def serve(project_root: Path, source, target) -> ExitCode:
                 emit(EventKind.PROGRESS, min(99, int(fraction * 100)))
 
     def commands():
+        nonlocal invalid_control
         while True:
             try:
                 record = read_frame(source)
@@ -113,12 +115,15 @@ def serve(project_root: Path, source, target) -> ExitCode:
                     return
                 command = decode_command(record)
                 with lock:
-                    if isinstance(command, Cancel) and lifecycle.can_acknowledge_cancel(
-                        command
-                    ):
+                    if not isinstance(command, Cancel):
+                        invalid_control = True
+                        return
+                    if lifecycle.can_acknowledge_cancel(command):
                         emit(EventKind.CANCEL_REQUESTED)
             except (ContractError, OSError):
                 logging.getLogger(__name__).warning("Invalid Worker control record")
+                with lock:
+                    invalid_control = True
                 return
 
     with lock:
@@ -137,6 +142,8 @@ def serve(project_root: Path, source, target) -> ExitCode:
             on_commit_started=before_commit,
         )
         with lock:
+            if invalid_control:
+                return ExitCode.INVALID_REQUEST
             artifact = ArtifactRef(UUID(result_id), "raster")
             emit(EventKind.ARTIFACT_CREATED, artifact)
             emit(
@@ -146,6 +153,8 @@ def serve(project_root: Path, source, target) -> ExitCode:
         return ExitCode.COMPLETED
     except Cancelled:
         with lock:
+            if invalid_control:
+                return ExitCode.INVALID_REQUEST
             if lifecycle.state is JobState.RUNNING:
                 emit(EventKind.CANCEL_REQUESTED)
             emit(EventKind.CANCELLED)

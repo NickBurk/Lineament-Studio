@@ -5,6 +5,10 @@ offer. Run `python -m lineament_core.worker PROJECT_DIRECTORY` for one job. The
 controller passes the trusted project directory in argv, sends the existing Job
 JSONL record on stdin, and drains stdout events and stderr diagnostics separately.
 Further stdin records may request cancellation for the same job ID.
+An invalid control record stops active computation before publication with exit
+code 2 and no successful result event. Once publication has begun, storage may
+finish durably. A client treats the incomplete event stream as a transport
+failure and checks project recovery before retrying.
 
 The Worker currently accepts the registered `hillshade` algorithm at executable
 version 2.0.1 with one input slot `source`, resource profile `standard`, and
