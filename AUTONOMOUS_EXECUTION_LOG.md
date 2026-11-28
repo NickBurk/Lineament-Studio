@@ -22,3 +22,11 @@ CHAT01 authorized exact-SHA normal feature push verification in PR15 comments 72
 ## Scope and cancellation integration
 
 PR12 independently re-reviewed at 5701ad8062f061e1c2cf39cb0fe9c0986970c1f0 against b2f76d7. Both platforms passed push46119348198 and PR46119353478. Merged as 5580098303f1388d8ee7376117e5eb726433a5d5. A normal feature verification ref points to this exact combined SHA to obtain post-merge CI. PR14 final review accepted presentation scope at 0aa4ec0c731e1e45784c7b27c3e966d29da030ef, platform CI pending. Core-only194 and Qt5 passed locally. CCR005 Slope preimplementation matrix at dbc9aae43d9a2e4d65138fc9b25dcdffbc47ca34 awaits architecture review.
+
+## Current integration and Phase 3 gate
+
+CHAT01 verified combined SHA 5580098303f1388d8ee7376117e5eb726433a5d5 with Core CI run 46119538225 on Ubuntu and Windows. Each platform's JUnit has Core 195, Data 82, Science 34, GIS 13 and Integration 1, with zero failures, errors and skips.
+
+PR14 merged as 5c6aefda1f6095c37d8fc07d9c9c1ef95274ad49 after independent review of a822eec64428f53a57cd9ecb566bcc8c98131e41 and successful Push 46120118063 and PR 46120121900 CI on both platforms. The four candidate JUnit archives were inspected. Each has Core 195, Desktop 5, Data 82, Science 34, GIS 13 and Integration 1 with zero failures, errors and skips. Combined post-merge run 46154977427 is in progress and must be inspected before accepting this integration revision.
+
+CCR-005 at f605f895fcc9df68d21fc9393248d1171c67f518 was independently approved as an architecture proposal. PR16 is Draft. The Slope implementation is being synchronized to the current integrated SHA. Production tests and code review remain required before merging it.
