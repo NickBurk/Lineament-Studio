@@ -1,6 +1,6 @@
 # Slope 1.0.0 implementation contract
 
-Architecture review pending. Implementation base 5580098303f1388d8ee7376117e5eb726433a5d5 includes accepted Phase 3 scope, preflight cancellation coverage and verified hardening d958322bdc95e51001a6d6d037d736c0a391a272. CHAT01 confirmed both platforms and JUnit for the combined base in run 46119538225. This document is a proposal for exact-head architecture acceptance.
+CCR-005 independently accepted at f605f895fcc9df68d21fc9393248d1171c67f518, as relayed by Agent01. Implementation review pending. Implementation base 5580098303f1388d8ee7376117e5eb726433a5d5 includes accepted Phase 3 scope, preflight cancellation coverage and verified hardening d958322bdc95e51001a6d6d037d736c0a391a272. CHAT01 confirmed both platforms and JUnit for the combined base in run 46119538225. This document is a proposal for exact-head architecture acceptance.
 
 ## Proposed CCR-005
 
@@ -27,3 +27,15 @@ p_raw increases right/column and q_raw increases down/row. Both divide weighted 
 | Resources | Explicit working-set estimate and runtime/peak RSS/temp disk/cancel measurements on 1k/5k/10k/20k fixtures, recorded per actual execution. |
 
 OQ-20 and OQ-31 remain open for broader scientific and resource acceptance. This proposal covers Slope only.
+
+
+## Initial implementation evidence
+
+Implementation synchronized with integration 5c6aefda1f6095c37d8fc07d9c9c1ef95274ad49.
+CPython 3.11 local command `uv run --locked pytest --ignore=tests/desktop -q`
+passed 229 tests, including 34 Slope tests. Ruff lint and format passed.
+Analytic planes include rotated/skewed grids, metre/foot conversions and large offsets.
+Partial 1024 tile boundaries, scalar Horn checks, internal mask, explicit units,
+provenance rejection, cancellation and fresh-process project reopen are covered.
+Slope default memory admission is 6 GiB and bounds individual tiles conservatively.
+Windows CI and 1k/5k/10k/20k resource benchmarks remain pending. OQ-20/OQ-31 remain OPEN.

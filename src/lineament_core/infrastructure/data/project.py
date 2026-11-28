@@ -530,9 +530,10 @@ class Project:
         *,
         source_id,
         job_id,
-        light,
+        light=None,
+        slope=None,
         band=1,
-        tile=512,
+        tile=None,
         cancelled=lambda: False,
         progress=lambda fraction: None,
     ):
@@ -549,10 +550,24 @@ class Project:
             run,
         )
 
+        from lineament_core.science import slope as slope_method
+
         identity(source_id)
         identity(job_id)
-        if type(light) is not Illumination:
-            raise ProjectError("Expected normalized Hillshade parameters")
+        if (light is None) == (slope is None):
+            raise ProjectError("Select exactly one algorithm parameter object")
+        algorithm = "slope" if slope is not None else "hillshade"
+        parameters = slope if slope is not None else light
+        expected_type = (
+            slope_method.SlopeParameters if slope is not None else Illumination
+        )
+        if type(parameters) is not expected_type:
+            raise ProjectError("Expected normalized algorithm parameters")
+        tile = (1024 if slope is not None else 512) if tile is None else tile
+        if type(tile) is not int or tile <= 0:
+            raise ProjectError("Tile size must be a positive integer")
+        if slope is not None:
+            VERSION, run = slope_method.VERSION, slope_method.run
         with self._access() as (_, _, project):
             asset = self._find_asset(project, source_id)
             original = self._asset_path(asset)
@@ -572,13 +587,15 @@ class Project:
             source = raster_metadata(
                 inspect_dem(snapshot, band=band, cancelled=cancelled)
             )
-            if not source["vertical_unit"]:
+            if slope is not None:
+                source["vertical_unit"] = slope.resolve_unit(source["vertical_unit"])
+            elif not source["vertical_unit"]:
                 source["vertical_unit"] = "explicit metres-per-unit"
             output = Path(tmp) / "hillshade.tif"
             run(
                 snapshot,
                 output,
-                light,
+                parameters,
                 band=band,
                 tile=tile,
                 cancelled=cancelled,
@@ -586,6 +603,11 @@ class Project:
                     notify(progress, fraction) if fraction < 1 else None
                 ),
             )
+            if slope is not None:
+                slope_method.validate_output(output)
+            if slope is None:
+                with rasterio.open(output, "r+") as dataset:
+                    dataset.update_tags(tile_size=tile)
             if digest_file(snapshot, cancelled) != asset["checksum"]:
                 raise ProjectError("Input snapshot changed during processing")
             digest = digest_file(output, cancelled)
@@ -597,9 +619,11 @@ class Project:
                 source=source,
                 band=band,
                 created_at=now(),
-                algorithm="hillshade",
+                algorithm=algorithm,
                 algorithm_version=VERSION,
-                parameters=asdict(light),
+                parameters=slope.provenance(tile)
+                if slope is not None
+                else asdict(light),
                 output=raster_metadata(inspect_dem(output, cancelled=cancelled)),
                 output_checksum=digest,
                 dependencies=dict(
