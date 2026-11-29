@@ -84,7 +84,7 @@ class ProjectController(QObject):
     def _start(self, kind, root, source=None, mode=None):
         if self._process is not None or self.window._busy:
             raise RuntimeError("Another operation is active")
-        self.window.show_busy(kind)
+        self.window.show_busy(self.window.text[kind])
         self._operation_context = (kind, root)
         self._future = self._pool.submit(_project_operation, kind, root, source, mode)
         self._poll.start()
@@ -131,7 +131,7 @@ class ProjectController(QObject):
         for result in snapshot["results"]:
             info = result["provenance"]["output"]
             layers.append(
-                self._display(result["provenance"]["algorithm"].title(), info)
+                self._display(self.window.text[result["provenance"]["algorithm"]], info)
             )
             rasters.append(
                 RasterLayer(
@@ -226,7 +226,7 @@ class ProjectController(QObject):
         program, *args = self._worker_command
         process.setProgram(str(program))
         process.setArguments([*map(str, args), str(self.root)])
-        self.window.show_busy("Starting Worker")
+        self.window.show_busy(self.window.text["starting_worker"])
         process.start()
 
     def _run_from_view(self):
@@ -265,7 +265,7 @@ class ProjectController(QObject):
             self._process.deleteLater()
             self._process = None
             self.window.show_transport_failure(
-                "Worker failed to start", process_exited=True
+                self.window.text["worker_failed_start"], process_exited=True
             )
         else:
             self.window.show_problem(f"Worker process error: {error}")
@@ -290,7 +290,7 @@ class ProjectController(QObject):
 
     def _new_dialog(self):
         path = QFileDialog.getSaveFileName(
-            self.window, "New project", "", "Project (*.lspx)"
+            self.window, self.window.text["new"], "", "Project (*.lspx)"
         )[0]
         if path:
             location = Path(path)
@@ -298,21 +298,21 @@ class ProjectController(QObject):
 
     def _open_dialog(self):
         path = QFileDialog.getOpenFileName(
-            self.window, "Open project", "", "Project (*.lspx)"
+            self.window, self.window.text["open"], "", "Project (*.lspx)"
         )[0]
         if path:
             self.open_project(Path(path).parent)
 
     def _import_dialog(self):
         path = QFileDialog.getOpenFileName(
-            self.window, "Import DEM", "", "GeoTIFF (*.tif *.tiff)"
+            self.window, self.window.text["import"], "", "GeoTIFF (*.tif *.tiff)"
         )[0]
         if not path:
             return
         choice = QMessageBox.question(
             self.window,
-            "Import DEM",
-            "Copy DEM into the project?",
+            self.window.text["import"],
+            self.window.text["copy_question"],
             QMessageBox.StandardButton.Yes
             | QMessageBox.StandardButton.No
             | QMessageBox.StandardButton.Cancel,
@@ -322,3 +322,19 @@ class ProjectController(QObject):
                 path,
                 "copy" if choice is QMessageBox.StandardButton.Yes else "reference",
             )
+
+    def shutdown(self) -> None:
+        """Reap the Worker and finish outstanding project IO before application exit."""
+        self._poll.stop()
+        if self._process is not None:
+            if (
+                self._lifecycle is not None
+                and self._lifecycle.state is JobState.RUNNING
+            ):
+                self.cancel()
+            self._process.closeWriteChannel()
+            if not self._process.waitForFinished(5000):
+                self._process.kill()
+                self._process.waitForFinished(5000)
+        self._pool.shutdown(wait=True, cancel_futures=False)
+        self.map.shutdown()

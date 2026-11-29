@@ -254,3 +254,9 @@ class MapCanvas(QGraphicsView):
         self._poll.stop()
         self.set_layers(())
         super().closeEvent(event)
+
+    def shutdown(self):
+        self._timer.stop()
+        self._poll.stop()
+        self._pool.shutdown(wait=True, cancel_futures=False)
+        self.set_layers(())

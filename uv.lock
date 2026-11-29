@@ -104,6 +104,13 @@ version = "0.1.0"
 source = { editable = "." }
 default-groups = ["dev", "gis"]
 
+[package.optional-dependencies]
+desktop = [
+    { name = "numpy" },
+    { name = "pyside6" },
+    { name = "rasterio" },
+]
+
 [package.dev-dependencies]
 desktop = [
     { name = "pyside6" },
@@ -119,6 +126,12 @@ gis = [
 ]
 
 [package.metadata]
+requires-dist = [
+    { name = "numpy", marker = "extra == 'desktop'", specifier = "==2.4.6" },
+    { name = "pyside6", marker = "extra == 'desktop'", specifier = "==6.10.2" },
+    { name = "rasterio", marker = "extra == 'desktop'", specifier = "==1.4.4" },
+]
+provides-extras = ["desktop"]
 
 [package.metadata.requires-dev]
 desktop = [{ name = "pyside6", specifier = "==6.10.2" }]

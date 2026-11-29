@@ -10,10 +10,10 @@ Lineament Studio предназначен для обнаружения и ан�
 
 ## Project status
 
-Phase 1 Core Contracts интегрирована. Restricted Phase 2–3 development vertical slice
-принята в `integration/phase-2-3-baseline` на `f7a52f7dd5d96b89ccdd34bf1b820e66a3bd483a`.
-Реализованы backend Project Storage и Horn Hillshade; GUI и Detection пока отсутствуют.
-PR #9 остаётся OPEN / DRAFT / NOT MERGED. Hardening проходит отдельное ревью.
+Phase 1 Core Contracts интегрирована. Проверенный Phase 2–3 baseline —
+`a29dcba4ba1170663ddff366feb067ac232d6a02`. Реализованы Project Storage,
+Horn Hillshade и Slope. Worker integration и Desktop controller/canvas проходят
+отдельные PR и обязательные проверки; Detection пока отсутствует.
 
 Development acceptance не означает полную продуктовую приёмку Phase 2–3.
 Открыты power-loss durability, миграции/rollback, standalone Windows GIS Bundle,
@@ -70,3 +70,9 @@ QT_QPA_PLATFORM=offscreen uv run --locked --group desktop pytest tests/desktop
 ```
 
 On PowerShell set `$env:QT_QPA_PLATFORM="offscreen"` before the same uv command.
+
+For the proposed Desktop application, run `uv run --locked --group desktop
+lineament-studio` from the checkout. A built wheel must be installed with its
+published desktop extra (`lineament-core[desktop]`); a base Core-only install
+does not contain Qt/GIS runtime dependencies. The first Windows bundle and
+offline acceptance are still pending.
