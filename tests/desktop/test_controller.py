@@ -89,7 +89,12 @@ def test_project_import_slope_close_reopen(tmp_path):
     _until(lambda: not reopened._busy)
     assert reopened.layers.topLevelItemCount() == 4
     assert len(second.snapshot["results"]) == 3
-    params = second.snapshot["results"][-1]["provenance"]["parameters"]
+    (provenance,) = (
+        item["provenance"]
+        for item in second.snapshot["results"]
+        if item["provenance"]["algorithm"] == "multidirectional_hillshade"
+    )
+    params = provenance["parameters"]
     assert params["method"] == "weighted-lambertian-average"
     assert params["azimuths"] == list(range(0, 360, 45))
     assert params["tile_size"] == 3
