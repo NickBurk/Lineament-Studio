@@ -536,6 +536,7 @@ class Project:
         tile=None,
         cancelled=lambda: False,
         progress=lambda fraction: None,
+        on_commit_started=lambda: None,
     ):
         """Compute and publish Hillshade from a verified private byte snapshot."""
         from dataclasses import asdict
@@ -648,6 +649,7 @@ class Project:
                     self._verify_source(current, cancelled=cancelled)
                     self.checkpoint("before_commit_boundary")
                     check_cancelled(cancelled)
+                    on_commit_started()
 
                 key = str(uuid4())
                 self._publish(
