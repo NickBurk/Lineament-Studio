@@ -121,3 +121,25 @@ def hough_pixel_segments(edge_map, *, rho, theta, votes, min_length, max_gap):
             if start != end:
                 segments.add((start, end))
     return tuple(sorted(segments))
+
+
+def projected_segments(segments, transform, *, horizontal_metres_per_unit):
+    """Map pixel centers to projected coordinates with axial grid bearing."""
+    if not math.isfinite(horizontal_metres_per_unit) or horizontal_metres_per_unit <= 0:
+        raise ValueError(
+            "Projected segments require positive horizontal metres per unit"
+        )
+    if not all(map(math.isfinite, transform[:6])) or not (
+        math.isfinite(transform.determinant) and transform.determinant != 0
+    ):
+        raise ValueError("Projected segments require an invertible finite affine")
+    for start, end in segments:
+        x1, y1 = transform * (start[0] + 0.5, start[1] + 0.5)
+        x2, y2 = transform * (end[0] + 0.5, end[1] + 0.5)
+        dx = transform.a * (end[0] - start[0]) + transform.b * (end[1] - start[1])
+        dy = transform.d * (end[0] - start[0]) + transform.e * (end[1] - start[1])
+        yield (
+            ((x1, y1), (x2, y2)),
+            math.hypot(dx, dy) * horizontal_metres_per_unit,
+            math.degrees(math.atan2(dx, dy)) % 180,
+        )

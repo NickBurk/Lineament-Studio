@@ -4,8 +4,14 @@ import math
 
 import numpy as np
 import pytest
+from affine import Affine
 
-from lineament_core.science.canny import edges, hough_pixel_segments, percentile_edges
+from lineament_core.science.canny import (
+    edges,
+    hough_pixel_segments,
+    percentile_edges,
+    projected_segments,
+)
 
 
 def test_step_localizes_one_vertical_edge():
@@ -57,3 +63,13 @@ def test_canny_to_hough_vertical_segment():
     (x1, y1), (x2, y2) = segments[0]
     assert x1 == x2 and x1 in (31, 32)
     assert y2 - y1 >= 40
+
+
+def test_project_segment_uses_pixel_centers_and_affine_axes():
+    transform = Affine(2, 1, 100, 1, -3, 200)
+    ((geometry, length, bearing),) = projected_segments(
+        (((2, 3), (2, 7)),), transform, horizontal_metres_per_unit=0.3048
+    )
+    assert geometry == ((108.5, 192.0), (112.5, 180.0))
+    assert length == pytest.approx(math.hypot(4, 12) * 0.3048)
+    assert bearing == pytest.approx(180 - math.degrees(math.atan(1 / 3)))
