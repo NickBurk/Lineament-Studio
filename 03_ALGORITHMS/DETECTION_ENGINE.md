@@ -25,3 +25,18 @@ Canny/LoG — edge detectors; LSD/EDLines/Hough — line extraction. Неско�
 
 ## Preview
 Preview Grid выполняется на выбранном репрезентативном окне, показывает вход, результат, число линий и метрики. Preview не должен незаметно использовать иной pipeline, чем полный запуск.
+
+### DET-001 absolute threshold window profile
+
+`lineament_core.science.canny.edges` accepts a complete valid uint8 grayscale
+window. Gaussian sigma is in pixels. Thresholds are in OpenCV gradient units
+for the selected Sobel aperture and L1/L2 norm. Edges are a boolean array on
+the same pixel grid. Gaussian smoothing uses a reflected border. OpenCV Canny
+applies gradient suppression and hysteresis to the complete window. Splitting
+the input into independent tiles can break hysteresis connectivity. This
+profile provides no equivalent tiled execution.
+
+The synthetic step fixture checks localization within one pixel of the step
+and the constant fixture checks an empty edge map. Raster normalization,
+NoData handling, percentile thresholds and vector extraction are separate
+parts of the DET-001 vertical slice.
