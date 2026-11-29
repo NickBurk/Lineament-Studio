@@ -14,7 +14,8 @@ from lineament_core.science.hillshade import (
 def test_weighted_scalar_oracle_on_rotated_mixed_unit_plane():
     transform = Affine(2, 1, 0, 1, -3, 0)
     rows, cols = np.indices((7, 8))
-    x, y = transform * (cols, rows)
+    x = transform.a * cols + transform.b * rows
+    y = transform.d * cols + transform.e * rows
     data = np.ma.array(2 * x - y + 200, mask=False)
     light = MultidirectionalIllumination(0.5, (0, 90, 270), (1, 3, 2))
     result = shade(data, transform, 2, light)
