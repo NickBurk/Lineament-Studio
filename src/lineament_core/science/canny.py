@@ -41,9 +41,9 @@ def _detect(image, sigma, low, high, aperture, l2_gradient, percentile):
         type(x) in (int, float) and math.isfinite(x) for x in (sigma, low, high)
     ):
         raise ValueError("Canny sigma and thresholds must be finite numbers")
-    if not 0 < sigma <= max(image.shape) or not 0 <= low < high:
+    if not 0 < sigma <= min(max(image.shape), 64) or not 0 <= low < high:
         raise ValueError(
-            "Canny requires sigma in (0, longest image side] and 0 <= low < high"
+            "Canny requires sigma in (0, min(64, longest image side)] and 0 <= low < high"
         )
     if type(aperture) is not int or aperture not in (3, 5, 7):
         raise ValueError("Canny aperture must be 3, 5 or 7")
@@ -106,6 +106,16 @@ def hough_pixel_segments(edge_map, *, rho, theta, votes, min_length, max_gap):
         raise ValueError("Invalid Hough resolution, length or gap")
     if type(votes) is not int or not 1 <= votes <= 2**31 - 1:
         raise ValueError("Hough votes must be a positive 32-bit integer")
+    if max(min_length, max_gap) > 2**31 - 1:
+        raise ValueError("Hough length and gap exceed the integer range")
+    angle_bins = math.pi / theta
+    distance_bins = (2 * sum(edge_map.shape) + 1) / rho
+    if (
+        not math.isfinite(angle_bins)
+        or not math.isfinite(distance_bins)
+        or (angle_bins + 1) * (distance_bins + 1) > 4_000_000
+    ):
+        raise ValueError("Hough accumulator exceeds the window profile budget")
     lines = cv2.HoughLinesP(
         edge_map.astype(np.uint8),
         rho,

@@ -73,3 +73,15 @@ def test_project_segment_uses_pixel_centers_and_affine_axes():
     assert geometry == ((108.5, 192.0), (112.5, 180.0))
     assert length == pytest.approx(math.hypot(4, 12) * 0.3048)
     assert bearing == pytest.approx(180 - math.degrees(math.atan(1 / 3)))
+
+
+def test_hough_rejects_oversized_accumulator():
+    with pytest.raises(ValueError, match="accumulator"):
+        hough_pixel_segments(
+            np.zeros((32, 32), dtype=bool),
+            rho=1e-12,
+            theta=1e-12,
+            votes=5,
+            min_length=10,
+            max_gap=1,
+        )

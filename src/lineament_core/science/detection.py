@@ -107,12 +107,14 @@ def export_window_geojson(result, destination):
     from dataclasses import asdict
     from pathlib import Path
 
+    from rasterio import Env
     from rasterio.warp import transform
 
     features = []
     for index, (geometry, length, bearing) in enumerate(result.segments, 1):
         x, y = zip(*geometry, strict=True)
-        longitude, latitude = transform(result.crs_wkt, "EPSG:4326", x, y)
+        with Env(PROJ_NETWORK="OFF"):
+            longitude, latitude = transform(result.crs_wkt, "EPSG:4326", x, y)
         features.append(
             {
                 "type": "Feature",
