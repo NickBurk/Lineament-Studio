@@ -84,7 +84,7 @@ CREATE TABLE pending(slot INTEGER PRIMARY KEY CHECK(slot=1), publication_id TEXT
 CREATE TABLE receipts(publication_id TEXT PRIMARY KEY, relink_json TEXT,
                       result_id TEXT UNIQUE REFERENCES results(id));
 CREATE TABLE migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
-PRAGMA user_version=2;
+
 """
 
 
@@ -136,6 +136,7 @@ class Project:
             write(stage / "project.lspx", manifest)
             with closing(connect(stage / "project.sqlite", create=True)) as db, db:
                 db.executescript(DDL)
+                db.execute(f"PRAGMA user_version={int(SCHEMA)}")
                 db.execute(
                     "INSERT INTO project VALUES(?,?)", (project["project_id"], manifest)
                 )
@@ -168,7 +169,9 @@ class Project:
             for suffix in ("-wal", "-shm", "-journal"):
                 internal(self.root, "project.sqlite" + suffix)
             with closing(connect(catalog)) as db:
-                if db.execute("PRAGMA user_version").fetchone() != (int(SCHEMA),):
+                if db.execute("PRAGMA user_version").fetchone() != (
+                    int(project["schema_version"]),
+                ):
                     raise ProjectError("Unsupported catalog version")
                 row = db.execute("SELECT id, manifest FROM project").fetchall()
                 if len(row) != 1 or row[0][0] != project["project_id"]:
@@ -210,6 +213,7 @@ class Project:
         new = decode(after, self.root)
         if (
             old["project_id"] != new["project_id"]
+            or old["schema_version"] != new["schema_version"]
             or indexed != before
             or current not in (before, after)
         ):

@@ -77,7 +77,7 @@ def test_unsupported_manifest_is_preserved(tmp_path):
     Project.create(root)
     path = root / "project.lspx"
     payload = path.read_bytes().replace(
-        b'"format_version":"1.1"', b'"format_version":"9.0"'
+        b'"format_version":"2.0"', b'"format_version":"9.0"'
     )
     path.write_bytes(payload)
     with pytest.raises(ProjectError, match="Unsupported"):
@@ -137,3 +137,32 @@ def test_no_space_leaves_old_manifest(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="disk space"):
         project.add_dem(source, "copy", lambda _: {})
     assert Project.open(root).snapshot()["assets"] == []
+
+
+def test_supported_legacy_pair_opens_without_upgrade(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    root = tmp_path / "legacy"
+    Project.create(root).close()
+    path = root / "project.lspx"
+    legacy = (
+        path.read_bytes()
+        .replace(b'"format_version":"2.0"', b'"format_version":"1.1"')
+        .replace(b'"schema_version":"3"', b'"schema_version":"2"')
+    )
+    path.write_bytes(legacy)
+    with closing(sqlite3.connect(root / "project.sqlite")) as db, db:
+        db.execute("UPDATE project SET manifest=?", (legacy,))
+        db.execute("UPDATE migrations SET version=2")
+        db.execute("PRAGMA user_version=2")
+    project = Project.open(root)
+    assert project.snapshot()["schema_version"] == "2"
+    project.close()
+    assert path.read_bytes() == legacy
+    with closing(sqlite3.connect(root / "project.sqlite")) as db, db:
+        assert db.execute("PRAGMA user_version").fetchone() == (2,)
+        db.execute("PRAGMA user_version=3")
+    with pytest.raises(ProjectError, match="Unsupported catalog version"):
+        Project.open(root)
+    assert path.read_bytes() == legacy

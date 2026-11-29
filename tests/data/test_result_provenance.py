@@ -375,7 +375,7 @@ def test_legacy_manifest_is_rejected_without_rewrite(tmp_path):
     Project.create(root)
     manifest = root / "project.lspx"
     legacy = manifest.read_bytes().replace(
-        b'"format_version":"1.1"', b'"format_version":"1.0"'
+        b'"format_version":"2.0"', b'"format_version":"1.0"'
     )
     manifest.write_bytes(legacy)
     with pytest.raises(ProjectError, match="Unsupported"):

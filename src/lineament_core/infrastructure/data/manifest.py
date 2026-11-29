@@ -14,8 +14,10 @@ class ProjectError(ValueError):
 
 LIMIT = 8 * 1024 * 1024
 FORMAT = "org.lineament-studio.project"
-VERSION = "1.1"
-SCHEMA = "2"
+VERSION = "2.0"
+SCHEMA = "3"
+LEGACY_VERSION = "1.1"
+LEGACY_SCHEMA = "2"
 DIRECTORIES = (
     "inputs/dem",
     "inputs/geology",
@@ -109,11 +111,10 @@ def decode(raw: bytes, root: Path) -> dict:
         value = json.loads(raw.decode("utf-8"), object_pairs_hook=_object)
         if type(value) is not dict or value.keys() != FIELDS:
             raise ProjectError("Unknown or missing manifest fields")
-        if (value["format_id"], value["format_version"], value["schema_version"]) != (
-            FORMAT,
-            VERSION,
-            SCHEMA,
-        ):
+        if value["format_id"] != FORMAT or (
+            value["format_version"],
+            value["schema_version"],
+        ) not in ((VERSION, SCHEMA), (LEGACY_VERSION, LEGACY_SCHEMA)):
             raise ProjectError("Unsupported project format or catalog schema")
         identity(value["project_id"])
         if (
