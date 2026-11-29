@@ -116,6 +116,8 @@ default-groups = ["detection", "dev", "gis"]
 [package.optional-dependencies]
 desktop = [
     { name = "numpy" },
+    { name = "opencv-python-headless" },
+    { name = "pyogrio" },
     { name = "pyside6" },
     { name = "rasterio" },
 ]
@@ -144,6 +146,8 @@ gis = [
 [package.metadata]
 requires-dist = [
     { name = "numpy", marker = "extra == 'desktop'", specifier = "==2.4.6" },
+    { name = "opencv-python-headless", marker = "extra == 'desktop'", specifier = "==4.14.0.94" },
+    { name = "pyogrio", marker = "extra == 'desktop'", specifier = "==0.13.0" },
     { name = "pyside6", marker = "extra == 'desktop'", specifier = "==6.10.2" },
     { name = "rasterio", marker = "extra == 'desktop'", specifier = "==1.4.4" },
 ]

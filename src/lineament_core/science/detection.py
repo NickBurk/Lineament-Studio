@@ -202,3 +202,41 @@ def export_window_geojson(result, destination):
         staged = Path(folder) / "detection.geojson"
         staged.write_text(json.dumps(collection, allow_nan=False), encoding="utf-8")
         os.link(staged, destination)
+
+
+def export_project_detection(root, result_id, destination):
+    """Export a checked persisted detection result using its original provenance."""
+    from pathlib import Path
+
+    from lineament_core.infrastructure.data.project import Project
+    from lineament_core.infrastructure.gis.vector import read_candidate_lines
+
+    project = Project.open(root)
+    try:
+        item = next(
+            (item for item in project.snapshot()["results"] if item["id"] == result_id),
+            None,
+        )
+        if item is None or item["provenance"]["algorithm"] != DESCRIPTOR.algorithm.id:
+            raise ValueError("Select a published detection result")
+        provenance = item["provenance"]
+        options = provenance["parameters"]
+        crs, segments = read_candidate_lines(Path(root) / item["path"])
+        evidence = options["thresholds"]
+        export_window_geojson(
+            WindowDetection(
+                crs,
+                options["elevation_min"],
+                options["elevation_max"],
+                PercentileEvidence(**evidence) if evidence is not None else None,
+                segments,
+                provenance["band"],
+                tuple(options["window"]),
+                tuple(options["canny"].items()),
+                tuple(options["hough"].items()),
+                provenance["dependencies"]["opencv"],
+            ),
+            destination,
+        )
+    finally:
+        project.close()

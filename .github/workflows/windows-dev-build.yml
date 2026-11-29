@@ -34,7 +34,7 @@ jobs:
         run: >-
           uv run --locked --group desktop --group build pyinstaller
           --noconfirm --clean --onedir --console --name LineamentStudio
-          --collect-all rasterio --collect-all PySide6
+          --collect-all rasterio --collect-all PySide6 --collect-all pyogrio
           packaging/launch.py
       - name: Smoke copied bundle outside checkout
         shell: pwsh

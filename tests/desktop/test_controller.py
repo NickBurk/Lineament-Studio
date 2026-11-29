@@ -134,3 +134,63 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
     assert controller._process is None
     assert window.close()
     app.processEvents()
+
+
+def test_detection_map_visibility_export_and_reopen(tmp_path):
+    import json
+
+    from PySide6.QtCore import Qt
+
+    app = QApplication.instance() or QApplication([])
+    source = tmp_path / "step.tif"
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=64,
+        height=48,
+        count=1,
+        dtype="uint8",
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dataset:
+        values = np.zeros((48, 64), dtype="uint8")
+        values[:, 32:] = 200
+        dataset.write(values, 1)
+    root = tmp_path / "project"
+    window = ProjectWindow("en")
+    controller = ProjectController(window)
+    controller.new_project(root)
+    _until(lambda: not window._busy)
+    controller.import_dem(source, "copy")
+    _until(lambda: not window._busy)
+    window.algorithm.setCurrentIndex(window.algorithm.findData("canny_hough"))
+    controller.run_selected()
+    _until(lambda: not window._busy)
+    (result,) = controller.snapshot["results"]
+    assert result["provenance"]["output"]["feature_count"] == 1
+    assert window.close()
+    app.processEvents()
+    reopened = ProjectWindow("en")
+    second = ProjectController(reopened)
+    second.open_project(root)
+    _until(lambda: not reopened._busy)
+    _until(
+        lambda: (
+            len(second.map._items) == 2 and not second.map._items[1].path().isEmpty()
+        )
+    )
+    vector = reopened.layers.topLevelItem(1)
+    vector.setCheckState(0, Qt.CheckState.Unchecked)
+    assert not second.map._items[1].isVisible()
+    vector.setCheckState(0, Qt.CheckState.Checked)
+    assert second.map._items[1].isVisible()
+    reopened.layers.setCurrentItem(vector)
+    assert reopened.actions["export"].isEnabled()
+    destination = tmp_path / "lines.geojson"
+    second.export_selected(destination)
+    _until(lambda: not reopened._busy)
+    (feature,) = json.loads(destination.read_text(encoding="utf-8"))["features"]
+    assert feature["geometry"]["type"] == "LineString"
+    assert feature["properties"]["length_m"] >= 40
+    assert reopened.close()

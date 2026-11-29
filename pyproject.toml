@@ -10,7 +10,7 @@ requires-python = ">=3.11,<3.12"
 dependencies = []
 
 [project.optional-dependencies]
-desktop = ["numpy==2.4.6", "pyside6==6.10.2", "rasterio==1.4.4"]
+desktop = ["numpy==2.4.6", "pyside6==6.10.2", "rasterio==1.4.4", "opencv-python-headless==4.14.0.94", "pyogrio==0.13.0"]
 
 [project.scripts]
 lineament-studio = "lineament_desktop.__main__:main"

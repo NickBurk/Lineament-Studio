@@ -47,21 +47,23 @@ def main():
         source,
         "w",
         driver="GTiff",
-        width=9,
-        height=9,
+        width=64,
+        height=48,
         count=1,
         crs="EPSG:32633",
         transform=Affine(2, 0, 500000, 0, -2, 5500000),
         dtype="float32",
     ) as dataset:
-        dataset.write(np.tile(np.arange(9, dtype="float32"), (9, 1)), 1)
+        values = np.zeros((48, 64), dtype="float32")
+        values[:, 32:] = 200
+        dataset.write(values, 1)
         dataset.set_band_unit(1, "m")
 
     root = work / "проект"
     smoke = bundled("--smoke-desktop", source, root)
     assert smoke.returncode == 0, smoke.stderr.decode(errors="replace")
     evidence = json.loads(smoke.stdout.decode().splitlines()[-1])
-    assert evidence["results"] == 2 and evidence["preview"] == "passed"
+    assert evidence["results"] == 3 and evidence["preview"] == "passed"
 
     # Independently inspect the bundled app's persisted output from the runner.
     reopened = Project.open(root)
@@ -69,9 +71,13 @@ def main():
     reopened.close()
     assert {item["provenance"]["algorithm"] for item in results} == {
         "hillshade",
+        "canny_hough",
         "slope",
     }
     for item in results:
+        if item["provenance"]["algorithm"] == "canny_hough":
+            assert item["provenance"]["output"]["feature_count"] == 1
+            continue
         with rasterio.open(root / item["path"]) as raster:
             assert raster.crs.to_epsg() == 32633
             assert raster.read(1, masked=True).count() > 0

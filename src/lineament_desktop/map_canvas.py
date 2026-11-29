@@ -7,12 +7,20 @@ from pathlib import Path
 import numpy as np
 import rasterio
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QImage, QPixmap, QTransform
-from PySide6.QtWidgets import QGraphicsPixmapItem, QGraphicsScene, QGraphicsView
+from PySide6.QtGui import QImage, QPainterPath, QPen, QPixmap, QTransform
+from PySide6.QtWidgets import (
+    QGraphicsPathItem,
+    QGraphicsPixmapItem,
+    QGraphicsScene,
+    QGraphicsView,
+)
 from rasterio.enums import Resampling
 from rasterio.transform import Affine
 from rasterio.vrt import WarpedVRT
+from rasterio.warp import transform as transform_points
 from rasterio.windows import Window
+
+from lineament_core.infrastructure.gis.vector import read_candidate_lines
 
 
 @dataclass(frozen=True)
@@ -57,6 +65,18 @@ def _render(layers, grid, rect, pixels):
     for layer in layers:
         if not layer.visible:
             output.append(None)
+            continue
+        if layer.kind == "canny_hough":
+            source_crs, segments = read_candidate_lines(layer.path)
+            points = [point for geometry, _, _ in segments for point in geometry]
+            if points:
+                x, y = zip(*points, strict=True)
+                if rasterio.crs.CRS.from_wkt(source_crs) != crs:
+                    with rasterio.Env(PROJ_NETWORK="OFF"):
+                        x, y = transform_points(source_crs, crs, x, y)
+                inverse = ~transform
+                points = [inverse @ point for point in zip(x, y, strict=True)]
+            output.append(points)
             continue
         with rasterio.open(layer.path) as source:
             if source.crs is None:
@@ -108,7 +128,7 @@ class MapCanvas(QGraphicsView):
         self.setBackgroundBrush(Qt.GlobalColor.darkGray)
         self._layers: tuple[RasterLayer, ...] = ()
         self._grid = None
-        self._items: list[QGraphicsPixmapItem] = []
+        self._items: list[QGraphicsPixmapItem | QGraphicsPathItem] = []
         self._generation = 0
         self._running = False
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="map-preview")
@@ -152,7 +172,14 @@ class MapCanvas(QGraphicsView):
         self.scene().clear()
         self._items = []
         for layer in layers:
-            item = QGraphicsPixmapItem()
+            if layer.kind == "canny_hough":
+                item = QGraphicsPathItem()
+                pen = QPen(Qt.GlobalColor.yellow)
+                pen.setCosmetic(True)
+                pen.setWidth(2)
+                item.setPen(pen)
+            else:
+                item = QGraphicsPixmapItem()
             item.setOpacity(layer.opacity)
             item.setZValue(len(self._items))
             self.scene().addItem(item)
@@ -215,7 +242,10 @@ class MapCanvas(QGraphicsView):
             return
         if isinstance(result, Exception):
             for item in self._items:
-                item.setPixmap(QPixmap())
+                if isinstance(item, QGraphicsPathItem):
+                    item.setPath(QPainterPath())
+                else:
+                    item.setPixmap(QPixmap())
             self.preview_error.emit(str(result))
             return
         if result is None:
@@ -223,6 +253,14 @@ class MapCanvas(QGraphicsView):
         for item, preview in zip(self._items, result):
             if preview is None:
                 item.setVisible(False)
+                continue
+            item.setVisible(True)
+            if isinstance(item, QGraphicsPathItem):
+                path = QPainterPath()
+                for start, end in zip(preview[::2], preview[1::2], strict=True):
+                    path.moveTo(*start)
+                    path.lineTo(*end)
+                item.setPath(path)
                 continue
             raw, width, height, window = preview
             image = QImage(raw, width, height, 4 * width, QImage.Format.Format_RGBA8888)
