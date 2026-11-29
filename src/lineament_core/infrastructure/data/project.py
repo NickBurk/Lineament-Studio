@@ -407,19 +407,21 @@ class Project:
                 raise ProjectError("Unsafe publication destination")
             final = internal(self.root, uri)
             stage = internal(self.root, f"cache/{operation}.stage")
-            if result and is_vector_result(result["provenance"]):
-                _validate_result_file(
-                    final if final.exists() else stage, result["provenance"]
-                )
-            else:
+            vector = result and is_vector_result(result["provenance"])
+            if not vector:
                 require_self_contained(final)
                 require_self_contained(stage)
-            if final.exists():
-                if checksum(final) != digest:
-                    raise ProjectError("Publication target differs from intent")
-            else:
-                if not stage.is_file() or checksum(stage) != digest:
-                    raise ProjectError("Publication staging is missing or damaged")
+            existing = final.exists()
+            candidate = final if existing else stage
+            if not candidate.is_file() or checksum(candidate) != digest:
+                raise ProjectError(
+                    "Publication target differs from intent"
+                    if existing
+                    else "Publication staging is missing or damaged"
+                )
+            if vector:
+                _validate_result_file(candidate, result["provenance"])
+            if not existing:
                 os.link(stage, final)
             self.checkpoint("artifact_promoted")
         if current != after:
