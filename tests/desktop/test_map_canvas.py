@@ -53,6 +53,25 @@ def test_bounded_preview_nodata_and_affine_alignment(tmp_path):
     )  # shifted raster has no data in base's first column
     bounded = _render(layers, _grid(base), QRectF(0, 0, 8, 8), (4, 4))
     assert bounded[0][1:3] == (4, 4)
+    light = tmp_path / "hillshade.tif"
+    with rasterio.open(
+        light,
+        "w",
+        driver="GTiff",
+        width=8,
+        height=8,
+        count=1,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+        dtype="float32",
+        nodata=-1,
+    ) as dataset:
+        dataset.write(np.full((8, 8), 0.5, dtype="float32"), 1)
+    preview = _render(
+        (RasterLayer(light, "hillshade"),), _grid(base), QRectF(0, 0, 8, 8), (8, 8)
+    )[0]
+    gray = np.frombuffer(preview[0], dtype="uint8").reshape(8, 8, 4)
+    assert gray[4, 4, 0] in (127, 128)
 
 
 def test_canvas_visibility_opacity_and_reopen(tmp_path):
@@ -72,6 +91,21 @@ def test_canvas_visibility_opacity_and_reopen(tmp_path):
         dataset.write(np.ones((8, 8), dtype="float32"), 1)
     canvas = MapCanvas()
     canvas.set_layers((RasterLayer(source, "dem"),))
+    deadline = time.monotonic() + 5
+    while canvas._items[0].pixmap().isNull() and time.monotonic() < deadline:
+        app.processEvents()
+        QTest.qWait(10)
+    assert not canvas._items[0].pixmap().isNull()
+    original = source.read_bytes()
+    source.unlink()
+    canvas.refresh()
+    deadline = time.monotonic() + 5
+    while not canvas._items[0].pixmap().isNull() and time.monotonic() < deadline:
+        app.processEvents()
+        QTest.qWait(10)
+    assert canvas._items[0].pixmap().isNull()
+    source.write_bytes(original)
+    canvas.refresh()
     deadline = time.monotonic() + 5
     while canvas._items[0].pixmap().isNull() and time.monotonic() < deadline:
         app.processEvents()

@@ -79,7 +79,7 @@ def _render(layers, grid, rect, pixels):
         valid = ~np.ma.getmaskarray(samples) & np.isfinite(samples.data)
         values = np.asarray(samples.data, dtype="float64")
         if layer.kind == "hillshade":
-            intensity = np.clip(values, 0, 255)
+            intensity = np.clip(values * 255, 0, 255)
         elif layer.kind == "slope":
             intensity = np.clip(values * (255 / 90), 0, 255)
         elif valid.any():
@@ -214,8 +214,8 @@ class MapCanvas(QGraphicsView):
             self.refresh()
             return
         if isinstance(result, Exception):
-            self.scene().clear()
-            self._items.clear()
+            for item in self._items:
+                item.setPixmap(QPixmap())
             self.preview_error.emit(str(result))
             return
         if result is None:
