@@ -1,5 +1,6 @@
 """PRE-001: single-direction Lambertian hillshade on projected DEMs."""
 
+import json
 import math
 import os
 import tempfile
@@ -52,6 +53,35 @@ class Illumination:
             raise ValueError("Invalid illumination angle or elevation scaling")
 
 
+@dataclass(frozen=True)
+class MultidirectionalIllumination:
+    vertical_metres_per_unit: float
+    azimuths: tuple[float, ...] = (0, 45, 90, 135, 180, 225, 270, 315)
+    weights: tuple[float, ...] | None = None
+    altitude: float = 45.0
+    z_factor: float = 1.0
+
+    def __post_init__(self):
+        angles = tuple(self.azimuths)
+        weights = (1.0,) * len(angles) if self.weights is None else tuple(self.weights)
+        for angle in angles:
+            Illumination(
+                angle, self.vertical_metres_per_unit, self.z_factor, self.altitude
+            )
+        if not angles or len(set(angles)) != len(angles):
+            raise ValueError("Provide distinct illumination azimuths")
+        if len(weights) != len(angles) or any(
+            type(w) not in (int, float) or not math.isfinite(w) or w < 0
+            for w in weights
+        ):
+            raise ValueError("Provide one finite nonnegative weight per azimuth")
+        total = sum(weights, 0.0)
+        if not math.isfinite(total) or total <= 0:
+            raise ValueError("Illumination weights require a positive finite sum")
+        object.__setattr__(self, "azimuths", angles)
+        object.__setattr__(self, "weights", weights)
+
+
 def shade(data, transform, horizontal_metres_per_unit, light):
     """Evaluate the Horn stencil for interior pixels, masking invalid neighbors."""
     import numpy as np
@@ -71,15 +101,25 @@ def shade(data, transform, horizontal_metres_per_unit, light):
         det = transform.determinant
         dx = (transform.e * p - transform.d * q) / det
         dy = (-transform.b * p + transform.a * q) / det
-        az, alt = map(math.radians, (light.azimuth, light.altitude))
         norm = np.hypot(np.hypot(dx, dy), 1)
-        cosine = (
-            math.sin(alt) / norm
-            - dx / norm * math.cos(alt) * math.sin(az)
-            - dy / norm * math.cos(alt) * math.cos(az)
-        )
-    if any(not np.isfinite(value[valid]).all() for value in (dx, dy, norm, cosine)):
+        alt = math.radians(light.altitude)
+        ambient = math.sin(alt) / norm
+        east = dx / norm * math.cos(alt)
+        north = dy / norm * math.cos(alt)
+    if any(not np.isfinite(value[valid]).all() for value in (dx, dy, norm)):
         raise ValueError("Terrain gradient exceeds numerical range")
+
+    def directional(azimuth):
+        az = math.radians(azimuth)
+        return ambient - east * math.sin(az) - north * math.cos(az)
+
+    if isinstance(light, MultidirectionalIllumination):
+        cosine = np.zeros_like(norm)
+        total = sum(light.weights, 0.0)
+        for azimuth, weight in zip(light.azimuths, light.weights, strict=True):
+            cosine += (weight / total) * np.maximum(0.0, directional(azimuth))
+    else:
+        cosine = directional(light.azimuth)
     return np.where(valid, np.clip(cosine, 0.0, 1.0), -1.0).astype("float32")
 
 
@@ -143,11 +183,29 @@ def run(
                 BIGTIFF="IF_SAFER",
             )
             count = math.ceil(src.height / tile) * math.ceil(src.width / tile)
-            with rasterio.open(staged, "w", **kwargs) as dst:
-                dst.update_tags(
+            multidirectional = isinstance(light, MultidirectionalIllumination)
+            tags = (
+                dict(
+                    algorithm="multidirectional_hillshade",
+                    algorithm_version="1.0.0",
+                    azimuths=json.dumps(light.azimuths),
+                    weights=json.dumps(light.weights),
+                    horizontal_metres_per_unit=factor,
+                    tile=tile,
+                )
+                if multidirectional
+                else dict(
                     algorithm="hillshade",
                     algorithm_version=VERSION,
                     azimuth=light.azimuth,
+                )
+            )
+            with (
+                rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True),
+                rasterio.open(staged, "w", **kwargs) as dst,
+            ):
+                dst.update_tags(
+                    **tags,
                     azimuth_convention="clockwise from grid north",
                     altitude=light.altitude,
                     z_factor=light.z_factor,
@@ -181,9 +239,10 @@ def run(
                             0.0,
                         )
                     )
-                    dst.write(
-                        shade(arr, src.transform, factor, light), 1, window=window
-                    )
+                    shaded = shade(arr, src.transform, factor, light)
+                    dst.write(shaded, 1, window=window)
+                    if multidirectional:
+                        dst.write_mask(shaded != -1.0, window=window)
                     if index < count:
                         notify(progress, index / count)
             if cancelled():
