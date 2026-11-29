@@ -9,6 +9,7 @@ from pathlib import Path
 SMOKE = """
 import importlib
 import pkgutil
+import re
 import sys
 from importlib.metadata import distribution
 from pathlib import Path
@@ -19,8 +20,13 @@ assert Path(lineament_core.__file__).is_relative_to(sys.prefix)
 assert sys.version_info[:2] == (3, 11)
 installed = distribution("lineament-core")
 requirements = installed.requires or []
-assert {item.split("==")[0] for item in requirements} == {"numpy", "pyside6", "rasterio"}
-assert all("extra == 'desktop'" in item for item in requirements)
+expected = {"numpy", "pyside6", "rasterio", "opencv-python-headless", "pyogrio"}
+assert len(requirements) == len(expected)
+for item in requirements:
+    match = re.fullmatch(r"([a-z0-9-]+)==([0-9.]+); extra == 'desktop'", item)
+    assert match is not None, item
+    expected.remove(match.group(1))
+assert not expected
 assert any(str(path) == "lineament_desktop/__main__.py" for path in installed.files)
 for module in pkgutil.walk_packages(lineament_core.__path__, "lineament_core."):
     importlib.import_module(module.name)
