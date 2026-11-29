@@ -1,0 +1,256 @@
+"""Bounded preview canvas for project DEM and derived GeoTIFF layers."""
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import rasterio
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QImage, QPixmap, QTransform
+from PySide6.QtWidgets import QGraphicsPixmapItem, QGraphicsScene, QGraphicsView
+from rasterio.enums import Resampling
+from rasterio.transform import Affine
+from rasterio.vrt import WarpedVRT
+from rasterio.windows import Window
+
+
+@dataclass(frozen=True)
+class RasterLayer:
+    path: Path
+    kind: str
+    visible: bool = True
+    opacity: float = 1.0
+
+
+def _grid(path):
+    with rasterio.open(path) as dataset:
+        if dataset.crs is None:
+            raise ValueError("Map preview requires a known CRS")
+        return dataset.crs, dataset.transform, dataset.width, dataset.height
+
+
+def _grid_from_metadata(metadata):
+    if metadata.get("crs") is None:
+        raise ValueError("Map preview requires a known CRS")
+    return (
+        rasterio.crs.CRS.from_wkt(metadata["crs"]),
+        Affine(*metadata["transform"]),
+        metadata["width"],
+        metadata["height"],
+    )
+
+
+def _render(layers, grid, rect, pixels):
+    """Read only the visible reference window into capped RGBA previews."""
+    crs, transform, width, height = grid
+    left = max(0, int(rect.left()))
+    top = max(0, int(rect.top()))
+    right = min(width, int(np.ceil(rect.right())))
+    bottom = min(height, int(np.ceil(rect.bottom())))
+    if right <= left or bottom <= top:
+        return None
+    window = Window(left, top, right - left, bottom - top)
+    preview_width = max(1, min(1024, pixels[0], right - left))
+    preview_height = max(1, min(1024, pixels[1], bottom - top))
+    output = []
+    for layer in layers:
+        if not layer.visible:
+            output.append(None)
+            continue
+        with rasterio.open(layer.path) as source:
+            if source.crs is None:
+                raise ValueError(f"Layer has no CRS: {layer.path}")
+            with WarpedVRT(
+                source,
+                crs=crs,
+                transform=transform,
+                width=width,
+                height=height,
+                resampling=Resampling.bilinear,
+            ) as aligned:
+                samples = aligned.read(
+                    1,
+                    window=window,
+                    out_shape=(preview_height, preview_width),
+                    masked=True,
+                    resampling=Resampling.bilinear,
+                )
+        valid = ~np.ma.getmaskarray(samples) & np.isfinite(samples.data)
+        values = np.asarray(samples.data, dtype="float64")
+        if layer.kind == "hillshade":
+            intensity = np.clip(values, 0, 255)
+        elif layer.kind == "slope":
+            intensity = np.clip(values * (255 / 90), 0, 255)
+        elif valid.any():
+            low, high = np.percentile(values[valid], (2, 98))
+            intensity = np.clip((values - low) * (255 / max(high - low, 1e-9)), 0, 255)
+        else:
+            intensity = np.zeros(values.shape)
+        gray = intensity.astype("uint8")
+        rgba = np.empty((*gray.shape, 4), dtype="uint8")
+        rgba[..., :3] = gray[..., None]
+        rgba[..., 3] = valid.astype("uint8") * 255
+        output.append((rgba.tobytes(), preview_width, preview_height, window))
+    return output
+
+
+class MapCanvas(QGraphicsView):
+    """Pan/zoom view that closes every raster handle after each bounded read."""
+
+    preview_error = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setScene(QGraphicsScene(self))
+        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setBackgroundBrush(Qt.GlobalColor.darkGray)
+        self._layers: tuple[RasterLayer, ...] = ()
+        self._grid = None
+        self._items: list[QGraphicsPixmapItem] = []
+        self._generation = 0
+        self._running = False
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="map-preview")
+        self._future = None
+        self._pending_generation = 0
+        self._poll = QTimer(self)
+        self._poll.setInterval(20)
+        self._poll.timeout.connect(self._poll_render)
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(50)
+        self._timer.timeout.connect(self._request)
+        self.horizontalScrollBar().valueChanged.connect(self.refresh)
+        self.verticalScrollBar().valueChanged.connect(self.refresh)
+
+    def set_layers(self, layers: tuple[RasterLayer, ...], grid_metadata=None):
+        previous = self._layers[0].path if self._layers else None
+        self._generation += 1
+        self._layers = layers
+        if not layers:
+            self._grid = None
+            self.scene().clear()
+            self._items.clear()
+            return
+        try:
+            self._grid = (
+                _grid_from_metadata(grid_metadata)
+                if grid_metadata is not None
+                else _grid(layers[0].path)
+            )
+        except (OSError, ValueError) as exc:
+            self._layers = ()
+            self._grid = None
+            self.scene().clear()
+            self._items.clear()
+            self.preview_error.emit(str(exc))
+            return
+        if layers[0].path != previous:
+            self.scene().setSceneRect(0, 0, self._grid[2], self._grid[3])
+            self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+        self.scene().clear()
+        self._items = []
+        for layer in layers:
+            item = QGraphicsPixmapItem()
+            item.setOpacity(layer.opacity)
+            item.setZValue(len(self._items))
+            self.scene().addItem(item)
+            self._items.append(item)
+        self.refresh()
+
+    def set_visible(self, index: int, visible: bool):
+        layer = self._layers[index]
+        self._layers = (
+            self._layers[:index]
+            + (RasterLayer(layer.path, layer.kind, visible, layer.opacity),)
+            + self._layers[index + 1 :]
+        )
+        self._items[index].setVisible(visible)
+        if visible:
+            self.refresh()
+
+    def set_opacity(self, index: int, opacity: float):
+        layer = self._layers[index]
+        self._layers = (
+            self._layers[:index]
+            + (RasterLayer(layer.path, layer.kind, layer.visible, opacity),)
+            + self._layers[index + 1 :]
+        )
+        self._items[index].setOpacity(opacity)
+
+    def refresh(self):
+        self._generation += 1
+        if self._grid is not None:
+            self._timer.start()
+
+    def _request(self):
+        if self._running or self._grid is None:
+            return
+        self._running = True
+        rect = self.mapToScene(self.viewport().rect()).boundingRect()
+        pixels = (max(1, self.viewport().width()), max(1, self.viewport().height()))
+        self._pending_generation = self._generation
+        self._future = self._pool.submit(
+            _render, self._layers, self._grid, rect, pixels
+        )
+        self._poll.start()
+
+    def _poll_render(self):
+        if not self._future.done():
+            return
+        self._poll.stop()
+        future = self._future
+        self._future = None
+        try:
+            result = future.result()
+        except Exception as exc:
+            result = exc
+        self._complete(self._pending_generation, result)
+
+    def _complete(self, generation, result):
+        self._running = False
+        if generation != self._generation:
+            self.refresh()
+            return
+        if isinstance(result, Exception):
+            self.scene().clear()
+            self._items.clear()
+            self.preview_error.emit(str(result))
+            return
+        if result is None:
+            return
+        for item, preview in zip(self._items, result):
+            if preview is None:
+                item.setVisible(False)
+                continue
+            raw, width, height, window = preview
+            image = QImage(raw, width, height, 4 * width, QImage.Format.Format_RGBA8888)
+            item.setPixmap(QPixmap.fromImage(image.copy()))
+            item.setTransform(
+                QTransform(
+                    window.width / width,
+                    0,
+                    0,
+                    window.height / height,
+                    window.col_off,
+                    window.row_off,
+                )
+            )
+
+    def wheelEvent(self, event):
+        self.scale(
+            1.25 if event.angleDelta().y() > 0 else 0.8,
+            1.25 if event.angleDelta().y() > 0 else 0.8,
+        )
+        self.refresh()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.refresh()
+
+    def closeEvent(self, event):
+        self._timer.stop()
+        self._poll.stop()
+        self.set_layers(())
+        super().closeEvent(event)

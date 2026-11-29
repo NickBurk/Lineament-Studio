@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QProgressBar,
+    QSlider,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QToolBar,
@@ -148,7 +150,9 @@ class ProjectWindow(QMainWindow):
         self.message = QLabel(self.text["empty"])
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setCentralWidget(self.message)
+        self.central = QStackedWidget(self)
+        self.central.addWidget(self.message)
+        self.setCentralWidget(self.central)
         self.algorithm_options = QGroupBox(
             "Algorithm" if language == "en" else "Алгоритм"
         )
@@ -193,6 +197,10 @@ class ProjectWindow(QMainWindow):
         self.layers = QTreeWidget()
         self.layers.setHeaderLabel(self.text["layers"])
         self.layers.currentItemChanged.connect(self._show_layer)
+        self.opacity = QSlider(Qt.Orientation.Horizontal)
+        self.opacity.setRange(0, 100)
+        self.opacity.setValue(100)
+        self.opacity.setToolTip("Layer opacity")
         self.properties = QTableWidget(0, 2)
         self.properties.setHorizontalHeaderLabels(
             [self.text["field"], self.text["value"]]
@@ -210,7 +218,12 @@ class ProjectWindow(QMainWindow):
         self.progress = QProgressBar()
         self.progress.hide()
         self.statusBar().addPermanentWidget(self.progress)
+        self.statusBar().addPermanentWidget(self.opacity)
         self._update_actions()
+
+    def set_map_canvas(self, canvas) -> None:
+        self.central.addWidget(canvas)
+        self.central.setCurrentWidget(canvas)
 
     def _algorithm_changed(self) -> None:
         slope = self.algorithm.currentData() == "slope"
@@ -242,11 +255,15 @@ class ProjectWindow(QMainWindow):
         self.project = project
         self.setWindowTitle(f"{title} — Lineament Studio")
         self.layers.clear()
+        self.layers.blockSignals(True)
         self.properties.setRowCount(0)
         for layer in layers:
             item = QTreeWidgetItem([layer.label])
             item.setData(0, Qt.ItemDataRole.UserRole, layer)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(0, Qt.CheckState.Checked)
             self.layers.addTopLevelItem(item)
+        self.layers.blockSignals(False)
         self.message.setText(self.text["project"])
         self._update_actions()
 

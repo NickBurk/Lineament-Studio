@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from PySide6.QtCore import QObject, QProcess, QTimer
+from PySide6.QtCore import QObject, QProcess, Qt, QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from lineament_core.application import Job
@@ -17,6 +17,7 @@ from lineament_core.science.hillshade import VERSION as HILLSHADE_VERSION
 from lineament_core.science.slope import VERSION as SLOPE_VERSION
 from lineament_core.wire import Cancel, encode_command
 
+from .map_canvas import MapCanvas, RasterLayer
 from .workspace import LayerDisplay, ProjectWindow
 
 
@@ -56,6 +57,12 @@ class ProjectController(QObject):
             "-m",
             "lineament_core.worker",
         )
+        self.map = MapCanvas(window)
+        self.map.preview_error.connect(window.show_problem)
+        window.set_map_canvas(self.map)
+        window.layers.itemChanged.connect(self._layer_changed)
+        window.layers.currentItemChanged.connect(self._layer_selected)
+        window.opacity.valueChanged.connect(self._opacity_changed)
         window.new_requested.connect(self._new_dialog)
         window.open_requested.connect(self._open_dialog)
         window.import_requested.connect(self._import_dialog)
@@ -111,17 +118,52 @@ class ProjectController(QObject):
         snapshot = self.snapshot
         project = ProjectRef(UUID(snapshot["project_id"]))
         layers = []
+        rasters = []
         self.window.dem.clear()
         for asset in snapshot["assets"]:
             info = asset["metadata"]
             layers.append(self._display(Path(asset["uri"]).name, info))
+            path = Path(asset["uri"])
+            rasters.append(
+                RasterLayer(path if path.is_absolute() else self.root / path, "dem")
+            )
             self.window.dem.addItem(Path(asset["uri"]).name, asset["asset_id"])
         for result in snapshot["results"]:
             info = result["provenance"]["output"]
             layers.append(
                 self._display(result["provenance"]["algorithm"].title(), info)
             )
+            rasters.append(
+                RasterLayer(
+                    self.root / result["path"], result["provenance"]["algorithm"]
+                )
+            )
         self.window.show_project(project, self.root.name, tuple(layers))
+        self.map.set_layers(
+            tuple(rasters),
+            grid_metadata=snapshot["assets"][0]["metadata"] if rasters else None,
+        )
+
+    def _layer_changed(self, item, column):
+        index = self.window.layers.indexOfTopLevelItem(item)
+        if index >= 0 and index < len(self.map._layers):
+            self.map.set_visible(index, item.checkState(0) == Qt.CheckState.Checked)
+
+    def _opacity_changed(self, value):
+        item = self.window.layers.currentItem()
+        if item is not None:
+            index = self.window.layers.indexOfTopLevelItem(item)
+            if 0 <= index < len(self.map._layers):
+                self.map.set_opacity(index, value / 100)
+
+    def _layer_selected(self, item, previous):
+        if item is None:
+            return
+        index = self.window.layers.indexOfTopLevelItem(item)
+        if 0 <= index < len(self.map._layers):
+            self.window.opacity.blockSignals(True)
+            self.window.opacity.setValue(round(self.map._layers[index].opacity * 100))
+            self.window.opacity.blockSignals(False)
 
     @staticmethod
     def _display(label, metadata):
