@@ -200,7 +200,9 @@ def main() -> int:
         return ExitCode.COMPLETED
     if args.project is None:
         parser.error("project path required")
-    return serve(args.project, sys.stdin.buffer, sys.stdout.buffer)
+    # The control reader can be waiting on stdin when the single-job process exits.
+    # Use the raw stream so interpreter teardown never contends on BufferedReader's lock.
+    return serve(args.project, sys.stdin.buffer.raw, sys.stdout.buffer)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,267 @@
+"""Qt-thread coordinator for project storage and the installed JSONL Worker."""
+
+import logging
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from PySide6.QtCore import QObject, QProcess, Signal
+from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+from lineament_core.application import Job
+from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
+from lineament_core.infrastructure.data.project import Project
+from lineament_core.lifecycle import JobLifecycle
+from lineament_core.science.hillshade import VERSION as HILLSHADE_VERSION
+from lineament_core.science.slope import VERSION as SLOPE_VERSION
+from lineament_core.wire import Cancel, encode_command
+
+from .workspace import LayerDisplay, ProjectWindow
+
+
+def _project_operation(kind, root, source=None, mode=None):
+    if kind == "new":
+        project = Project.create(root)
+    else:
+        project = Project.open(root)
+    try:
+        if kind == "import":
+            project.add_dem(source, mode)
+        return project.snapshot()
+    finally:
+        project.close()
+
+
+class _Delivery(QObject):
+    completed = Signal(object, object)
+
+
+class ProjectController(QObject):
+    """Bind user intents without running storage or raster work on the GUI thread."""
+
+    def __init__(self, window: ProjectWindow, *, worker_command=None):
+        super().__init__(window)
+        self.window = window
+        self.root: Path | None = None
+        self.snapshot: dict | None = None
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="project-io")
+        self._delivery = _Delivery(self)
+        self._delivery.completed.connect(self._operation_finished)
+        self._process: QProcess | None = None
+        self._lifecycle: JobLifecycle | None = None
+        self._job: Job | None = None
+        self._buffer = bytearray()
+        self._worker_command = worker_command or (
+            sys.executable,
+            "-m",
+            "lineament_core.worker",
+        )
+        window.new_requested.connect(self._new_dialog)
+        window.open_requested.connect(self._open_dialog)
+        window.import_requested.connect(self._import_dialog)
+        window.run_requested.connect(self._run_from_view)
+        window.cancel_requested.connect(self.cancel)
+        window.set_controller_ready(True)
+
+    def new_project(self, root: str | Path) -> None:
+        self._start("new", Path(root))
+
+    def open_project(self, root: str | Path) -> None:
+        self._start("open", Path(root))
+
+    def import_dem(self, source: str | Path, mode: str) -> None:
+        if self.root is None or mode not in ("reference", "copy"):
+            raise ValueError("Open a project and select Reference or Copy")
+        self._start("import", self.root, Path(source), mode)
+
+    def _start(self, kind, root, source=None, mode=None):
+        if self._process is not None or self.window._busy:
+            raise RuntimeError("Another operation is active")
+        self.window.show_busy(kind)
+        future = self._pool.submit(_project_operation, kind, root, source, mode)
+
+        def deliver(done):
+            try:
+                result = done.result()
+            except Exception as exc:
+                result = exc
+            self._delivery.completed.emit((kind, root), result)
+
+        future.add_done_callback(deliver)
+
+    def _operation_finished(self, context, result):
+        kind, root = context
+        self.window.finish_busy()
+        if isinstance(result, Exception):
+            logging.getLogger(__name__).exception(
+                "Project %s failed", kind, exc_info=result
+            )
+            self.window.show_problem(str(result))
+            return
+        self.root = root
+        self.snapshot = result
+        self._render()
+
+    def _render(self):
+        snapshot = self.snapshot
+        project = ProjectRef(UUID(snapshot["project_id"]))
+        layers = []
+        self.window.dem.clear()
+        for asset in snapshot["assets"]:
+            info = asset["metadata"]
+            layers.append(self._display(Path(asset["uri"]).name, info))
+            self.window.dem.addItem(Path(asset["uri"]).name, asset["asset_id"])
+        for result in snapshot["results"]:
+            info = result["provenance"]["output"]
+            layers.append(
+                self._display(result["provenance"]["algorithm"].title(), info)
+            )
+        self.window.show_project(project, self.root.name, tuple(layers))
+
+    @staticmethod
+    def _display(label, metadata):
+        return LayerDisplay(
+            label,
+            metadata.get("crs"),
+            metadata.get("horizontal_unit"),
+            metadata.get("vertical_unit"),
+            str(metadata.get("nodata")) if metadata.get("nodata") is not None else None,
+            metadata.get("dtype"),
+        )
+
+    def run_selected(self) -> None:
+        if self.root is None or self.snapshot is None or self._process is not None:
+            raise RuntimeError("No idle project")
+        source_id = self.window.dem.currentData()
+        if source_id is None:
+            raise ValueError("Select a DEM")
+        algorithm = self.window.algorithm.currentData()
+        parameters = {
+            "vertical_metres_per_unit": self.window.vertical_factor.value(),
+            "tile": self.window.tile.value(),
+        }
+        if algorithm == "hillshade":
+            parameters.update(
+                azimuth=self.window.azimuth.value(),
+                altitude=self.window.altitude.value(),
+                z_factor=self.window.z_factor.value(),
+            )
+            version = HILLSHADE_VERSION
+        elif algorithm == "slope":
+            declared = self.window.vertical_unit.text().strip()
+            if declared:
+                parameters["vertical_unit"] = declared
+            version = SLOPE_VERSION
+        else:
+            raise ValueError("Unknown algorithm")
+        job = Job(
+            uuid4(),
+            ProjectRef(UUID(self.snapshot["project_id"])),
+            AlgorithmRef(algorithm, version),
+            {"source": SourceAssetRef(UUID(source_id))},
+            parameters,
+            "standard",
+        )
+        self._lifecycle = JobLifecycle(job)
+        self._job = job
+        self._buffer.clear()
+        process = QProcess(self)
+        self._process = process
+        process.readyReadStandardOutput.connect(self._read_events)
+        process.started.connect(lambda: process.write(encode_command(job)))
+        process.errorOccurred.connect(self._process_error)
+        process.finished.connect(self._process_finished)
+        program, *args = self._worker_command
+        process.setProgram(str(program))
+        process.setArguments([*map(str, args), str(self.root)])
+        self.window.show_busy("Starting Worker")
+        process.start()
+
+    def _run_from_view(self):
+        try:
+            self.run_selected()
+        except (RuntimeError, ValueError) as exc:
+            self.window.show_problem(str(exc))
+
+    def _read_events(self):
+        self._buffer.extend(self._process.readAllStandardOutput().data())
+        while b"\n" in self._buffer:
+            boundary = self._buffer.index(b"\n") + 1
+            frame = bytes(self._buffer[:boundary])
+            del self._buffer[:boundary]
+            try:
+                self._lifecycle.accept_frame(frame)
+                self.window.show_job(self._lifecycle)
+            except Exception as exc:
+                self.window.show_problem(str(exc))
+                self._process.kill()
+                return
+
+    def cancel(self):
+        if self._process is not None and self._lifecycle is not None:
+            self._process.write(encode_command(Cancel(self._job.id)))
+
+    def _process_error(self, error):
+        logging.getLogger(__name__).error("Worker process error: %s", error)
+        if error == QProcess.ProcessError.FailedToStart:
+            self._process.deleteLater()
+            self._process = None
+            self.window.show_transport_failure(
+                "Worker failed to start", process_exited=True
+            )
+        else:
+            self.window.show_problem(f"Worker process error: {error}")
+
+    def _process_finished(self, returncode, status):
+        stderr = bytes(self._process.readAllStandardError()).decode("utf-8", "replace")
+        if stderr:
+            logging.getLogger(__name__).error("Worker stderr: %s", stderr)
+        self._read_events()
+        process = self._process
+        self._process = None
+        process.deleteLater()
+        try:
+            if self._buffer:
+                raise ValueError("Incomplete Worker frame")
+            self._lifecycle.finish(returncode)
+            self.window.show_job(self._lifecycle, process_exited=True)
+            if self._lifecycle.result is not None:
+                self._start("open", self.root)
+        except Exception as exc:
+            self.window.show_transport_failure(str(exc), process_exited=True)
+
+    def _new_dialog(self):
+        path = QFileDialog.getSaveFileName(
+            self.window, "New project", "", "Project (*.lspx)"
+        )[0]
+        if path:
+            location = Path(path)
+            self.new_project(location.parent / location.stem)
+
+    def _open_dialog(self):
+        path = QFileDialog.getOpenFileName(
+            self.window, "Open project", "", "Project (*.lspx)"
+        )[0]
+        if path:
+            self.open_project(Path(path).parent)
+
+    def _import_dialog(self):
+        path = QFileDialog.getOpenFileName(
+            self.window, "Import DEM", "", "GeoTIFF (*.tif *.tiff)"
+        )[0]
+        if not path:
+            return
+        choice = QMessageBox.question(
+            self.window,
+            "Import DEM",
+            "Copy DEM into the project?",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No
+            | QMessageBox.StandardButton.Cancel,
+        )
+        if choice is not QMessageBox.StandardButton.Cancel:
+            self.import_dem(
+                path,
+                "copy" if choice is QMessageBox.StandardButton.Yes else "reference",
+            )
