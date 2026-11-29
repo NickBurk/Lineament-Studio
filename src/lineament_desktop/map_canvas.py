@@ -78,7 +78,7 @@ def _render(layers, grid, rect, pixels):
                 )
         valid = ~np.ma.getmaskarray(samples) & np.isfinite(samples.data)
         values = np.asarray(samples.data, dtype="float64")
-        if layer.kind == "hillshade":
+        if layer.kind in {"hillshade", "multidirectional_hillshade"}:
             intensity = np.clip(values * 255, 0, 255)
         elif layer.kind == "slope":
             intensity = np.clip(values * (255 / 90), 0, 255)

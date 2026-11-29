@@ -64,6 +64,7 @@ _TEXT = {
         "algorithm": "Algorithm",
         "hillshade": "Hillshade",
         "slope": "Slope",
+        "multidirectional_hillshade": "Multidirectional Hillshade",
         "method": "Method",
         "azimuth": "Azimuth",
         "altitude": "Altitude",
@@ -109,6 +110,7 @@ _TEXT = {
         "algorithm": "Алгоритм",
         "hillshade": "Отмывка рельефа",
         "slope": "Уклон",
+        "multidirectional_hillshade": "Многонаправленная отмывка",
         "method": "Метод",
         "azimuth": "Азимут",
         "altitude": "Высота солнца",
@@ -188,6 +190,9 @@ class ProjectWindow(QMainWindow):
         self.algorithm = QComboBox()
         self.algorithm.addItem(self.text["hillshade"], "hillshade")
         self.algorithm.addItem(self.text["slope"], "slope")
+        self.algorithm.addItem(
+            self.text["multidirectional_hillshade"], "multidirectional_hillshade"
+        )
         self.dem = QComboBox()
         self.azimuth = QDoubleSpinBox()
         self.azimuth.setRange(0, 359.99)
@@ -257,6 +262,7 @@ class ProjectWindow(QMainWindow):
         slope = self.algorithm.currentData() == "slope"
         for control in (self.azimuth, self.altitude, self.z_factor):
             control.setEnabled(not slope)
+        self.azimuth.setEnabled(self.algorithm.currentData() == "hillshade")
         self.vertical_unit.setEnabled(slope)
         self.tile.setValue(1024 if slope else 512)
 

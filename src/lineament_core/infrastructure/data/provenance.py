@@ -4,7 +4,13 @@ import math
 import re
 from datetime import datetime
 
-from lineament_core.science.hillshade import VERSION, Illumination
+from lineament_core.science.hillshade import (
+    MULTIDIRECTIONAL_ID,
+    MULTIDIRECTIONAL_VERSION,
+    VERSION,
+    Illumination,
+    MultidirectionalIllumination,
+)
 from lineament_core.science.slope import VERSION as SLOPE_VERSION, SlopeParameters
 
 from .manifest import ProjectError, encode, identity
@@ -34,9 +40,11 @@ HISTORICAL_HILLSHADE_VERSIONS = frozenset(("2.0.0", "2.0.1"))
 
 
 def executable_supported(algorithm, version):
-    return (algorithm == "hillshade" and version == VERSION) or (
-        algorithm == "slope" and version == SLOPE_VERSION
-    )
+    return (algorithm, version) in {
+        ("hillshade", VERSION),
+        ("slope", SLOPE_VERSION),
+        (MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION),
+    }
 
 
 DEPENDENCIES = frozenset(("rasterio", "gdal", "proj", "numpy"))
@@ -94,6 +102,22 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             ):
                 raise ValueError("Invalid slope parameters")
             light = SlopeParameters(params["vertical_metres_per_unit"])
+        elif record["algorithm"] == MULTIDIRECTIONAL_ID:
+            if record["algorithm_version"] != MULTIDIRECTIONAL_VERSION:
+                raise ValueError("Unsupported multidirectional version")
+            if type(params) is not dict:
+                raise ValueError("Invalid multidirectional parameters")
+            options = dict(params)
+            method = options.pop("method")
+            tile = options.pop("tile_size")
+            light = MultidirectionalIllumination(**options)
+            if (
+                method != "weighted-lambertian-average"
+                or type(tile) is not int
+                or tile <= 0
+                or params != light.provenance(tile)
+            ):
+                raise ValueError("Invalid multidirectional parameters")
         else:
             if (
                 record["algorithm"] != "hillshade"

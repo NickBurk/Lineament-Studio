@@ -545,9 +545,12 @@ class Project:
         import rasterio
 
         from lineament_core.science.hillshade import (
+            MULTIDIRECTIONAL_ID,
+            MULTIDIRECTIONAL_VERSION,
             VERSION,
             Cancelled,
             Illumination,
+            MultidirectionalIllumination,
             run,
         )
 
@@ -560,15 +563,19 @@ class Project:
         algorithm = "slope" if slope is not None else "hillshade"
         parameters = slope if slope is not None else light
         expected_type = (
-            slope_method.SlopeParameters if slope is not None else Illumination
+            (slope_method.SlopeParameters,)
+            if slope is not None
+            else (Illumination, MultidirectionalIllumination)
         )
-        if type(parameters) is not expected_type:
+        if type(parameters) not in expected_type:
             raise ProjectError("Expected normalized algorithm parameters")
         tile = (1024 if slope is not None else 512) if tile is None else tile
         if type(tile) is not int or tile <= 0:
             raise ProjectError("Tile size must be a positive integer")
         if slope is not None:
             VERSION, run = slope_method.VERSION, slope_method.run
+        if isinstance(light, MultidirectionalIllumination):
+            algorithm, VERSION = MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION
         with self._access() as (_, _, project):
             asset = self._find_asset(project, source_id)
             original = self._asset_path(asset)
@@ -624,6 +631,8 @@ class Project:
                 algorithm_version=VERSION,
                 parameters=slope.provenance(tile)
                 if slope is not None
+                else light.provenance(tile)
+                if isinstance(light, MultidirectionalIllumination)
                 else asdict(light),
                 output=raster_metadata(inspect_dem(output, cancelled=cancelled)),
                 output_checksum=digest,

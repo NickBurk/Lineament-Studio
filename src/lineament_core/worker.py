@@ -17,7 +17,13 @@ from .infrastructure.data.manifest import ProjectError
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
 from .lifecycle import ExitCode, JobLifecycle, JobState
-from .science.hillshade import VERSION as HILLSHADE_VERSION, Illumination
+from .science.hillshade import VERSION as HILLSHADE_VERSION
+from .science.hillshade import (
+    MULTIDIRECTIONAL_DESCRIPTOR,
+    MULTIDIRECTIONAL_ID,
+    Illumination,
+    MultidirectionalIllumination,
+)
 from .science.slope import DESCRIPTOR as SLOPE_DESCRIPTOR, SlopeParameters
 from .wire import (
     Cancel,
@@ -91,24 +97,36 @@ def _control_frames(source, stop):
         pending.extend(chunk)
 
 
-def _parameters(job: Job) -> tuple[Illumination | SlopeParameters, int, int]:
-    if job.algorithm.id not in {"hillshade", "slope"}:
+def _parameters(
+    job: Job,
+) -> tuple[Illumination | MultidirectionalIllumination | SlopeParameters, int, int]:
+    if job.algorithm.id not in {"hillshade", "slope", MULTIDIRECTIONAL_ID}:
         raise ContractError(ErrorCode.UNKNOWN_OPERATION)
-    if job.algorithm.id == "slope":
+    if job.algorithm.id in {"slope", MULTIDIRECTIONAL_ID}:
         registry = AlgorithmRegistry()
         registry.register(SLOPE_DESCRIPTOR)
+        registry.register(MULTIDIRECTIONAL_DESCRIPTOR)
         registry.resolve(job.algorithm)
     elif job.algorithm.version != HILLSHADE_VERSION:
         raise ContractError(ErrorCode.UNSUPPORTED_ALGORITHM_VERSION)
     if job.resource_profile != "standard" or set(job.inputs) != {"source"}:
         raise ContractError(ErrorCode.INVALID_INPUTS)
-    values = dict(job.parameters)
+    values = dict(
+        registry.validate(job)
+        if job.algorithm.id == MULTIDIRECTIONAL_ID
+        else job.parameters
+    )
     optional = {"band", "tile"}
     if job.algorithm.id == "slope":
         required = {"vertical_metres_per_unit"}
         optional.add("vertical_unit")
         default_tile = 1024
         parameter_type = SlopeParameters
+    elif job.algorithm.id == MULTIDIRECTIONAL_ID:
+        required = {"vertical_metres_per_unit"}
+        optional.update(("azimuths", "weights", "altitude", "z_factor"))
+        default_tile = 512
+        parameter_type = MultidirectionalIllumination
     else:
         required = {"azimuth", "altitude", "z_factor", "vertical_metres_per_unit"}
         default_tile = 512
@@ -121,7 +139,7 @@ def _parameters(job: Job) -> tuple[Illumination | SlopeParameters, int, int]:
         raise ContractError(ErrorCode.INVALID_PARAMETERS)
     try:
         return parameter_type(**values), band, tile
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ContractError(ErrorCode.INVALID_PARAMETERS) from None
 
 

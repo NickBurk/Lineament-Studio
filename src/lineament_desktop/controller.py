@@ -13,6 +13,10 @@ from lineament_core.application import Job
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.lifecycle import JobLifecycle, JobState
+from lineament_core.science.hillshade import (
+    MULTIDIRECTIONAL_ID,
+    MULTIDIRECTIONAL_VERSION,
+)
 from lineament_core.science.hillshade import VERSION as HILLSHADE_VERSION
 from lineament_core.science.slope import VERSION as SLOPE_VERSION
 from lineament_core.wire import Cancel, encode_command
@@ -199,6 +203,12 @@ class ProjectController(QObject):
                 z_factor=self.window.z_factor.value(),
             )
             version = HILLSHADE_VERSION
+        elif algorithm == MULTIDIRECTIONAL_ID:
+            parameters.update(
+                altitude=self.window.altitude.value(),
+                z_factor=self.window.z_factor.value(),
+            )
+            version = MULTIDIRECTIONAL_VERSION
         elif algorithm == "slope":
             declared = self.window.vertical_unit.text().strip()
             if declared:
