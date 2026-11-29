@@ -40,3 +40,15 @@ The synthetic step fixture checks localization within one pixel of the step
 and the constant fixture checks an empty edge map. Raster normalization,
 NoData handling, percentile thresholds and vector extraction are separate
 parts of the DET-001 vertical slice.
+
+Percentile mode takes linear quantiles of strictly positive Sobel gradient
+magnitudes after smoothing, using the selected L1 or L2 norm. It reports the
+requested percentiles, calculated thresholds and number of positive samples.
+A window with no positive samples produces no edges. Equal derived thresholds
+are retained as calculated for quantized input.
+
+The current extraction step applies probabilistic Hough to the boolean edge
+map and canonicalizes duplicate, reversed endpoint pairs. Endpoints denote
+pixel centers. An invertible projected affine maps them to grid coordinates,
+and the declared CRS unit factor converts length to metres. The reported
+orientation is an axial grid bearing clockwise from grid north.
