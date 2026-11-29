@@ -8,6 +8,10 @@ from lineament_core.infrastructure.execution import Cancelled
 from affine import Affine
 from rasterio.windows import Window
 
+from lineament_core.infrastructure.gis.vector import (
+    read_candidate_lines,
+    write_candidate_lines,
+)
 from lineament_core.science.detection import detect_dem_window, export_window_geojson
 
 
@@ -56,6 +60,11 @@ def test_projected_dem_window_step_and_nodata(tmp_path):
     (((start, end), length, bearing),) = result.segments
     assert start[0] == end[0] and start[0] in (500079, 500081)
     assert length >= 80 and bearing == 0
+    package = tmp_path / "lines.gpkg"
+    write_candidate_lines(package, result.crs_wkt, result.segments)
+    stored_crs, stored_segments = read_candidate_lines(package)
+    assert rasterio.crs.CRS.from_wkt(stored_crs).to_epsg() == 32633
+    assert stored_segments == result.segments
     output = tmp_path / "lines.geojson"
     export_window_geojson(result, output)
     collection = json.loads(output.read_text(encoding="utf-8"))
