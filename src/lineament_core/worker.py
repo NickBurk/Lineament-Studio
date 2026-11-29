@@ -188,6 +188,9 @@ def serve(project_root: Path, source, target) -> ExitCode:
         return ExitCode.FAILED
     finally:
         project.close()
+        # The parent closes its write channel after the terminal event. Wait for
+        # the control reader to leave BufferedReader before interpreter teardown.
+        reader.join(timeout=5)
 
 
 def main() -> int:
@@ -200,9 +203,7 @@ def main() -> int:
         return ExitCode.COMPLETED
     if args.project is None:
         parser.error("project path required")
-    # The control reader can be waiting on stdin when the single-job process exits.
-    # Use the raw stream so interpreter teardown never contends on BufferedReader's lock.
-    return serve(args.project, sys.stdin.buffer.raw, sys.stdout.buffer)
+    return serve(args.project, sys.stdin.buffer, sys.stdout.buffer)
 
 
 if __name__ == "__main__":
