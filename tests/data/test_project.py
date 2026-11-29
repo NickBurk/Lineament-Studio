@@ -197,3 +197,17 @@ def test_explicit_migration_resumes_after_interruption(tmp_path, phase):
     backup = Project(root).migrate(confirmed=True)
     assert (backup / "project.lspx").read_bytes() == legacy
     assert Project.open(root).snapshot()["schema_version"] == "3"
+
+
+def test_abort_only_before_catalog_gate_preserves_live_legacy(tmp_path):
+    root, path, before = _legacy_project(tmp_path)
+
+    def interrupt(point):
+        if point == "migration_intent":
+            raise RuntimeError(point)
+
+    with pytest.raises(RuntimeError, match="migration_intent"):
+        Project.open(root, checkpoint=interrupt).migrate(confirmed=True)
+    Project(root).abort_unstarted_migration(confirmed=True)
+    assert path.read_bytes() == before
+    assert Project.open(root).snapshot()["schema_version"] == "2"

@@ -212,6 +212,27 @@ class Project:
                     raise ProjectError("Catalog projection is inconsistent")
                 yield db, current, project
 
+    def abort_unstarted_migration(self, *, confirmed=False):
+        """Clear a prepared migration while retaining live legacy state."""
+        if confirmed is not True:
+            raise ProjectError("Migration abort requires explicit confirmation")
+        with project_lock(internal(self.root, ".project.lock")):
+            intent = internal(self.root, ".migration-intent")
+            manifest = read(internal(self.root, "project.lspx"), self.root)
+            if decode(manifest, self.root)["schema_version"] != LEGACY_SCHEMA:
+                raise ProjectError("Cannot abort after the migration version gate")
+            with closing(self._migration_catalog()) as db:
+                if db.execute("PRAGMA user_version").fetchone() != (
+                    int(LEGACY_SCHEMA),
+                ):
+                    raise ProjectError("Cannot abort after the migration version gate")
+                intent.unlink()
+
+    def _migration_catalog(self):
+        for suffix in ("-wal", "-shm", "-journal"):
+            internal(self.root, "project.sqlite" + suffix)
+        return connect(internal(self.root, "project.sqlite"))
+
     def migrate(self, *, confirmed=False):
         """Explicitly upgrade a legacy project, returning its backup directory."""
         if confirmed is not True:
@@ -247,7 +268,7 @@ class Project:
                 self.checkpoint("migration_intent")
                 return self._finish_migration(db, intent)
         with project_lock(internal(self.root, ".project.lock")):
-            with closing(connect(internal(self.root, "project.sqlite"))) as db:
+            with closing(self._migration_catalog()) as db:
                 return self._finish_migration(db, intent)
 
     def _finish_migration(self, db, intent):
@@ -277,6 +298,10 @@ class Project:
             raise ProjectError("Invalid migration intent")
         backup = internal(self.root, data["backup"])
         backup_db = internal(self.root, data["backup"] + "/project.sqlite")
+        for suffix in ("-wal", "-shm", "-journal"):
+            sidecar = internal(self.root, data["backup"] + "/project.sqlite" + suffix)
+            if sidecar.exists():
+                raise ProjectError("Migration backup has SQLite sidecars")
         if (
             read(internal(self.root, data["backup"] + "/project.lspx"), self.root)
             != before
