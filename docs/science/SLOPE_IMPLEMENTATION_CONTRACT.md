@@ -16,7 +16,7 @@ p_raw increases right/column and q_raw increases down/row. Both divide weighted 
 
 | Group | Evidence |
 |---|---|
-| Analytic planes | Flat and signed east/north/diagonal gradients, multiple steepnesses. Absolute error <=1e-5 degree in float32 interior. |
+| Analytic planes | Flat and signed east/north/diagonal gradients, multiple steepnesses. Use representable source samples or float64 input when comparing against the ideal continuous plane. The float32 degree output must meet absolute error <=1e-5 degree over the valid interior. For quantized float32 source elevations, compare against an independent Horn oracle calculated from the stored samples and report error against the ideal plane separately. |
 | Coordinates/units | Projected metre and US survey foot CRS, separate metre/foot vertical factors, anisotropic/rotated/skewed affine. Reject absent/geographic CRS, singular/nonfinite affine, unrecognized units and nonpositive factors. |
 | Contract | Method defaults 512/1024, explicit tile override and persisted resolved size, unsupported tile types/values, known/missing/unknown vertical units, explicit declaration conflicts, unit-factor mismatch and provenance round-trip. |
 | Calibration | Scaled integer versus physical float, large constant offset, independent scalar Horn oracle. |
@@ -27,6 +27,8 @@ p_raw increases right/column and q_raw increases down/row. Both divide weighted 
 | Resources | Explicit working-set estimate and runtime/peak RSS/temp disk/cancel measurements on 1k/5k/10k/20k fixtures, recorded per actual execution. |
 
 OQ-20 and OQ-31 remain open for broader scientific and resource acceptance. This proposal covers Slope only.
+
+Independent Linux checks at implementation SHA 4f298c9fbee5673c0f214b533d87906f8b17c034 found max full-interior error 2.49e-08 degree on a 1000-square float64 plane. A float32 source plane around -120 m produced 4.72e-05 degree error against the ideal plane at a sampled pixel. Its stored samples yield a Horn derivative of -0.11999893 versus the ideal -0.12, identifying source quantization. Measured runtimes were 0.163 s, 2.246 s, 7.85 s and 30.61 s for 1k, 5k, 10k and 20k squares. These synthetic compressed planes do not establish representative terrain or resource acceptance. Keep OQ-20 and OQ-31 open.
 
 
 ## Initial implementation evidence
