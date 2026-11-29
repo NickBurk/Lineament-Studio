@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from PySide6.QtCore import QObject, QProcess, Signal
+from PySide6.QtCore import QObject, QProcess, QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from lineament_core.application import Job
@@ -33,10 +33,6 @@ def _project_operation(kind, root, source=None, mode=None):
         project.close()
 
 
-class _Delivery(QObject):
-    completed = Signal(object, object)
-
-
 class ProjectController(QObject):
     """Bind user intents without running storage or raster work on the GUI thread."""
 
@@ -46,8 +42,11 @@ class ProjectController(QObject):
         self.root: Path | None = None
         self.snapshot: dict | None = None
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="project-io")
-        self._delivery = _Delivery(self)
-        self._delivery.completed.connect(self._operation_finished)
+        self._future = None
+        self._operation_context = None
+        self._poll = QTimer(self)
+        self._poll.setInterval(20)
+        self._poll.timeout.connect(self._poll_operation)
         self._process: QProcess | None = None
         self._lifecycle: JobLifecycle | None = None
         self._job: Job | None = None
@@ -79,16 +78,21 @@ class ProjectController(QObject):
         if self._process is not None or self.window._busy:
             raise RuntimeError("Another operation is active")
         self.window.show_busy(kind)
-        future = self._pool.submit(_project_operation, kind, root, source, mode)
+        self._operation_context = (kind, root)
+        self._future = self._pool.submit(_project_operation, kind, root, source, mode)
+        self._poll.start()
 
-        def deliver(done):
-            try:
-                result = done.result()
-            except Exception as exc:
-                result = exc
-            self._delivery.completed.emit((kind, root), result)
-
-        future.add_done_callback(deliver)
+    def _poll_operation(self):
+        if not self._future.done():
+            return
+        self._poll.stop()
+        future = self._future
+        self._future = None
+        try:
+            result = future.result()
+        except Exception as exc:
+            result = exc
+        self._operation_finished(self._operation_context, result)
 
     def _operation_finished(self, context, result):
         kind, root = context
