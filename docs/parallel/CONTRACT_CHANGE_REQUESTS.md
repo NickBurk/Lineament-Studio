@@ -17,36 +17,31 @@ TASK-AG01-08 authorizes implementation and verification for the development slic
 
 ## CCR-006 — DET-001 vector result publication
 
-Owner: Agent01. Status: proposed for independent contract review. DET-001 and
-the vector scenario in the Desktop Architecture require a persisted vector
-artifact. ADR-0003 and Data Model assign spatial geometries to GeoPackage.
-The current Project recovery path binds every result to
-`results/<id>.tif` and the provenance validator requires raster output metadata.
+Owner: Agent01. Architecture approved by [CHAT01](https://github.com/NickBurk/Lineament-Studio/pull/24#issuecomment-7260334295).
+Independent review of this contract precedes implementation.
 
-Proposed extension: preserve the original raster validator and paths. Add a
-versioned vector provenance variant for the bounded Canny/Hough profile and
-derive its `results/<id>.gpkg` path from the registered artifact kind. Use the
-same staging, durable intent, checksum, receipt and recovery path. Store
-projected lines, their CRS and metric attributes in GeoPackage. Export WGS84
-GeoJSON as a separate representation. Reuse the existing Worker artifact kind
-field and confirm that vector-capable consumers recognize it.
-
-The alternative is a separate vector catalog and publisher, which would
-duplicate crash recovery. The proposed extension retains existing raster
-records and requires no SQLite DDL change. Older readers must reject projects
-containing unsupported result kinds cleanly. Confirm the storage compatibility
-and version gate before enabling vector persistence.
-
-Acceptance includes legacy raster reopen, GeoPackage round trip, rejection
-of mismatched kind, path, CRS and checksum, cancellation before intent,
-recovery across publication checkpoints, Worker artifact validation, Desktop
-layer visibility and WGS84 export after reopen.
-
-Independent review approved the direction with a required compatibility gate.
-A Manifest 1.1 / SQLite 2 reader can mutate a project before snapshot
-validation, so the format must reject old readers before recovery or writes.
-The candidate gate is SQLite user_version 3 before the first vector intent,
-with legacy raster reopen and crash-boundary checks. The recovery and snapshot
-paths both derive the allowed suffix from algorithm and version. Wire 1.0
-already supports the vector kind; test the actual emitted worker result against
-the registry. The compatibility gate remains subject to contract acceptance.
+- New projects use Manifest 2.0 and SQLite schema/user_version 3. New readers
+  recognize the exact legacy 1.1/2 pair and preserve raster paths, provenance,
+  receipts and checksums. Opening never upgrades. Unknown or mixed versions
+  fail closed except through explicit migration recovery.
+- Explicit migration requires confirmation, exclusive lock, validated legacy
+  identity and recovery of legacy pending operations before backup. Create a
+  verified backup and durable migration intent before changing either version.
+  Set the SQLite version gate first. Then atomically replace the manifest and
+  update its catalog projection. Clear the intent only once both versions
+  and projection agree. Reject ordinary access while intent exists. Resume
+  explicitly from recorded and verified state, or restore the verified backup
+  before enabling writes. Old readers must fail before semantic writes from
+  the first changed version onward. Test actual historical reader behavior at
+  each boundary. No automatic downgrade or power-loss assurance.
+- Use existing publication and recovery. No vector intent until the new
+  format pair and projection are established. Resolve result kind and suffix
+  from trusted algorithm/version both in snapshot and recovery. Validate CRS,
+  kind, path and checksum. Publish a closed self-contained projected GeoPackage
+  per result, without SQLite sidecars. WGS84 is for GeoJSON export.
+- Keep Wire 1.0 if actual Worker and Desktop consumers pass vector artifact
+  round trip. Verify cancellation before commit, repeated recovery, migration
+  and publication fault injection, legacy reopen, malicious paths, sidecars,
+  CRS and checksum mismatches, feature limits, offline transform and Desktop
+  map/export/reopen. Confirm Rasterio, Pyogrio and OpenCV in the Windows frozen
+  bundle without broad dependency upgrades.
