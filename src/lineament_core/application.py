@@ -110,6 +110,7 @@ class _Missing(Enum):
 class Parameter:
     kind: ParameterType
     default: object = _Missing.VALUE
+    optional: bool = False
 
     def __post_init__(self) -> None:
         if self.default is not _Missing.VALUE and (
@@ -178,6 +179,8 @@ class AlgorithmRegistry:
         values = {}
         for name, parameter in descriptor.parameters.items():
             value = job.parameters.get(name, parameter.default)
+            if value is _Missing.VALUE and parameter.optional:
+                continue
             if not parameter.kind.accepts(value):
                 raise ContractError(ErrorCode.INVALID_PARAMETERS)
             values[name] = value

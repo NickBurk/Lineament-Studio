@@ -39,3 +39,9 @@ runs. Check exact nodata values, internal mask and output metadata after reopen.
 Exercise validation, Worker publication/provenance and Desktop selection.
 Representative terrain, performance and external comparisons remain tracked
 by the existing open scientific questions.
+
+The registry supports optional parameters with no static default for directions
+and weights. The parameter model resolves omitted directions to the eight
+defaults and omitted weights to uniform weights for the selected directions.
+Explicit arrays are validated as supplied. This additive registry metadata
+preserves existing required parameters and does not alter the JSONL schema.
