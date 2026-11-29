@@ -168,3 +168,22 @@ def test_worker_publishes_and_reopens_vector(tmp_path):
     assert result["path"].endswith(".gpkg")
     _, segments = read_candidate_lines(root / result["path"])
     assert len(segments) == result["provenance"]["output"]["feature_count"] == 1
+
+    def interrupt(point):
+        if point == "prepared_committed":
+            raise RuntimeError(point)
+
+    interrupted = Project.open(root, checkpoint=interrupt)
+    parameters = dict(job.parameters)
+    with pytest.raises(RuntimeError, match="prepared_committed"):
+        interrupted.register_result(
+            source_id=source, job_id=str(uuid4()), detection=parameters
+        )
+    interrupted.close()
+    recovered = Project.open(root)
+    first = recovered.snapshot()["results"]
+    assert len(first) == 2
+    assert recovered.snapshot()["results"] == first
+    for row in first:
+        assert read_candidate_lines(root / row["path"])[1] == segments
+    recovered.close()
