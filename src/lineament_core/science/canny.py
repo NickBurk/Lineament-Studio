@@ -134,8 +134,8 @@ def projected_segments(segments, transform, *, horizontal_metres_per_unit):
     ):
         raise ValueError("Projected segments require an invertible finite affine")
     for start, end in segments:
-        x1, y1 = transform * (start[0] + 0.5, start[1] + 0.5)
-        x2, y2 = transform * (end[0] + 0.5, end[1] + 0.5)
+        x1, y1 = transform @ (start[0] + 0.5, start[1] + 0.5)
+        x2, y2 = transform @ (end[0] + 0.5, end[1] + 0.5)
         dx = transform.a * (end[0] - start[0]) + transform.b * (end[1] - start[1])
         dy = transform.d * (end[0] - start[0]) + transform.e * (end[1] - start[1])
         yield (
