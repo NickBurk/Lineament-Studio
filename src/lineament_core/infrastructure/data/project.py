@@ -10,6 +10,7 @@ import sqlite3
 import tempfile
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
+from itertools import zip_longest
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,6 +20,8 @@ from .provenance import raster_metadata, validate_provenance
 from .manifest import (
     DIRECTORIES,
     FORMAT,
+    LEGACY_SCHEMA,
+    LIMIT,
     SCHEMA,
     VERSION,
     ProjectError,
@@ -163,6 +166,8 @@ class Project:
                 raise ProjectError(f"Missing project directory: {name}")
         manifest = internal(self.root, "project.lspx")
         with project_lock(internal(self.root, ".project.lock")):
+            if internal(self.root, ".migration-intent").exists():
+                raise ProjectError("Explicit migration resume required")
             current = read(manifest, self.root)
             project = decode(current, self.root)
             catalog = internal(self.root, "project.sqlite")
@@ -206,6 +211,113 @@ class Project:
                 ):
                     raise ProjectError("Catalog projection is inconsistent")
                 yield db, current, project
+
+    def migrate(self, *, confirmed=False):
+        """Explicitly upgrade a legacy project, returning its backup directory."""
+        if confirmed is not True:
+            raise ProjectError("Migration requires explicit confirmation")
+        intent = internal(self.root, ".migration-intent")
+        if not intent.exists():
+            with self._access() as (db, before, project):
+                if project["schema_version"] != LEGACY_SCHEMA:
+                    raise ProjectError("Only legacy projects can be migrated")
+                backup = internal(self.root, f"cache/migration-{uuid4()}")
+                backup.mkdir()
+                write(backup / "project.lspx", before)
+                with closing(sqlite3.connect(backup / "project.sqlite")) as target:
+                    db.backup(target)
+                    if target.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                        raise ProjectError("Invalid migration backup")
+                with (backup / "project.sqlite").open("r+b") as stream:
+                    os.fsync(stream.fileno())
+                after = encode(
+                    dict(project, format_version=VERSION, schema_version=SCHEMA)
+                )
+                data = encode(
+                    {
+                        "backup": backup.relative_to(self.root).as_posix(),
+                        "catalog_checksum": checksum(backup / "project.sqlite"),
+                        "before": before.decode(),
+                        "after": after.decode(),
+                    }
+                )
+                staged = backup / "intent.stage"
+                write(staged, data)
+                os.link(staged, intent)
+                self.checkpoint("migration_intent")
+                return self._finish_migration(db, intent)
+        with project_lock(internal(self.root, ".project.lock")):
+            with closing(connect(internal(self.root, "project.sqlite"))) as db:
+                return self._finish_migration(db, intent)
+
+    def _finish_migration(self, db, intent):
+        with intent.open("rb") as stream:
+            raw = stream.read(12 * LIMIT + 4097)
+        if len(raw) > 12 * LIMIT + 4096:
+            raise ProjectError("Migration intent exceeds size limit")
+        try:
+            data = json.loads(raw)
+            if (
+                type(data) is not dict
+                or set(data) != {"backup", "catalog_checksum", "before", "after"}
+                or any(type(value) is not str for value in data.values())
+                or encode(data) != raw
+            ):
+                raise ValueError("Noncanonical intent")
+        except (ValueError, UnicodeError) as exc:
+            raise ProjectError("Invalid migration intent") from exc
+        before, after = data["before"].encode(), data["after"].encode()
+        old, new = decode(before, self.root), decode(after, self.root)
+        if (
+            old["schema_version"] != LEGACY_SCHEMA
+            or new != dict(old, format_version=VERSION, schema_version=SCHEMA)
+            or not data["backup"].startswith("cache/migration-")
+            or len(Path(data["backup"]).parts) != 2
+        ):
+            raise ProjectError("Invalid migration intent")
+        backup = internal(self.root, data["backup"])
+        backup_db = internal(self.root, data["backup"] + "/project.sqlite")
+        if (
+            read(internal(self.root, data["backup"] + "/project.lspx"), self.root)
+            != before
+            or checksum(backup_db) != data["catalog_checksum"]
+        ):
+            raise ProjectError("Migration backup differs from intent")
+        path = internal(self.root, "project.lspx")
+        manifest = read(path, self.root)
+        schema = db.execute("PRAGMA user_version").fetchone()[0]
+        rows = db.execute("SELECT id, manifest FROM project").fetchall()
+        if db.execute("SELECT 1 FROM pending").fetchone():
+            raise ProjectError("Unexpected publication intent during migration")
+        if (
+            schema == int(LEGACY_SCHEMA)
+            and manifest == before
+            and rows == [(old["project_id"], before)]
+        ):
+            with closing(
+                sqlite3.connect(backup_db.as_uri() + "?mode=ro&immutable=1", uri=True)
+            ) as saved:
+                if any(a != b for a, b in zip_longest(saved.iterdump(), db.iterdump())):
+                    raise ProjectError("Legacy project changed after migration backup")
+            with db:
+                db.execute("UPDATE project SET manifest=?", (after,))
+                db.execute("INSERT INTO migrations VALUES (?, ?)", (int(SCHEMA), now()))
+                db.execute(f"PRAGMA user_version={int(SCHEMA)}")
+            self.checkpoint("migration_catalog_committed")
+        elif (
+            schema != int(SCHEMA)
+            or rows != [(old["project_id"], after)]
+            or manifest not in (before, after)
+        ):
+            raise ProjectError("Unrecognized migration state")
+        if manifest == before:
+            with tempfile.TemporaryDirectory(dir=self.root) as directory:
+                staged = Path(directory) / "project.lspx"
+                write(staged, after)
+                staged.replace(path)
+            self.checkpoint("migration_manifest_replaced")
+        intent.unlink()
+        return backup
 
     def _recover(self, db, indexed, current, operation, before, after, data):
         identity(operation)

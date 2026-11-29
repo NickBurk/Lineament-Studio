@@ -139,7 +139,7 @@ def test_no_space_leaves_old_manifest(tmp_path, monkeypatch):
     assert Project.open(root).snapshot()["assets"] == []
 
 
-def test_supported_legacy_pair_opens_without_upgrade(tmp_path):
+def _legacy_project(tmp_path):
     import sqlite3
     from contextlib import closing
 
@@ -156,6 +156,14 @@ def test_supported_legacy_pair_opens_without_upgrade(tmp_path):
         db.execute("UPDATE project SET manifest=?", (legacy,))
         db.execute("UPDATE migrations SET version=2")
         db.execute("PRAGMA user_version=2")
+    return root, path, legacy
+
+
+def test_supported_legacy_pair_opens_without_upgrade(tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    root, path, legacy = _legacy_project(tmp_path)
     project = Project.open(root)
     assert project.snapshot()["schema_version"] == "2"
     project.close()
@@ -166,3 +174,26 @@ def test_supported_legacy_pair_opens_without_upgrade(tmp_path):
     with pytest.raises(ProjectError, match="Unsupported catalog version"):
         Project.open(root)
     assert path.read_bytes() == legacy
+
+
+@pytest.mark.parametrize(
+    "phase",
+    ["migration_intent", "migration_catalog_committed", "migration_manifest_replaced"],
+)
+def test_explicit_migration_resumes_after_interruption(tmp_path, phase):
+    root, _, legacy = _legacy_project(tmp_path)
+
+    def interrupt(point):
+        if point == phase:
+            raise RuntimeError(point)
+
+    project = Project.open(root, checkpoint=interrupt)
+    with pytest.raises(ProjectError, match="confirmation"):
+        project.migrate()
+    with pytest.raises(RuntimeError, match=phase):
+        project.migrate(confirmed=True)
+    with pytest.raises(ProjectError, match="resume"):
+        Project.open(root)
+    backup = Project(root).migrate(confirmed=True)
+    assert (backup / "project.lspx").read_bytes() == legacy
+    assert Project.open(root).snapshot()["schema_version"] == "3"
