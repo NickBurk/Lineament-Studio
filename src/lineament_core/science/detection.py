@@ -1,0 +1,122 @@
+"""DET-001 candidate pipeline for bounded projected DEM windows."""
+
+from dataclasses import dataclass
+
+from lineament_core.infrastructure.gis.raster import (
+    band_calibration,
+    open_tiff,
+    physical_samples,
+    read_dem_samples,
+)
+
+from .canny import (
+    PercentileEvidence,
+    edges,
+    hough_pixel_segments,
+    percentile_edges,
+    projected_segments,
+)
+
+
+@dataclass(frozen=True)
+class WindowDetection:
+    crs_wkt: str
+    elevation_min: float
+    elevation_max: float
+    thresholds: PercentileEvidence | None
+    segments: tuple
+
+
+def detect_dem_window(source, window, *, canny, hough, percentile=False, band=1):
+    """Detect lines in a valid window with at most one million pixels.
+
+    Missing samples reject the selected window so that neither filtering nor
+    hysteresis can create links across an arbitrary NoData fill.
+    """
+    import numpy as np
+
+    coordinates = (window.col_off, window.row_off, window.width, window.height)
+    if any(not np.isfinite(x) or int(x) != x for x in coordinates):
+        raise ValueError("Detection requires an integral raster window")
+    col, row, width, height = map(int, coordinates)
+    if min(col, row) < 0 or min(width, height) <= 0 or width * height > 1_000_000:
+        raise ValueError("Detection window is empty, oversized or outside raster")
+    with open_tiff(source) as dataset:
+        if col + width > dataset.width or row + height > dataset.height:
+            raise ValueError("Detection window extends outside raster")
+        if type(band) is not int or not 1 <= band <= dataset.count:
+            raise ValueError("Detection band does not exist")
+        if not dataset.crs or not dataset.crs.is_projected:
+            raise ValueError("Detection requires a projected CRS")
+        if np.dtype(dataset.dtypes[band - 1]).kind not in "uif":
+            raise ValueError("Detection requires a real numeric band")
+        crs = dataset.crs.to_wkt()
+        factor = dataset.crs.linear_units_factor[1]
+        transform = dataset.window_transform(window)
+        samples = physical_samples(
+            read_dem_samples(dataset, band, window), *band_calibration(dataset, band)
+        )
+    if np.ma.getmaskarray(samples).any():
+        raise ValueError("Detection window contains NoData or nonfinite samples")
+    low, high = float(samples.min()), float(samples.max())
+    span = high - low
+    if not np.isfinite(span):
+        raise ValueError("Detection elevation range exceeds float64")
+    grayscale = (
+        np.rint((samples.data - low) / span * 255).astype("uint8")
+        if span
+        else np.zeros(samples.shape, dtype="uint8")
+    )
+    if percentile:
+        edge_map, evidence = percentile_edges(grayscale, **canny)
+    else:
+        edge_map, evidence = edges(grayscale, **canny), None
+    segments = tuple(
+        projected_segments(
+            hough_pixel_segments(edge_map, **hough),
+            transform,
+            horizontal_metres_per_unit=factor,
+        )
+    )
+    return WindowDetection(crs, low, high, evidence, segments)
+
+
+def export_window_geojson(result, destination):
+    """Export candidate segments as RFC 7946 lines in longitude/latitude."""
+    import json
+    import os
+    import tempfile
+    from dataclasses import asdict
+    from pathlib import Path
+
+    from rasterio.warp import transform
+
+    features = []
+    for index, (geometry, length, bearing) in enumerate(result.segments, 1):
+        x, y = zip(*geometry, strict=True)
+        longitude, latitude = transform(result.crs_wkt, "EPSG:4326", x, y)
+        features.append(
+            {
+                "type": "Feature",
+                "id": index,
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": list(zip(longitude, latitude, strict=True)),
+                },
+                "properties": {"length_m": length, "grid_bearing_deg": bearing},
+            }
+        )
+    collection = {
+        "type": "FeatureCollection",
+        "features": features,
+        "lineament_detection": {
+            "elevation_min": result.elevation_min,
+            "elevation_max": result.elevation_max,
+            "thresholds": asdict(result.thresholds) if result.thresholds else None,
+        },
+    }
+    destination = Path(destination)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as folder:
+        staged = Path(folder) / "detection.geojson"
+        staged.write_text(json.dumps(collection, allow_nan=False), encoding="utf-8")
+        os.link(staged, destination)

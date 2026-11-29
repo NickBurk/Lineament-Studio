@@ -1,0 +1,56 @@
+import json
+import math
+
+import numpy as np
+import pytest
+import rasterio
+from affine import Affine
+from rasterio.windows import Window
+
+from lineament_core.science.detection import detect_dem_window, export_window_geojson
+
+
+def test_projected_dem_window_step_and_nodata(tmp_path):
+    path = tmp_path / "dem.tif"
+    values = np.full((64, 72), 100, dtype="int16")
+    values[:, 40:] = 200
+    values[0, 0] = -9999
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=72,
+        height=64,
+        count=1,
+        dtype="int16",
+        nodata=-9999,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dataset:
+        dataset.write(values, 1)
+        dataset.scales = (0.5,)
+        dataset.offsets = (10,)
+    options = dict(
+        canny=dict(sigma=1, low=25, high=75),
+        hough=dict(rho=1, theta=math.pi / 180, votes=20, min_length=40, max_gap=1),
+        percentile=True,
+    )
+    result = detect_dem_window(path, Window(4, 4, 64, 48), **options)
+    assert (result.elevation_min, result.elevation_max) == (60, 110)
+    assert result.thresholds.positive_gradient_count > 48
+    (((start, end), length, bearing),) = result.segments
+    assert start[0] == end[0] and start[0] in (500079, 500081)
+    assert length >= 80 and bearing == 0
+    output = tmp_path / "lines.geojson"
+    export_window_geojson(result, output)
+    collection = json.loads(output.read_text(encoding="utf-8"))
+    (feature,) = collection["features"]
+    assert feature["geometry"]["type"] == "LineString"
+    longitude, latitude = feature["geometry"]["coordinates"][0]
+    assert 14 < longitude < 16 and 48 < latitude < 51
+    assert feature["properties"]["length_m"] == length
+    assert collection["lineament_detection"]["thresholds"]["high_percentile"] == 75
+    with pytest.raises(FileExistsError):
+        export_window_geojson(result, output)
+    with pytest.raises(ValueError, match="NoData"):
+        detect_dem_window(path, Window(0, 0, 72, 64), **options)
