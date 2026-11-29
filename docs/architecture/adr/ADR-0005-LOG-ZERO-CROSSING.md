@@ -23,7 +23,7 @@ denoising stage.
 
 Inspect horizontal and vertical adjacent samples for opposite signs.
 If their response difference is at least the threshold, mark the endpoint
-with smaller absolute response. Break ties toward the smaller row or column.
+with smaller absolute response. Within 1e-12, break ties toward the smaller row or column.
 For a single numerical zero flanked by opposite signs on the same axis,
 mark the zero if the flanking response difference meets the threshold.
 A response within 1e-12 of zero is treated as zero. Do not bridge plateaus
