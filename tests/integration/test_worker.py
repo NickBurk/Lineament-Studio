@@ -8,6 +8,7 @@ from threading import Event, Thread
 from uuid import UUID, uuid4
 
 import numpy as np
+import pytest
 import rasterio
 from rasterio.transform import Affine
 
@@ -168,7 +169,8 @@ def test_worker_rejects_invalid_slope_requests_before_output(tmp_path):
         assert run.stdout == b""
 
 
-def test_worker_publishes_and_reopens_real_hillshade(tmp_path):
+@pytest.mark.parametrize("multidirectional", [False, True])
+def test_worker_publishes_and_reopens_real_shading(tmp_path, multidirectional):
     source = tmp_path / "Высота.tif"
     with rasterio.open(
         source,
@@ -190,10 +192,16 @@ def test_worker_publishes_and_reopens_real_hillshade(tmp_path):
     job = Job(
         uuid4(),
         ProjectRef(UUID(project_id)),
-        AlgorithmRef("hillshade", VERSION),
+        AlgorithmRef("multidirectional_hillshade", "1.0.0")
+        if multidirectional
+        else AlgorithmRef("hillshade", VERSION),
         {"source": SourceAssetRef(UUID(source_id))},
         {
-            "azimuth": 315,
+            **(
+                {"azimuths": [0, 90], "weights": [1, 3]}
+                if multidirectional
+                else {"azimuth": 315}
+            ),
             "altitude": 45,
             "z_factor": 1,
             "vertical_metres_per_unit": 1,
@@ -215,6 +223,8 @@ def test_worker_publishes_and_reopens_real_hillshade(tmp_path):
     assert len(results) == 1
     assert results[0]["id"] == str(lifecycle.result.artifacts[0].id)
     assert results[0]["job_id"] == str(job.id)
+    if multidirectional:
+        assert results[0]["provenance"]["parameters"]["weights"] == [1, 3]
     reopened.close()
 
 

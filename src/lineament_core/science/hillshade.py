@@ -7,6 +7,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from lineament_core.application import AlgorithmDescriptor, Parameter, ParameterType
+from lineament_core.domain import AlgorithmRef
 from lineament_core.infrastructure.execution import Cancelled, notify
 from lineament_core.infrastructure.gis.raster import (
     band_calibration,
@@ -17,6 +19,9 @@ from lineament_core.infrastructure.gis.raster import (
 )
 
 VERSION = "2.0.1"
+MULTIDIRECTIONAL_ID = "multidirectional_hillshade"
+MULTIDIRECTIONAL_VERSION = "1.0.0"
+DEFAULT_AZIMUTHS = (0, 45, 90, 135, 180, 225, 270, 315)
 
 
 @dataclass(frozen=True)
@@ -56,7 +61,7 @@ class Illumination:
 @dataclass(frozen=True)
 class MultidirectionalIllumination:
     vertical_metres_per_unit: float
-    azimuths: tuple[float, ...] = (0, 45, 90, 135, 180, 225, 270, 315)
+    azimuths: tuple[float, ...] = DEFAULT_AZIMUTHS
     weights: tuple[float, ...] | None = None
     altitude: float = 45.0
     z_factor: float = 1.0
@@ -80,6 +85,36 @@ class MultidirectionalIllumination:
             raise ValueError("Illumination weights require a positive finite sum")
         object.__setattr__(self, "azimuths", angles)
         object.__setattr__(self, "weights", weights)
+
+    def provenance(self, tile):
+        return {
+            "method": "weighted-lambertian-average",
+            "azimuths": list(self.azimuths),
+            "weights": list(self.weights),
+            "altitude": self.altitude,
+            "z_factor": self.z_factor,
+            "vertical_metres_per_unit": self.vertical_metres_per_unit,
+            "tile_size": tile,
+        }
+
+
+MULTIDIRECTIONAL_DESCRIPTOR = AlgorithmDescriptor(
+    algorithm=AlgorithmRef(MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION),
+    input_names=frozenset({"source"}),
+    output_kinds=frozenset({"raster"}),
+    parameters={
+        "vertical_metres_per_unit": Parameter(ParameterType.NUMBER),
+        "azimuths": Parameter(ParameterType.ARRAY),
+        "weights": Parameter(ParameterType.ARRAY),
+        "altitude": Parameter(ParameterType.NUMBER, 45.0),
+        "z_factor": Parameter(ParameterType.NUMBER, 1.0),
+        "band": Parameter(ParameterType.INTEGER, 1),
+        "tile": Parameter(ParameterType.INTEGER, 512),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+    scientific_spec="docs/architecture/MULTIDIRECTIONAL_HILLSHADE.md",
+)
 
 
 def shade(data, transform, horizontal_metres_per_unit, light):
@@ -186,8 +221,8 @@ def run(
             multidirectional = isinstance(light, MultidirectionalIllumination)
             tags = (
                 dict(
-                    algorithm="multidirectional_hillshade",
-                    algorithm_version="1.0.0",
+                    algorithm=MULTIDIRECTIONAL_ID,
+                    algorithm_version=MULTIDIRECTIONAL_VERSION,
                     azimuths=json.dumps(light.azimuths),
                     weights=json.dumps(light.weights),
                     horizontal_metres_per_unit=factor,
