@@ -104,8 +104,8 @@ MULTIDIRECTIONAL_DESCRIPTOR = AlgorithmDescriptor(
     output_kinds=frozenset({"raster"}),
     parameters={
         "vertical_metres_per_unit": Parameter(ParameterType.NUMBER),
-        "azimuths": Parameter(ParameterType.ARRAY),
-        "weights": Parameter(ParameterType.ARRAY),
+        "azimuths": Parameter(ParameterType.ARRAY, optional=True),
+        "weights": Parameter(ParameterType.ARRAY, optional=True),
         "altitude": Parameter(ParameterType.NUMBER, 45.0),
         "z_factor": Parameter(ParameterType.NUMBER, 1.0),
         "band": Parameter(ParameterType.INTEGER, 1),

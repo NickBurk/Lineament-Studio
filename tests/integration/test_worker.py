@@ -169,8 +169,9 @@ def test_worker_rejects_invalid_slope_requests_before_output(tmp_path):
         assert run.stdout == b""
 
 
-@pytest.mark.parametrize("multidirectional", [False, True])
-def test_worker_publishes_and_reopens_real_shading(tmp_path, multidirectional):
+@pytest.mark.parametrize("mode", ["single", "explicit", "default"])
+def test_worker_publishes_and_reopens_real_shading(tmp_path, mode):
+    multidirectional = mode != "single"
     source = tmp_path / "Высота.tif"
     with rasterio.open(
         source,
@@ -199,8 +200,10 @@ def test_worker_publishes_and_reopens_real_shading(tmp_path, multidirectional):
         {
             **(
                 {"azimuths": [0, 90], "weights": [1, 3]}
-                if multidirectional
+                if mode == "explicit"
                 else {"azimuth": 315}
+                if mode == "single"
+                else {}
             ),
             "altitude": 45,
             "z_factor": 1,
@@ -224,7 +227,9 @@ def test_worker_publishes_and_reopens_real_shading(tmp_path, multidirectional):
     assert results[0]["id"] == str(lifecycle.result.artifacts[0].id)
     assert results[0]["job_id"] == str(job.id)
     if multidirectional:
-        assert results[0]["provenance"]["parameters"]["weights"] == [1, 3]
+        assert results[0]["provenance"]["parameters"]["weights"] == (
+            [1, 3] if mode == "explicit" else [1.0] * 8
+        )
     reopened.close()
 
 

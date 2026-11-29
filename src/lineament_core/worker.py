@@ -111,7 +111,11 @@ def _parameters(
         raise ContractError(ErrorCode.UNSUPPORTED_ALGORITHM_VERSION)
     if job.resource_profile != "standard" or set(job.inputs) != {"source"}:
         raise ContractError(ErrorCode.INVALID_INPUTS)
-    values = dict(job.parameters)
+    values = dict(
+        registry.validate(job)
+        if job.algorithm.id == MULTIDIRECTIONAL_ID
+        else job.parameters
+    )
     optional = {"band", "tile"}
     if job.algorithm.id == "slope":
         required = {"vertical_metres_per_unit"}
@@ -135,7 +139,7 @@ def _parameters(
         raise ContractError(ErrorCode.INVALID_PARAMETERS)
     try:
         return parameter_type(**values), band, tile
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ContractError(ErrorCode.INVALID_PARAMETERS) from None
 
 
