@@ -15,7 +15,12 @@ from pathlib import Path
 from uuid import uuid4
 
 from ..gis.raster import SidecarError, inspect_dem, require_self_contained
-from .provenance import raster_metadata, validate_provenance
+from .provenance import (
+    is_vector_result,
+    raster_metadata,
+    result_suffix,
+    validate_provenance,
+)
 
 from .manifest import (
     DIRECTORIES,
@@ -89,6 +94,23 @@ CREATE TABLE receipts(publication_id TEXT PRIMARY KEY, relink_json TEXT,
 CREATE TABLE migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
 
 """
+
+
+def _validate_result_file(path, provenance):
+    if not is_vector_result(provenance):
+        require_self_contained(path)
+        return
+    from rasterio.crs import CRS
+
+    from ..gis.vector import read_candidate_lines
+
+    crs, segments = read_candidate_lines(path)
+    metadata = provenance["output"]
+    if (
+        CRS.from_wkt(crs) != CRS.from_wkt(metadata["crs"])
+        or len(segments) != metadata["feature_count"]
+    ):
+        raise ProjectError("Published vector differs from provenance")
 
 
 class Project:
@@ -365,7 +387,12 @@ class Project:
             asset = next((a for a in new["assets"] if a["asset_id"] == source_id), None)
             if (
                 asset is None
-                or item["file"][0] != f"results/{identity(result['id'])}.tif"
+                or item["file"][0]
+                != f"results/{identity(result['id'])}{result_suffix(result['provenance'])}"
+                or (
+                    is_vector_result(result["provenance"])
+                    and new["schema_version"] != SCHEMA
+                )
             ):
                 raise ProjectError("Inconsistent result publication intent")
             validate_provenance(
@@ -380,8 +407,13 @@ class Project:
                 raise ProjectError("Unsafe publication destination")
             final = internal(self.root, uri)
             stage = internal(self.root, f"cache/{operation}.stage")
-            require_self_contained(final)
-            require_self_contained(stage)
+            if result and is_vector_result(result["provenance"]):
+                _validate_result_file(
+                    final if final.exists() else stage, result["provenance"]
+                )
+            else:
+                require_self_contained(final)
+                require_self_contained(stage)
             if final.exists():
                 if checksum(final) != digest:
                     raise ProjectError("Publication target differs from intent")
@@ -544,9 +576,16 @@ class Project:
             ]
             for result in project["results"]:
                 path = internal(self.root, result["path"])
-                require_self_contained(path)
+                provenance = result["provenance"]
+                if result[
+                    "path"
+                ] != f"results/{identity(result['id'])}{result_suffix(provenance)}" or (
+                    is_vector_result(provenance) and project["schema_version"] != SCHEMA
+                ):
+                    raise ProjectError("Unexpected published result path or version")
                 if not path.is_file() or checksum(path) != result["checksum"]:
-                    raise ProjectError("Published raster is missing or damaged")
+                    raise ProjectError("Published result is missing or damaged")
+                _validate_result_file(path, provenance)
             return project
 
     @staticmethod
@@ -673,6 +712,7 @@ class Project:
         job_id,
         light=None,
         slope=None,
+        detection=None,
         band=1,
         tile=None,
         cancelled=lambda: False,
@@ -699,7 +739,7 @@ class Project:
 
         identity(source_id)
         identity(job_id)
-        if (light is None) == (slope is None):
+        if sum(value is not None for value in (light, slope, detection)) != 1:
             raise ProjectError("Select exactly one algorithm parameter object")
         algorithm = "slope" if slope is not None else "hillshade"
         parameters = slope if slope is not None else light
@@ -708,7 +748,7 @@ class Project:
             if slope is not None
             else (Illumination, MultidirectionalIllumination)
         )
-        if type(parameters) not in expected_type:
+        if detection is None and type(parameters) not in expected_type:
             raise ProjectError("Expected normalized algorithm parameters")
         tile = (1024 if slope is not None else 512) if tile is None else tile
         if type(tile) is not int or tile <= 0:
@@ -717,7 +757,13 @@ class Project:
             VERSION, run = slope_method.VERSION, slope_method.run
         if isinstance(light, MultidirectionalIllumination):
             algorithm, VERSION = MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION
+        if detection is not None:
+            from lineament_core.science.detection import DESCRIPTOR
+
+            algorithm, VERSION = DESCRIPTOR.algorithm.id, DESCRIPTOR.algorithm.version
         with self._access() as (_, _, project):
+            if detection is not None and project["schema_version"] != SCHEMA:
+                raise ProjectError("Vector results require explicit project migration")
             asset = self._find_asset(project, source_id)
             original = self._asset_path(asset)
         # The temporary workspace is private to this run. GDAL only reads this copy.
@@ -736,32 +782,79 @@ class Project:
             source = raster_metadata(
                 inspect_dem(snapshot, band=band, cancelled=cancelled)
             )
-            if slope is not None:
-                source["vertical_unit"] = slope.resolve_unit(source["vertical_unit"])
-            elif not source["vertical_unit"]:
-                source["vertical_unit"] = "explicit metres-per-unit"
-            output = Path(tmp) / "hillshade.tif"
-            run(
-                snapshot,
-                output,
-                parameters,
-                band=band,
-                tile=tile,
-                cancelled=cancelled,
-                progress=lambda fraction: (
-                    notify(progress, fraction) if fraction < 1 else None
-                ),
-            )
-            if slope is not None:
-                slope_method.validate_output(output, cancelled=cancelled)
-            if slope is None:
-                with rasterio.open(output, "r+") as dataset:
-                    dataset.update_tags(tile_size=tile)
+            if detection is not None:
+                import pyogrio
+                from rasterio.windows import Window
+                from ..gis.vector import write_candidate_lines
+                from lineament_core.science.detection import detect_dem_window
+
+                options = dict(detection)
+                window = Window(*options.pop("window"))
+                result = detect_dem_window(
+                    snapshot,
+                    window,
+                    **options,
+                    band=band,
+                    cancelled=cancelled,
+                    progress=lambda fraction: notify(progress, 0.9 * fraction),
+                )
+                output = Path(tmp) / "detection.gpkg"
+                write_candidate_lines(output, result.crs_wkt, result.segments)
+                result_metadata = dict(
+                    crs=result.crs_wkt, feature_count=len(result.segments)
+                )
+                result_parameters = dict(
+                    window=list(result.window),
+                    canny=dict(result.canny),
+                    hough=dict(result.hough),
+                    percentile=result.thresholds is not None,
+                    thresholds=asdict(result.thresholds) if result.thresholds else None,
+                    elevation_min=result.elevation_min,
+                    elevation_max=result.elevation_max,
+                )
+                extra_dependencies = dict(
+                    opencv=result.opencv_version, pyogrio=pyogrio.__version__
+                )
+            else:
+                if slope is not None:
+                    source["vertical_unit"] = slope.resolve_unit(
+                        source["vertical_unit"]
+                    )
+                elif not source["vertical_unit"]:
+                    source["vertical_unit"] = "explicit metres-per-unit"
+                output = Path(tmp) / "hillshade.tif"
+                run(
+                    snapshot,
+                    output,
+                    parameters,
+                    band=band,
+                    tile=tile,
+                    cancelled=cancelled,
+                    progress=lambda fraction: (
+                        notify(progress, fraction) if fraction < 1 else None
+                    ),
+                )
+                if slope is not None:
+                    slope_method.validate_output(output, cancelled=cancelled)
+                if slope is None:
+                    with rasterio.open(output, "r+") as dataset:
+                        dataset.update_tags(tile_size=tile)
+                result_metadata = raster_metadata(
+                    inspect_dem(output, cancelled=cancelled)
+                )
+                result_parameters = (
+                    slope.provenance(tile)
+                    if slope is not None
+                    else light.provenance(tile)
+                    if isinstance(light, MultidirectionalIllumination)
+                    else asdict(light)
+                )
+                extra_dependencies = {}
             if digest_file(snapshot, cancelled) != asset["checksum"]:
                 raise ProjectError("Input snapshot changed during processing")
             digest = digest_file(output, cancelled)
             provenance = dict(
-                schema_version="1",
+                schema_version="2" if detection is not None else "1",
                 source_asset_id=source_id,
                 source_checksum=asset["checksum"],
                 source_version_id=asset["source_version_id"],
@@ -770,18 +863,15 @@ class Project:
                 created_at=now(),
                 algorithm=algorithm,
                 algorithm_version=VERSION,
-                parameters=slope.provenance(tile)
-                if slope is not None
-                else light.provenance(tile)
-                if isinstance(light, MultidirectionalIllumination)
-                else asdict(light),
-                output=raster_metadata(inspect_dem(output, cancelled=cancelled)),
+                parameters=result_parameters,
+                output=result_metadata,
                 output_checksum=digest,
                 dependencies=dict(
                     rasterio=rasterio.__version__,
                     gdal=rasterio.__gdal_version__,
                     proj=rasterio.__proj_version__,
                     numpy=numpy.__version__,
+                    **extra_dependencies,
                 ),
             )
             with self._access() as (db, before, project):
@@ -807,9 +897,9 @@ class Project:
                     before,
                     project,
                     source=output,
-                    uri=f"results/{key}.tif",
+                    uri=f"results/{key}{result_suffix(provenance)}",
                     expected=digest,
-                    validator=require_self_contained,
+                    validator=lambda path: _validate_result_file(path, provenance),
                     before_intent=check_before_intent,
                     cancelled=cancelled,
                     result=dict(

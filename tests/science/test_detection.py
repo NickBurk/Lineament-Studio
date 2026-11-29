@@ -103,3 +103,68 @@ def test_detection_descriptor_validates_default_job():
     assert parameters["window"] == (4, 4, 64, 48)
     assert parameters["band"] == 1 and parameters["percentile"] is False
     assert DESCRIPTOR.output_kinds == {"vector"}
+
+
+def test_worker_publishes_and_reopens_vector(tmp_path):
+    from io import BytesIO
+    from uuid import UUID, uuid4
+
+    from lineament_core.application import Job
+    from lineament_core.lifecycle import ExitCode, JobLifecycle, JobState
+    from lineament_core.domain import ProjectRef, SourceAssetRef
+    from lineament_core.infrastructure.data.project import Project
+    from lineament_core.science.detection import DESCRIPTOR
+    from lineament_core.wire import encode_command
+    from lineament_core.worker import serve
+
+    path = tmp_path / "source.tif"
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=64,
+        height=48,
+        count=1,
+        dtype="uint8",
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dataset:
+        values = np.zeros((48, 64), dtype="uint8")
+        values[:, 32:] = 200
+        dataset.write(values, 1)
+    root = tmp_path / "project"
+    project = Project.create(root)
+    source = project.add_dem(path, "copy")
+    job = Job(
+        uuid4(),
+        ProjectRef(UUID(project.snapshot()["project_id"])),
+        DESCRIPTOR.algorithm,
+        {"source": SourceAssetRef(UUID(source))},
+        {
+            "window": [0, 0, 64, 48],
+            "canny": {"sigma": 1, "low": 20, "high": 60},
+            "hough": {
+                "rho": 1,
+                "theta": math.pi / 180,
+                "votes": 20,
+                "min_length": 40,
+                "max_gap": 1,
+            },
+        },
+        "standard",
+    )
+    project.close()
+    frames = BytesIO()
+    status = serve(root, BytesIO(encode_command(job)), frames)
+    assert status is ExitCode.COMPLETED
+    lifecycle = JobLifecycle(job)
+    for line in frames.getvalue().splitlines(keepends=True):
+        lifecycle.accept_frame(line)
+    assert lifecycle.finish(status) is JobState.COMPLETED
+    (artifact,) = lifecycle.result.artifacts
+    assert artifact.kind == "vector"
+    (result,) = Project.open(root).snapshot()["results"]
+    assert result["id"] == str(artifact.id)
+    assert result["path"].endswith(".gpkg")
+    _, segments = read_candidate_lines(root / result["path"])
+    assert len(segments) == result["provenance"]["output"]["feature_count"] == 1

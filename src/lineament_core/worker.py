@@ -17,6 +17,7 @@ from .infrastructure.data.manifest import ProjectError
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
 from .lifecycle import ExitCode, JobLifecycle, JobState
+from .science.detection import DESCRIPTOR as DETECTION_DESCRIPTOR
 from .science.hillshade import VERSION as HILLSHADE_VERSION
 from .science.hillshade import (
     MULTIDIRECTIONAL_DESCRIPTOR,
@@ -99,7 +100,17 @@ def _control_frames(source, stop):
 
 def _parameters(
     job: Job,
-) -> tuple[Illumination | MultidirectionalIllumination | SlopeParameters, int, int]:
+) -> tuple[
+    Illumination | MultidirectionalIllumination | SlopeParameters | dict, int, int
+]:
+    if job.algorithm.id == DETECTION_DESCRIPTOR.algorithm.id:
+        registry = AlgorithmRegistry()
+        registry.register(DETECTION_DESCRIPTOR)
+        values = dict(registry.validate(job))
+        band = values.pop("band")
+        if band < 1:
+            raise ContractError(ErrorCode.INVALID_PARAMETERS)
+        return values, band, 512
     if job.algorithm.id not in {"hillshade", "slope", MULTIDIRECTIONAL_ID}:
         raise ContractError(ErrorCode.UNKNOWN_OPERATION)
     if job.algorithm.id in {"slope", MULTIDIRECTIONAL_ID}:
@@ -233,6 +244,8 @@ def serve(project_root: Path, source, target) -> ExitCode:
             **(
                 {"slope": parameters}
                 if isinstance(parameters, SlopeParameters)
+                else {"detection": parameters}
+                if isinstance(parameters, dict)
                 else {"light": parameters}
             ),
             band=band,
@@ -244,7 +257,9 @@ def serve(project_root: Path, source, target) -> ExitCode:
         with lock:
             if invalid_control:
                 return ExitCode.INVALID_REQUEST
-            artifact = ArtifactRef(UUID(result_id), "raster")
+            artifact = ArtifactRef(
+                UUID(result_id), "vector" if isinstance(parameters, dict) else "raster"
+            )
             emit(EventKind.ARTIFACT_CREATED, artifact)
             emit(
                 EventKind.COMPLETED,

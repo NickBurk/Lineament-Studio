@@ -39,10 +39,22 @@ PARAMETERS = frozenset(("azimuth", "altitude", "z_factor", "vertical_metres_per_
 HISTORICAL_HILLSHADE_VERSIONS = frozenset(("2.0.0", "2.0.1"))
 
 
+def is_vector_result(record):
+    return (record["algorithm"], record["algorithm_version"]) == (
+        "canny_hough",
+        "1.0.0",
+    )
+
+
+def result_suffix(record):
+    return ".gpkg" if is_vector_result(record) else ".tif"
+
+
 def executable_supported(algorithm, version):
     return (algorithm, version) in {
         ("hillshade", VERSION),
         ("slope", SLOPE_VERSION),
+        ("canny_hough", "1.0.0"),
         (MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION),
     }
 
@@ -63,7 +75,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
         if (
             type(record) is not dict
             or record.keys() != FIELDS
-            or record["schema_version"] != "1"
+            or record["schema_version"] != ("2" if is_vector_result(record) else "1")
         ):
             raise ValueError("Unknown schema or missing provenance fields")
         if identity(record["source_asset_id"]) != identity(source_id):
@@ -79,6 +91,53 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             or record["source_checksum"] != bound_asset["checksum"]
         ):
             raise ValueError("Source snapshot differs from declared source version")
+        if is_vector_result(record):
+            from rasterio.crs import CRS
+
+            source, output, params = (
+                record[key] for key in ("source", "output", "parameters")
+            )
+            if (
+                type(source) is not dict
+                or source.keys() != set(RASTER)
+                or type(output) is not dict
+                or output.keys() != {"crs", "feature_count"}
+                or type(output["feature_count"]) is not int
+                or not 0 <= output["feature_count"] <= 100_000
+                or not CRS.from_wkt(output["crs"]).is_projected
+                or CRS.from_wkt(output["crs"]) != CRS.from_wkt(source["crs"])
+                or type(record["band"]) is not int
+                or record["band"] != source["band"]
+                or type(params) is not dict
+                or params.keys()
+                != {
+                    "window",
+                    "canny",
+                    "hough",
+                    "percentile",
+                    "thresholds",
+                    "elevation_min",
+                    "elevation_max",
+                }
+                or type(params["window"]) is not list
+                or len(params["window"]) != 4
+                or any(type(value) is not int for value in params["window"])
+                or type(params["percentile"]) is not bool
+                or not all(
+                    valid_number(params[key])
+                    for key in ("elevation_min", "elevation_max")
+                )
+                or params["elevation_min"] > params["elevation_max"]
+                or type(record["dependencies"]) is not dict
+                or record["dependencies"].keys() != DEPENDENCIES | {"opencv", "pyogrio"}
+                or any(
+                    type(value) is not str or not value
+                    for value in record["dependencies"].values()
+                )
+                or datetime.fromisoformat(record["created_at"]).utcoffset() is None
+            ):
+                raise ValueError("Invalid detection provenance")
+            return encode(record)
         params = record["parameters"]
         is_slope = record["algorithm"] == "slope"
         if is_slope:
