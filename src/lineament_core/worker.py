@@ -1,4 +1,4 @@
-"""Single-job JSONL Worker for the installed Hillshade adapter."""
+"""Single-job JSONL Worker for the installed raster algorithms."""
 
 import argparse
 import logging
@@ -8,14 +8,15 @@ from pathlib import Path
 from threading import Lock, Thread
 from uuid import UUID
 
-from .application import Job
+from .application import AlgorithmRegistry, Job
 from .diagnostics import ContractError, ErrorCode
-from .domain import AlgorithmRef, ArtifactRef, JobResult
+from .domain import ArtifactRef, JobResult
 from .infrastructure.data.manifest import ProjectError
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
 from .lifecycle import ExitCode, JobLifecycle, JobState
-from .science.hillshade import VERSION, Illumination
+from .science.hillshade import VERSION as HILLSHADE_VERSION, Illumination
+from .science.slope import DESCRIPTOR as SLOPE_DESCRIPTOR, SlopeParameters
 from .wire import (
     Cancel,
     EventKind,
@@ -27,24 +28,36 @@ from .wire import (
 )
 
 
-def _parameters(job: Job) -> tuple[Illumination, int, int]:
-    if job.algorithm.id != "hillshade":
+def _parameters(job: Job) -> tuple[Illumination | SlopeParameters, int, int]:
+    if job.algorithm.id not in {"hillshade", "slope"}:
         raise ContractError(ErrorCode.UNKNOWN_OPERATION)
-    if job.algorithm.version != VERSION:
+    if job.algorithm.id == "slope":
+        registry = AlgorithmRegistry()
+        registry.register(SLOPE_DESCRIPTOR)
+        registry.resolve(job.algorithm)
+    elif job.algorithm.version != HILLSHADE_VERSION:
         raise ContractError(ErrorCode.UNSUPPORTED_ALGORITHM_VERSION)
     if job.resource_profile != "standard" or set(job.inputs) != {"source"}:
         raise ContractError(ErrorCode.INVALID_INPUTS)
     values = dict(job.parameters)
     optional = {"band", "tile"}
-    required = {"azimuth", "altitude", "z_factor", "vertical_metres_per_unit"}
+    if job.algorithm.id == "slope":
+        required = {"vertical_metres_per_unit"}
+        optional.add("vertical_unit")
+        default_tile = 1024
+        parameter_type = SlopeParameters
+    else:
+        required = {"azimuth", "altitude", "z_factor", "vertical_metres_per_unit"}
+        default_tile = 512
+        parameter_type = Illumination
     if required - values.keys() or values.keys() - (required | optional):
         raise ContractError(ErrorCode.INVALID_PARAMETERS)
     band = values.pop("band", 1)
-    tile = values.pop("tile", 512)
+    tile = values.pop("tile", default_tile)
     if type(band) is not int or band < 1 or type(tile) is not int or tile < 1:
         raise ContractError(ErrorCode.INVALID_PARAMETERS)
     try:
-        return Illumination(**values), band, tile
+        return parameter_type(**values), band, tile
     except (TypeError, ValueError):
         raise ContractError(ErrorCode.INVALID_PARAMETERS) from None
 
@@ -58,7 +71,7 @@ def serve(project_root: Path, source, target) -> ExitCode:
         job = decode_command(frame)
         if not isinstance(job, Job):
             return ExitCode.INVALID_REQUEST
-        light, band, tile = _parameters(job)
+        parameters, band, tile = _parameters(job)
         project = Project.open(project_root)
         try:
             snapshot = project.snapshot()
@@ -139,7 +152,11 @@ def serve(project_root: Path, source, target) -> ExitCode:
         result_id = project.register_result(
             source_id=str(job.inputs["source"].id),
             job_id=str(job.id),
-            light=light,
+            **(
+                {"slope": parameters}
+                if isinstance(parameters, SlopeParameters)
+                else {"light": parameters}
+            ),
             band=band,
             tile=tile,
             cancelled=cancelled,
@@ -153,7 +170,7 @@ def serve(project_root: Path, source, target) -> ExitCode:
             emit(EventKind.ARTIFACT_CREATED, artifact)
             emit(
                 EventKind.COMPLETED,
-                JobResult(job.id, AlgorithmRef("hillshade", VERSION), (artifact,)),
+                JobResult(job.id, job.algorithm, (artifact,)),
             )
         return ExitCode.COMPLETED
     except Cancelled:

@@ -16,11 +16,142 @@ from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.lifecycle import ExitCode, JobLifecycle, JobState
 from lineament_core.science.hillshade import VERSION
+from lineament_core.science.slope import VERSION as SLOPE_VERSION
 from lineament_core.wire import encode_command
-from lineament_core.wire import Cancel, decode_version_offer
+from lineament_core.wire import Cancel, EventKind, decode_event, decode_version_offer
 from lineament_core.worker import serve
 from lineament_core import worker
 from lineament_core.infrastructure.execution import Cancelled
+
+
+def test_worker_subprocess_slope_publishes_and_reopens(tmp_path):
+    source = tmp_path / "plane.tif"
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=9,
+        height=9,
+        count=1,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+        dtype="float32",
+    ) as dataset:
+        dataset.write(np.tile(np.arange(9, dtype="float32"), (9, 1)), 1)
+        dataset.set_band_unit(1, "m")
+    root = tmp_path / "Проект"
+    project = Project.create(root)
+    source_id = project.add_dem(source, "reference")
+    project_id = project.snapshot()["project_id"]
+    project.close()
+    job = Job(
+        uuid4(),
+        ProjectRef(UUID(project_id)),
+        AlgorithmRef("slope", SLOPE_VERSION),
+        {"source": SourceAssetRef(UUID(source_id))},
+        {"vertical_metres_per_unit": 1, "tile": 3},
+        "standard",
+    )
+    run = subprocess.run(
+        [sys.executable, "-m", "lineament_core.worker", str(root)],
+        input=encode_command(job),
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+    assert run.returncode == ExitCode.COMPLETED, run.stderr.decode()
+    lifecycle = JobLifecycle(job)
+    for frame in run.stdout.splitlines(keepends=True):
+        lifecycle.accept_frame(frame)
+    assert lifecycle.finish(ExitCode(run.returncode)) is JobState.COMPLETED
+    assert lifecycle.result.algorithm == job.algorithm
+    events = [decode_event(frame) for frame in run.stdout.splitlines(keepends=True)]
+    assert any(event.kind is EventKind.PROGRESS for event in events)
+    assert events[-1].kind is EventKind.COMPLETED
+    reopened = Project.open(root)
+    result = reopened.snapshot()["results"][0]
+    assert result["job_id"] == str(job.id)
+    assert result["provenance"]["algorithm"] == "slope"
+    assert result["provenance"]["parameters"]["tile_size"] == 3
+    with rasterio.open(root / result["path"]) as raster:
+        assert raster.dtypes == ("float32",)
+        assert raster.nodata == -1
+        assert raster.read(1, masked=True).count() > 0
+    reopened.close()
+
+
+def test_worker_subprocess_slope_cancels_without_result(tmp_path):
+    source = tmp_path / "dem.tif"
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=9,
+        height=9,
+        count=1,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+        dtype="float32",
+    ) as dataset:
+        dataset.write(np.ones((9, 9), dtype="float32"), 1)
+        dataset.set_band_unit(1, "m")
+    root = tmp_path / "project"
+    project = Project.create(root)
+    source_id = project.add_dem(source, "reference")
+    project_id = project.snapshot()["project_id"]
+    project.close()
+    job = Job(
+        uuid4(),
+        ProjectRef(UUID(project_id)),
+        AlgorithmRef("slope", SLOPE_VERSION),
+        {"source": SourceAssetRef(UUID(source_id))},
+        {"vertical_metres_per_unit": 1},
+        "standard",
+    )
+    run = subprocess.run(
+        [sys.executable, "-m", "lineament_core.worker", str(root)],
+        input=encode_command(job) + encode_command(Cancel(job.id)),
+        capture_output=True,
+        check=False,
+        timeout=30,
+    )
+    assert run.returncode == ExitCode.CANCELLED, run.stderr.decode()
+    lifecycle = JobLifecycle(job)
+    for frame in run.stdout.splitlines(keepends=True):
+        lifecycle.accept_frame(frame)
+    assert lifecycle.finish(ExitCode(run.returncode)) is JobState.CANCELLED
+    reopened = Project.open(root)
+    assert reopened.snapshot()["results"] == []
+    reopened.close()
+
+
+def test_worker_rejects_invalid_slope_requests_before_output(tmp_path):
+    project = Project.create(tmp_path / "project")
+    project_id = UUID(project.snapshot()["project_id"])
+    project.close()
+    for version, parameters in (
+        ("0.9.0", {"vertical_metres_per_unit": 1}),
+        (SLOPE_VERSION, {"vertical_metres_per_unit": 0}),
+        (SLOPE_VERSION, {"vertical_metres_per_unit": 1, "azimuth": 315}),
+        (SLOPE_VERSION, {"vertical_metres_per_unit": 1, "tile": True}),
+    ):
+        job = Job(
+            uuid4(),
+            ProjectRef(project_id),
+            AlgorithmRef("slope", version),
+            {"source": SourceAssetRef(uuid4())},
+            parameters,
+            "standard",
+        )
+        run = subprocess.run(
+            [sys.executable, "-m", "lineament_core.worker", str(tmp_path / "project")],
+            input=encode_command(job),
+            capture_output=True,
+            check=False,
+            timeout=10,
+        )
+        assert run.returncode == ExitCode.INVALID_REQUEST
+        assert run.stdout == b""
 
 
 def test_worker_publishes_and_reopens_real_hillshade(tmp_path):
