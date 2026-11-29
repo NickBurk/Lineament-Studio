@@ -145,7 +145,8 @@ def test_worker_publishes_and_reopens_vector(tmp_path):
         {"source": SourceAssetRef(UUID(source))},
         {
             "window": [0, 0, 64, 48],
-            "canny": {"sigma": 1, "low": 20, "high": 60},
+            "canny": {"sigma": 1, "low": 25, "high": 75},
+            "percentile": True,
             "hough": {
                 "rho": 1,
                 "theta": math.pi / 180,
@@ -182,6 +183,26 @@ def test_worker_publishes_and_reopens_vector(tmp_path):
     for field, value in (("window", [0, 0, 65, 48]), ("hough", {}), ("thresholds", {})):
         tampered = deepcopy(result["provenance"])
         tampered["parameters"][field] = value
+        with pytest.raises(ProjectError, match="Invalid result provenance"):
+            validate_provenance(
+                tampered, source_id=source, output_checksum=result["checksum"]
+            )
+
+    for field, value in (
+        ("band_scale", "tampered"),
+        ("format", "PNG"),
+        ("transform", []),
+        ("bands", 0),
+    ):
+        tampered = deepcopy(result["provenance"])
+        tampered["source"][field] = value
+        with pytest.raises(ProjectError, match="Invalid result provenance"):
+            validate_provenance(
+                tampered, source_id=source, output_checksum=result["checksum"]
+            )
+    for field, value in (("positive_gradient_count", 0), ("low_threshold", 0)):
+        tampered = deepcopy(result["provenance"])
+        tampered["parameters"]["thresholds"][field] = value
         with pytest.raises(ProjectError, match="Invalid result provenance"):
             validate_provenance(
                 tampered, source_id=source, output_checksum=result["checksum"]
