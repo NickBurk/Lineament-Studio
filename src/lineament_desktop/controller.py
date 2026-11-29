@@ -131,7 +131,12 @@ class ProjectController(QObject):
         )
 
     def run_selected(self) -> None:
-        if self.root is None or self.snapshot is None or self._process is not None:
+        if (
+            self.root is None
+            or self.snapshot is None
+            or self._process is not None
+            or self.window._busy
+        ):
             raise RuntimeError("No idle project")
         source_id = self.window.dem.currentData()
         if source_id is None:

@@ -3,6 +3,7 @@
 import time
 
 import numpy as np
+import pytest
 import rasterio
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -44,6 +45,8 @@ def test_project_import_slope_close_reopen(tmp_path):
     _until(lambda: not window._busy)
     assert (root / "project.lspx").is_file()
     controller.import_dem(source, "copy")
+    with pytest.raises(RuntimeError, match="No idle project"):
+        controller.run_selected()
     _until(lambda: not window._busy)
     assert window.dem.count() == 1
     assert window.layers.topLevelItemCount() == 1
