@@ -60,6 +60,22 @@ _TEXT = {
         "error": "Error",
         "unavailable": "Controller connection required",
         "missing": "Not specified",
+        "run": "Run algorithm",
+        "algorithm": "Algorithm",
+        "hillshade": "Hillshade",
+        "slope": "Slope",
+        "method": "Method",
+        "azimuth": "Azimuth",
+        "altitude": "Altitude",
+        "z_factor": "Z factor",
+        "vertical_factor": "Vertical m/unit",
+        "vertical_unit": "Vertical unit",
+        "tile": "Tile",
+        "processing": "Processing",
+        "opacity": "Layer opacity",
+        "copy_question": "Copy DEM into the project?",
+        "starting_worker": "Starting Worker",
+        "worker_failed_start": "Worker failed to start",
     },
     "ru": {
         "new": "Новый проект",
@@ -89,6 +105,22 @@ _TEXT = {
         "error": "Ошибка",
         "unavailable": "Требуется подключение контроллера",
         "missing": "Не указано",
+        "run": "Запустить алгоритм",
+        "algorithm": "Алгоритм",
+        "hillshade": "Отмывка рельефа",
+        "slope": "Уклон",
+        "method": "Метод",
+        "azimuth": "Азимут",
+        "altitude": "Высота солнца",
+        "z_factor": "Коэффициент Z",
+        "vertical_factor": "Вертикальные м/ед.",
+        "vertical_unit": "Вертикальные единицы",
+        "tile": "Размер блока",
+        "processing": "Обработка",
+        "opacity": "Прозрачность слоя",
+        "copy_question": "Скопировать DEM в проект?",
+        "starting_worker": "Запуск Worker",
+        "worker_failed_start": "Не удалось запустить Worker",
     },
 }
 
@@ -142,9 +174,7 @@ class ProjectWindow(QMainWindow):
         self.actions["cancel"] = QAction(self.text["cancel"], self)
         self.actions["cancel"].triggered.connect(self._request_cancel)
         toolbar.addAction(self.actions["cancel"])
-        self.actions["run"] = QAction(
-            "Run algorithm" if language == "en" else "Запустить алгоритм", self
-        )
+        self.actions["run"] = QAction(self.text["run"], self)
         self.actions["run"].triggered.connect(self.run_requested.emit)
         toolbar.addAction(self.actions["run"])
         self.message = QLabel(self.text["empty"])
@@ -153,13 +183,11 @@ class ProjectWindow(QMainWindow):
         self.central = QStackedWidget(self)
         self.central.addWidget(self.message)
         self.setCentralWidget(self.central)
-        self.algorithm_options = QGroupBox(
-            "Algorithm" if language == "en" else "Алгоритм"
-        )
+        self.algorithm_options = QGroupBox(self.text["algorithm"])
         options = QFormLayout(self.algorithm_options)
         self.algorithm = QComboBox()
-        self.algorithm.addItem("Hillshade", "hillshade")
-        self.algorithm.addItem("Slope", "slope")
+        self.algorithm.addItem(self.text["hillshade"], "hillshade")
+        self.algorithm.addItem(self.text["slope"], "slope")
         self.dem = QComboBox()
         self.azimuth = QDoubleSpinBox()
         self.azimuth.setRange(0, 359.99)
@@ -181,16 +209,16 @@ class ProjectWindow(QMainWindow):
         self.algorithm.currentIndexChanged.connect(self._algorithm_changed)
         for label, widget in (
             ("DEM", self.dem),
-            ("Method", self.algorithm),
-            ("Azimuth", self.azimuth),
-            ("Altitude", self.altitude),
-            ("Z factor", self.z_factor),
-            ("Vertical m/unit", self.vertical_factor),
-            ("Vertical unit", self.vertical_unit),
-            ("Tile", self.tile),
+            (self.text["method"], self.algorithm),
+            (self.text["azimuth"], self.azimuth),
+            (self.text["altitude"], self.altitude),
+            (self.text["z_factor"], self.z_factor),
+            (self.text["vertical_factor"], self.vertical_factor),
+            (self.text["vertical_unit"], self.vertical_unit),
+            (self.text["tile"], self.tile),
         ):
             options.addRow(label, widget)
-        controls = QDockWidget("Processing" if language == "en" else "Обработка", self)
+        controls = QDockWidget(self.text["processing"], self)
         controls.setObjectName("processing")
         controls.setWidget(self.algorithm_options)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, controls)
@@ -200,7 +228,7 @@ class ProjectWindow(QMainWindow):
         self.opacity = QSlider(Qt.Orientation.Horizontal)
         self.opacity.setRange(0, 100)
         self.opacity.setValue(100)
-        self.opacity.setToolTip("Layer opacity")
+        self.opacity.setToolTip(self.text["opacity"])
         self.properties = QTableWidget(0, 2)
         self.properties.setHorizontalHeaderLabels(
             [self.text["field"], self.text["value"]]

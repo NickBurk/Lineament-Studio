@@ -1,0 +1,49 @@
+"""Run Lineament Studio or its bundled single-job Worker process."""
+
+import argparse
+import sys
+from pathlib import Path
+
+
+def main(argv=None):
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments and arguments[0] == "--worker":
+        from lineament_core.worker import main as worker_main
+
+        previous = sys.argv
+        try:
+            sys.argv = [previous[0], *arguments[1:]]
+            return int(worker_main())
+        finally:
+            sys.argv = previous
+
+    parser = argparse.ArgumentParser(prog="lineament-studio")
+    parser.add_argument("project", nargs="?", type=Path)
+    parser.add_argument("--lang", choices=("ru", "en"), default="ru")
+    options = parser.parse_args(arguments)
+
+    from PySide6.QtWidgets import QApplication
+
+    from .controller import ProjectController
+    from .workspace import ProjectWindow
+
+    application = QApplication.instance() or QApplication([sys.argv[0]])
+    window = ProjectWindow(options.lang)
+    worker_command = (
+        (sys.executable, "--worker")
+        if getattr(sys, "frozen", False)
+        else (sys.executable, "-m", "lineament_core.worker")
+    )
+    controller = ProjectController(window, worker_command=worker_command)
+    if options.project is not None:
+        path = options.project
+        controller.open_project(path.parent if path.suffix == ".lspx" else path)
+    window.show()
+    try:
+        return application.exec()
+    finally:
+        controller.shutdown()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
