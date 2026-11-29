@@ -19,3 +19,11 @@ def test_candidate_geopackage_preserves_projected_geometry(tmp_path, has_lines):
     with pytest.raises(FileExistsError):
         write_candidate_lines(path, crs.to_wkt(), segments)
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_candidate_rejects_sqlite_sidecar(tmp_path):
+    path = tmp_path / "lines.gpkg"
+    write_candidate_lines(path, CRS.from_epsg(32633).to_wkt(), ())
+    path.with_name(path.name + "-wal").touch()
+    with pytest.raises(ValueError, match="sidecars"):
+        read_candidate_lines(path)
