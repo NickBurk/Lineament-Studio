@@ -183,6 +183,9 @@ def test_detection_map_visibility_export_and_reopen(tmp_path):
     vector = reopened.layers.topLevelItem(1)
     vector.setCheckState(0, Qt.CheckState.Unchecked)
     assert not second.map._items[1].isVisible()
+    # A result queued before the uncheck must not re-show the vector.
+    second.map._complete(second.map._generation, [None, [(31.5, 1.5), (31.5, 45.5)]])
+    assert not second.map._items[1].isVisible()
     vector.setCheckState(0, Qt.CheckState.Checked)
     assert second.map._items[1].isVisible()
     reopened.layers.setCurrentItem(vector)

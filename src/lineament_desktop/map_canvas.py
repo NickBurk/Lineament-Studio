@@ -250,11 +250,11 @@ class MapCanvas(QGraphicsView):
             return
         if result is None:
             return
-        for item, preview in zip(self._items, result):
+        for item, layer, preview in zip(self._items, self._layers, result, strict=True):
             if preview is None:
                 item.setVisible(False)
                 continue
-            item.setVisible(True)
+            item.setVisible(layer.visible)
             if isinstance(item, QGraphicsPathItem):
                 path = QPainterPath()
                 for start, end in zip(preview[::2], preview[1::2], strict=True):
