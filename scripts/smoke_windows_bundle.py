@@ -25,10 +25,7 @@ def main():
     env = os.environ.copy()
     for name in ("PYTHONPATH", "PYTHONHOME", "GDAL_DATA", "PROJ_LIB", "PROJ_DATA"):
         env.pop(name, None)
-    windows = Path(env["SystemRoot"])
-    env["PATH"] = os.pathsep.join(
-        (str(exe.parent), str(windows / "System32"), str(windows))
-    )
+    env["PATH"] = str(exe.parent)
     env["QT_QPA_PLATFORM"] = "offscreen"
 
     def bundled(*arguments):
