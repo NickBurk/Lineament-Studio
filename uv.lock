@@ -111,7 +111,7 @@ wheels = [
 name = "lineament-core"
 version = "0.1.0"
 source = { editable = "." }
-default-groups = ["dev", "gis"]
+default-groups = ["detection", "dev", "gis"]
 
 [package.optional-dependencies]
 desktop = [
