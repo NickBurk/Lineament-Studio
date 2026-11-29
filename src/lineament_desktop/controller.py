@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 from lineament_core.application import Job
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
-from lineament_core.lifecycle import JobLifecycle
+from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.hillshade import VERSION as HILLSHADE_VERSION
 from lineament_core.science.slope import VERSION as SLOPE_VERSION
 from lineament_core.wire import Cancel, encode_command
@@ -202,6 +202,12 @@ class ProjectController(QObject):
             try:
                 self._lifecycle.accept_frame(frame)
                 self.window.show_job(self._lifecycle)
+                if self._lifecycle.state in (
+                    JobState.COMPLETED,
+                    JobState.CANCELLED,
+                    JobState.FAILED,
+                ):
+                    self._process.closeWriteChannel()
             except Exception as exc:
                 self.window.show_problem(str(exc))
                 self._process.kill()
