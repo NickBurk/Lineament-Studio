@@ -235,7 +235,7 @@ Slope 1.0.0 contract and proposed test references are in
 <=1e-5 degrees is an authorized engineering fixture threshold, not full scientific
 acceptance. No new scientific tests or benchmarks have run in this documentation
 revision. PRE-003 is IN_PROGRESS with the Slope candidate. Curvature/TPI/LRM and their gates remain pending.
-PRE-002 remains NOT_STARTED. OQ-14, OQ-20 and OQ-31 remain OPEN.
+PRE-002 is integrated at c3b2662; exact post-merge CI evidence is pending. OQ-14, OQ-20 and OQ-31 remain OPEN.
 
 Owner merged PR #10 at `d958322bdc95e51001a6d6d037d736c0a391a272`. Publication of the verified baseline awaits post-merge CI. Owner's manual Settings evidence supersedes the earlier interpretation
 of 403 as an integration gate: no rulesets, no displayed classic protection rules,
@@ -243,3 +243,5 @@ zero collaborators and Owner-only direct access. HTTP 403 is an inspection limit
 Manual independent CHAT02 review and Owner Merge are the authorized governance process;
 no new rules or collaborators are to be created. Automatic enforcement remains a risk.
 No implementation is permitted from the old preparation base f7a52f7.
+
+DET-001 remains IN_PROGRESS. PR #24 at ff0639b passed the local bounded DEM → Canny → Hough → Project GeoPackage → Desktop map → WGS84 export/reopen scenario. Platform and frozen Windows evidence, mixed-validity DEMs, full-raster continuity and scientific validation remain open.
