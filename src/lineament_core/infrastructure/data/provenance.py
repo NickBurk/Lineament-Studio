@@ -70,6 +70,36 @@ def valid_number(value):
     return type(value) in (int, float) and math.isfinite(value)
 
 
+def _validate_raster_metadata(raster):
+    if (
+        type(raster) is not dict
+        or raster.keys() != set(RASTER)
+        or raster["format"] != "GTiff"
+        or type(raster["crs"]) is not str
+        or not raster["crs"]
+        or type(raster["dtype"]) is not str
+        or not raster["dtype"]
+        or type(raster["horizontal_unit"]) is not str
+        or not raster["horizontal_unit"]
+    ):
+        raise ValueError("Incomplete raster metadata")
+    for key in ("width", "height", "band", "bands"):
+        if type(raster[key]) is not int or raster[key] < 1:
+            raise ValueError("Invalid raster dimensions or band")
+    for key, size in (("transform", 6), ("bounds", 4), ("resolution", 2)):
+        if (
+            type(raster[key]) is not list
+            or len(raster[key]) != size
+            or not all(map(valid_number, raster[key]))
+        ):
+            raise ValueError("Invalid raster spatial metadata")
+    for key in ("band_scale", "horizontal_metres_per_unit"):
+        if not valid_number(raster[key]) or raster[key] <= 0:
+            raise ValueError("Invalid raster scaling metadata")
+    if not valid_number(raster["band_offset"]):
+        raise ValueError("Invalid band offset")
+
+
 def validate_provenance(record, *, source_id, output_checksum, bound_asset=None):
     try:
         if (
@@ -97,10 +127,9 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             source, output, params = (
                 record[key] for key in ("source", "output", "parameters")
             )
+            _validate_raster_metadata(source)
             if (
-                type(source) is not dict
-                or source.keys() != set(RASTER)
-                or type(output) is not dict
+                type(output) is not dict
                 or output.keys() != {"crs", "feature_count"}
                 or type(output["feature_count"]) is not int
                 or not 0 <= output["feature_count"] <= 100_000
@@ -108,6 +137,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                 or CRS.from_wkt(output["crs"]) != CRS.from_wkt(source["crs"])
                 or type(record["band"]) is not int
                 or record["band"] != source["band"]
+                or source["band"] > source["bands"]
                 or type(params) is not dict
                 or params.keys()
                 != {
@@ -175,6 +205,12 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                     or not 0 <= evidence["low_threshold"] <= evidence["high_threshold"]
                     or type(evidence["positive_gradient_count"]) is not int
                     or not 0 <= evidence["positive_gradient_count"] <= width * height
+                    or (
+                        evidence["low_threshold"] <= 0
+                        if evidence["positive_gradient_count"]
+                        else (evidence["low_threshold"], evidence["high_threshold"])
+                        != (0, 0)
+                    )
                 ):
                     raise ValueError("Invalid detection threshold evidence")
             elif evidence is not None:
@@ -251,34 +287,8 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
         if datetime.fromisoformat(stamp).utcoffset().total_seconds() != 0:
             raise ValueError("Processing timestamp must be UTC")
         source, output = record["source"], record["output"]
-        for raster in (source, output):
-            if (
-                type(raster) is not dict
-                or raster.keys() != set(RASTER)
-                or raster["format"] != "GTiff"
-                or type(raster["crs"]) is not str
-                or not raster["crs"]
-                or type(raster["dtype"]) is not str
-                or not raster["dtype"]
-                or type(raster["horizontal_unit"]) is not str
-                or not raster["horizontal_unit"]
-            ):
-                raise ValueError("Incomplete raster metadata")
-            for key in ("width", "height", "band", "bands"):
-                if type(raster[key]) is not int or raster[key] < 1:
-                    raise ValueError("Invalid raster dimensions or band")
-            for key, size in (("transform", 6), ("bounds", 4), ("resolution", 2)):
-                if (
-                    type(raster[key]) is not list
-                    or len(raster[key]) != size
-                    or not all(map(valid_number, raster[key]))
-                ):
-                    raise ValueError("Invalid raster spatial metadata")
-            for key in ("band_scale", "horizontal_metres_per_unit"):
-                if not valid_number(raster[key]) or raster[key] <= 0:
-                    raise ValueError("Invalid raster scaling metadata")
-            if not valid_number(raster["band_offset"]):
-                raise ValueError("Invalid band offset")
+        _validate_raster_metadata(source)
+        _validate_raster_metadata(output)
         if (
             type(record["band"]) is not int
             or record["band"] != source["band"]
