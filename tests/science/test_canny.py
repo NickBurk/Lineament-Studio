@@ -1,9 +1,11 @@
 """Synthetic Canny edge fixtures for the absolute threshold profile."""
 
+import math
+
 import numpy as np
 import pytest
 
-from lineament_core.science.canny import edges
+from lineament_core.science.canny import edges, hough_pixel_segments, percentile_edges
 
 
 def test_step_localizes_one_vertical_edge():
@@ -20,3 +22,38 @@ def test_constant_and_invalid_thresholds():
     assert not edges(image, sigma=1, low=20, high=60).any()
     with pytest.raises(ValueError, match="low < high"):
         edges(image, sigma=1, low=60, high=20)
+
+
+def test_percentile_step_records_gradient_population_and_thresholds():
+    image = np.zeros((48, 64), dtype=np.uint8)
+    image[:, 32:] = 200
+    result, evidence = percentile_edges(image, sigma=1, low=25, high=75)
+    assert np.all(result.sum(axis=1) == 1)
+    assert evidence.positive_gradient_count > 48
+    assert 0 < evidence.low_threshold < evidence.high_threshold
+
+
+def test_percentile_constant_has_no_positive_gradients():
+    result, evidence = percentile_edges(
+        np.full((24, 24), 140, dtype=np.uint8), sigma=1, low=25, high=75
+    )
+    assert not result.any()
+    assert evidence.positive_gradient_count == 0
+    assert evidence.low_threshold == evidence.high_threshold == 0
+
+
+def test_canny_to_hough_vertical_segment():
+    image = np.zeros((48, 64), dtype=np.uint8)
+    image[:, 32:] = 200
+    segments = hough_pixel_segments(
+        edges(image, sigma=1, low=20, high=60),
+        rho=1,
+        theta=math.pi / 180,
+        votes=20,
+        min_length=40,
+        max_gap=1,
+    )
+    assert len(segments) == 1
+    (x1, y1), (x2, y2) = segments[0]
+    assert x1 == x2 and x1 in (31, 32)
+    assert y2 - y1 >= 40

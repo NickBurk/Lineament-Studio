@@ -1,9 +1,29 @@
 """DET-001 Canny edge extraction on a bounded 8-bit grayscale window."""
 
 import math
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class PercentileEvidence:
+    low_percentile: float
+    high_percentile: float
+    low_threshold: float
+    high_threshold: float
+    positive_gradient_count: int
 
 
 def edges(image, *, sigma, low, high, aperture=3, l2_gradient=True):
+    result, _ = _detect(image, sigma, low, high, aperture, l2_gradient, False)
+    return result
+
+
+def percentile_edges(image, *, sigma, low, high, aperture=3, l2_gradient=True):
+    """Return edges and thresholds derived from positive gradient magnitudes."""
+    return _detect(image, sigma, low, high, aperture, l2_gradient, True)
+
+
+def _detect(image, sigma, low, high, aperture, l2_gradient, percentile):
     """Return a boolean edge map using absolute gradient thresholds.
 
     Input is a contiguous or strided uint8 grayscale array with no NoData.
@@ -22,7 +42,9 @@ def edges(image, *, sigma, low, high, aperture=3, l2_gradient=True):
     ):
         raise ValueError("Canny sigma and thresholds must be finite numbers")
     if not 0 < sigma <= max(image.shape) or not 0 <= low < high:
-        raise ValueError("Canny requires sigma in (0, longest image side] and 0 <= low < high")
+        raise ValueError(
+            "Canny requires sigma in (0, longest image side] and 0 <= low < high"
+        )
     if type(aperture) is not int or aperture not in (3, 5, 7):
         raise ValueError("Canny aperture must be 3, 5 or 7")
     if type(l2_gradient) is not bool:
@@ -30,7 +52,72 @@ def edges(image, *, sigma, low, high, aperture=3, l2_gradient=True):
     blurred = cv2.GaussianBlur(
         image, (0, 0), sigmaX=sigma, borderType=cv2.BORDER_REFLECT_101
     )
+    if percentile:
+        if high > 100:
+            raise ValueError("Canny percentiles must be in [0, 100]")
+        scale = 1 / 16 if aperture == 7 else 1
+        dx, dy = (
+            cv2.Sobel(
+                blurred,
+                cv2.CV_16S,
+                x,
+                y,
+                ksize=aperture,
+                scale=scale,
+                borderType=cv2.BORDER_REPLICATE,
+            )
+            for x, y in ((1, 0), (0, 1))
+        )
+        x, y = dx.astype(np.float64), dy.astype(np.float64)
+        magnitude = np.hypot(x, y) if l2_gradient else np.abs(x) + np.abs(y)
+        positive = magnitude[magnitude > 0]
+        thresholds = (
+            np.percentile(positive, (low, high), method="linear")
+            if positive.size
+            else (0, 0)
+        )
+        a, b = map(float, thresholds)
+        result = cv2.Canny(dx, dy, a, b, L2gradient=l2_gradient) != 0
+        return result, PercentileEvidence(low, high, a, b, int(positive.size))
     return (
         cv2.Canny(blurred, low, high, apertureSize=aperture, L2gradient=l2_gradient)
         != 0
+    ), None
+
+
+def hough_pixel_segments(edge_map, *, rho, theta, votes, min_length, max_gap):
+    """Extract unique undirected (column, row) endpoint pairs from a boolean map."""
+    import cv2
+    import numpy as np
+
+    if (
+        not isinstance(edge_map, np.ndarray)
+        or edge_map.ndim != 2
+        or edge_map.dtype != np.bool_
+        or not edge_map.size
+    ):
+        raise ValueError("Hough requires a nonempty two-dimensional boolean edge map")
+    if not all(
+        type(value) in (int, float) and math.isfinite(value)
+        for value in (rho, theta, min_length, max_gap)
+    ):
+        raise ValueError("Hough parameters must be finite numbers")
+    if not (rho > 0 and 0 < theta <= math.pi and min_length > 0 and max_gap >= 0):
+        raise ValueError("Invalid Hough resolution, length or gap")
+    if type(votes) is not int or not 1 <= votes <= 2**31 - 1:
+        raise ValueError("Hough votes must be a positive 32-bit integer")
+    lines = cv2.HoughLinesP(
+        edge_map.astype(np.uint8),
+        rho,
+        theta,
+        votes,
+        minLineLength=min_length,
+        maxLineGap=max_gap,
     )
+    segments = set()
+    if lines is not None:
+        for x1, y1, x2, y2 in lines.reshape(-1, 4).tolist():
+            start, end = sorted(((x1, y1), (x2, y2)))
+            if start != end:
+                segments.add((start, end))
+    return tuple(sorted(segments))
