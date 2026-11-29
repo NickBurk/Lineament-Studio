@@ -41,3 +41,12 @@ Acceptance includes legacy raster reopen, GeoPackage round trip, rejection
 of mismatched kind, path, CRS and checksum, cancellation before intent,
 recovery across publication checkpoints, Worker artifact validation, Desktop
 layer visibility and WGS84 export after reopen.
+
+Independent review approved the direction with a required compatibility gate.
+A Manifest 1.1 / SQLite 2 reader can mutate a project before snapshot
+validation, so the format must reject old readers before recovery or writes.
+The candidate gate is SQLite user_version 3 before the first vector intent,
+with legacy raster reopen and crash-boundary checks. The recovery and snapshot
+paths both derive the allowed suffix from algorithm and version. Wire 1.0
+already supports the vector kind; test the actual emitted worker result against
+the registry. The compatibility gate remains subject to contract acceptance.
