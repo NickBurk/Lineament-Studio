@@ -71,3 +71,26 @@ def test_projected_dem_window_step_and_nodata(tmp_path):
         export_window_geojson(result, output)
     with pytest.raises(ValueError, match="NoData"):
         detect_dem_window(path, Window(0, 0, 72, 64), **options)
+
+
+def test_detection_descriptor_validates_default_job():
+    from uuid import uuid4
+
+    from lineament_core.application import AlgorithmRegistry, Job
+    from lineament_core.domain import ProjectRef, SourceAssetRef
+    from lineament_core.science.detection import DESCRIPTOR
+
+    registry = AlgorithmRegistry()
+    registry.register(DESCRIPTOR)
+    job = Job(
+        uuid4(),
+        ProjectRef(uuid4()),
+        DESCRIPTOR.algorithm,
+        {"source": SourceAssetRef(uuid4())},
+        {"window": [4, 4, 64, 48], "canny": {}, "hough": {}},
+        "standard",
+    )
+    parameters = registry.validate(job)
+    assert parameters["window"] == (4, 4, 64, 48)
+    assert parameters["band"] == 1 and parameters["percentile"] is False
+    assert DESCRIPTOR.output_kinds == {"vector"}
