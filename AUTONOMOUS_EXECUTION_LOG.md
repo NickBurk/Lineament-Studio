@@ -90,3 +90,7 @@ PR23 HEAD 5fbf66b5f7f68d056906ace342b858053d8ca590 fixes result selection in the
 DET-001 branched locally as feature/det001-canny at 4b288be392e1c41f3a820dbb9a56b3bb88264347. Added locked OpenCV headless and absolute threshold Canny for grayscale windows. Two synthetic tests and targeted Ruff passed. Next: percentile thresholds with persisted statistics, NoData policy and first raster-to-vector path. This commit is not full DET-001 acceptance.
 
 Independent re-review approved PRE-002 5fbf66b after 45 targeted tests. Core CI 46291558868 is running. DET-001 local HEAD 5d9959b includes the window profile contract and explicit hysteresis boundary limitation.
+
+PRE-002 5fbf66b Core CI 46291558868 succeeded on Ubuntu and Windows. JUnit artifacts 15321479652 and 15322063353 are associated with that head. PR23 waits on stacked dependencies. WP04 exact SHA 497cbb2 run lookup via shell returned Forbidden and the connector only lists PR runs. PR22 remains pending exact baseline evidence.
+
+Draft PR24 DET-001 on feature/det001-canny at 2471b2d5948ccc2b7aa166b6655f6440b52077b4, base PRE-002 5fbf66b. It adds percentile Canny with recorded positive-gradient population and thresholds, probabilistic Hough segments, affine pixel-center mapping, metre lengths and axial grid bearings. Six synthetic tests, Ruff and lock check passed locally. Next: DEM window normalization and NoData handling, vector export and independent review.
