@@ -88,3 +88,5 @@ CHAT01 accepted WP-03 at 4a2ad4c65f1012d8780d70261d0a33c1131f6aad via Core CI 46
 PR23 HEAD 5fbf66b5f7f68d056906ace342b858053d8ca590 fixes result selection in the reopen test by requiring a unique algorithm ID. Independent review of d9fcb33 identified a registry/default mismatch and overflow handling gap. The new revision aligns registry and Worker validation and checks both explicit and omitted directions and weights. Local Worker tests 10 passed, earlier combined Worker and Desktop run 11 passed. Re-review and new CI pending.
 
 DET-001 branched locally as feature/det001-canny at 4b288be392e1c41f3a820dbb9a56b3bb88264347. Added locked OpenCV headless and absolute threshold Canny for grayscale windows. Two synthetic tests and targeted Ruff passed. Next: percentile thresholds with persisted statistics, NoData policy and first raster-to-vector path. This commit is not full DET-001 acceptance.
+
+Independent re-review approved PRE-002 5fbf66b after 45 targeted tests. Core CI 46291558868 is running. DET-001 local HEAD 5d9959b includes the window profile contract and explicit hysteresis boundary limitation.
