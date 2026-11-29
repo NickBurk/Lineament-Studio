@@ -10,12 +10,18 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QDockWidget,
+    QComboBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QGroupBox,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QProgressBar,
     QTableWidget,
     QTableWidgetItem,
     QToolBar,
+    QSpinBox,
     QTreeWidget,
     QTreeWidgetItem,
 )
@@ -104,6 +110,7 @@ class ProjectWindow(QMainWindow):
     open_requested = Signal()
     import_requested = Signal()
     cancel_requested = Signal()
+    run_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -133,10 +140,56 @@ class ProjectWindow(QMainWindow):
         self.actions["cancel"] = QAction(self.text["cancel"], self)
         self.actions["cancel"].triggered.connect(self._request_cancel)
         toolbar.addAction(self.actions["cancel"])
+        self.actions["run"] = QAction(
+            "Run algorithm" if language == "en" else "Запустить алгоритм", self
+        )
+        self.actions["run"].triggered.connect(self.run_requested.emit)
+        toolbar.addAction(self.actions["run"])
         self.message = QLabel(self.text["empty"])
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setCentralWidget(self.message)
+        self.algorithm_options = QGroupBox(
+            "Algorithm" if language == "en" else "Алгоритм"
+        )
+        options = QFormLayout(self.algorithm_options)
+        self.algorithm = QComboBox()
+        self.algorithm.addItem("Hillshade", "hillshade")
+        self.algorithm.addItem("Slope", "slope")
+        self.dem = QComboBox()
+        self.azimuth = QDoubleSpinBox()
+        self.azimuth.setRange(0, 359.99)
+        self.azimuth.setValue(315)
+        self.altitude = QDoubleSpinBox()
+        self.altitude.setRange(0.01, 90)
+        self.altitude.setValue(45)
+        self.z_factor = QDoubleSpinBox()
+        self.z_factor.setRange(0.001, 1000)
+        self.z_factor.setValue(1)
+        self.vertical_factor = QDoubleSpinBox()
+        self.vertical_factor.setRange(0.000001, 10000)
+        self.vertical_factor.setDecimals(6)
+        self.vertical_factor.setValue(1)
+        self.vertical_unit = QLineEdit()
+        self.tile = QSpinBox()
+        self.tile.setRange(1, 32768)
+        self.tile.setValue(512)
+        self.algorithm.currentIndexChanged.connect(self._algorithm_changed)
+        for label, widget in (
+            ("DEM", self.dem),
+            ("Method", self.algorithm),
+            ("Azimuth", self.azimuth),
+            ("Altitude", self.altitude),
+            ("Z factor", self.z_factor),
+            ("Vertical m/unit", self.vertical_factor),
+            ("Vertical unit", self.vertical_unit),
+            ("Tile", self.tile),
+        ):
+            options.addRow(label, widget)
+        controls = QDockWidget("Processing" if language == "en" else "Обработка", self)
+        controls.setObjectName("processing")
+        controls.setWidget(self.algorithm_options)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, controls)
         self.layers = QTreeWidget()
         self.layers.setHeaderLabel(self.text["layers"])
         self.layers.currentItemChanged.connect(self._show_layer)
@@ -157,6 +210,25 @@ class ProjectWindow(QMainWindow):
         self.progress = QProgressBar()
         self.progress.hide()
         self.statusBar().addPermanentWidget(self.progress)
+        self._update_actions()
+
+    def _algorithm_changed(self) -> None:
+        slope = self.algorithm.currentData() == "slope"
+        for control in (self.azimuth, self.altitude, self.z_factor):
+            control.setEnabled(not slope)
+        self.vertical_unit.setEnabled(slope)
+        self.tile.setValue(1024 if slope else 512)
+
+    def show_busy(self, message: str) -> None:
+        self._busy = True
+        self.statusBar().showMessage(message)
+        self.progress.setRange(0, 0)
+        self.progress.show()
+        self._update_actions()
+
+    def finish_busy(self) -> None:
+        self._busy = False
+        self.progress.hide()
         self._update_actions()
 
     def set_controller_ready(self, ready: bool) -> None:
@@ -220,6 +292,9 @@ class ProjectWindow(QMainWindow):
         self.actions["new"].setEnabled(ready)
         self.actions["open"].setEnabled(ready)
         self.actions["import"].setEnabled(ready and self.project is not None)
+        self.actions["run"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
         self.actions["cancel"].setEnabled(
             self._controller_ready and self._cancellable and not self._cancel_sent
         )
