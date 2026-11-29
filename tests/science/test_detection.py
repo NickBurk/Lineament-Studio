@@ -106,13 +106,16 @@ def test_detection_descriptor_validates_default_job():
 
 
 def test_worker_publishes_and_reopens_vector(tmp_path):
+    from copy import deepcopy
+    from dataclasses import replace
     from io import BytesIO
     from uuid import UUID, uuid4
 
     from lineament_core.application import Job
     from lineament_core.lifecycle import ExitCode, JobLifecycle, JobState
     from lineament_core.domain import ProjectRef, SourceAssetRef
-    from lineament_core.infrastructure.data.project import Project
+    from lineament_core.infrastructure.data.project import Project, ProjectError
+    from lineament_core.infrastructure.data.provenance import validate_provenance
     from lineament_core.science.detection import DESCRIPTOR
     from lineament_core.wire import encode_command
     from lineament_core.worker import serve
@@ -154,6 +157,13 @@ def test_worker_publishes_and_reopens_vector(tmp_path):
         "standard",
     )
     project.close()
+    bad_job = replace(job, parameters={**job.parameters, "canny": {"sigma": 1}})
+    rejected = BytesIO()
+    assert (
+        serve(root, BytesIO(encode_command(bad_job)), rejected)
+        is ExitCode.INVALID_REQUEST
+    )
+    assert rejected.getvalue() == b""
     frames = BytesIO()
     status = serve(root, BytesIO(encode_command(job)), frames)
     assert status is ExitCode.COMPLETED
@@ -168,6 +178,14 @@ def test_worker_publishes_and_reopens_vector(tmp_path):
     assert result["path"].endswith(".gpkg")
     _, segments = read_candidate_lines(root / result["path"])
     assert len(segments) == result["provenance"]["output"]["feature_count"] == 1
+
+    for field, value in (("window", [0, 0, 65, 48]), ("hough", {}), ("thresholds", {})):
+        tampered = deepcopy(result["provenance"])
+        tampered["parameters"][field] = value
+        with pytest.raises(ProjectError, match="Invalid result provenance"):
+            validate_provenance(
+                tampered, source_id=source, output_checksum=result["checksum"]
+            )
 
     def interrupt(point):
         if point == "prepared_committed":

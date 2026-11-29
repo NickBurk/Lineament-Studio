@@ -18,6 +18,7 @@ from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
 from .lifecycle import ExitCode, JobLifecycle, JobState
 from .science.detection import DESCRIPTOR as DETECTION_DESCRIPTOR
+from .science.detection import validate_options
 from .science.hillshade import VERSION as HILLSHADE_VERSION
 from .science.hillshade import (
     MULTIDIRECTIONAL_DESCRIPTOR,
@@ -110,6 +111,10 @@ def _parameters(
         band = values.pop("band")
         if band < 1:
             raise ContractError(ErrorCode.INVALID_PARAMETERS)
+        try:
+            validate_options(**values)
+        except (TypeError, ValueError, OverflowError):
+            raise ContractError(ErrorCode.INVALID_PARAMETERS) from None
         return values, band, 512
     if job.algorithm.id not in {"hillshade", "slope", MULTIDIRECTIONAL_ID}:
         raise ContractError(ErrorCode.UNKNOWN_OPERATION)

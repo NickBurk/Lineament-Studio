@@ -18,6 +18,8 @@ from .canny import (
     hough_pixel_segments,
     percentile_edges,
     projected_segments,
+    validate_canny,
+    validate_hough,
 )
 
 
@@ -36,6 +38,19 @@ DESCRIPTOR = AlgorithmDescriptor(
     supports_cancellation=True,
     scientific_spec="03_ALGORITHMS/DETECTION_ENGINE.md",
 )
+
+
+def validate_options(window, *, canny, hough, percentile=False):
+    if len(window) != 4 or any(type(value) is not int for value in window):
+        raise ValueError("Detection requires four integer window coordinates")
+    col, row, width, height = window
+    if min(col, row) < 0 or min(width, height) <= 0 or width * height > 1_000_000:
+        raise ValueError("Detection window is empty, oversized or outside raster")
+    if type(percentile) is not bool:
+        raise ValueError("Invalid threshold mode")
+    shape = height, width
+    validate_canny(shape, percentile=percentile, **canny)
+    validate_hough(shape, **hough)
 
 
 @dataclass(frozen=True)
@@ -76,8 +91,9 @@ def detect_dem_window(
     if any(not np.isfinite(x) or int(x) != x for x in coordinates):
         raise ValueError("Detection requires an integral raster window")
     col, row, width, height = map(int, coordinates)
-    if min(col, row) < 0 or min(width, height) <= 0 or width * height > 1_000_000:
-        raise ValueError("Detection window is empty, oversized or outside raster")
+    validate_options(
+        (col, row, width, height), canny=canny, hough=hough, percentile=percentile
+    )
     with open_tiff(source) as dataset:
         if col + width > dataset.width or row + height > dataset.height:
             raise ValueError("Detection window extends outside raster")

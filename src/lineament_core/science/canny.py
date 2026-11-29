@@ -37,24 +37,19 @@ def _detect(image, sigma, low, high, aperture, l2_gradient, percentile):
         raise ValueError("Canny requires a two-dimensional uint8 image")
     if not image.size:
         raise ValueError("Canny requires a nonempty image")
-    if not all(
-        type(x) in (int, float) and math.isfinite(x) for x in (sigma, low, high)
-    ):
-        raise ValueError("Canny sigma and thresholds must be finite numbers")
-    if not 0 < sigma <= min(max(image.shape), 64) or not 0 <= low < high:
-        raise ValueError(
-            "Canny requires sigma in (0, min(64, longest image side)] and 0 <= low < high"
-        )
-    if type(aperture) is not int or aperture not in (3, 5, 7):
-        raise ValueError("Canny aperture must be 3, 5 or 7")
-    if type(l2_gradient) is not bool:
-        raise ValueError("Canny gradient norm flag must be boolean")
+    validate_canny(
+        image.shape,
+        sigma=sigma,
+        low=low,
+        high=high,
+        aperture=aperture,
+        l2_gradient=l2_gradient,
+        percentile=percentile,
+    )
     blurred = cv2.GaussianBlur(
         image, (0, 0), sigmaX=sigma, borderType=cv2.BORDER_REFLECT_101
     )
     if percentile:
-        if high > 100:
-            raise ValueError("Canny percentiles must be in [0, 100]")
         scale = 1 / 16 if aperture == 7 else 1
         dx, dy = (
             cv2.Sobel(
@@ -97,25 +92,14 @@ def hough_pixel_segments(edge_map, *, rho, theta, votes, min_length, max_gap):
         or not edge_map.size
     ):
         raise ValueError("Hough requires a nonempty two-dimensional boolean edge map")
-    if not all(
-        type(value) in (int, float) and math.isfinite(value)
-        for value in (rho, theta, min_length, max_gap)
-    ):
-        raise ValueError("Hough parameters must be finite numbers")
-    if not (rho > 0 and 0 < theta <= math.pi and min_length > 0 and max_gap >= 0):
-        raise ValueError("Invalid Hough resolution, length or gap")
-    if type(votes) is not int or not 1 <= votes <= 2**31 - 1:
-        raise ValueError("Hough votes must be a positive 32-bit integer")
-    if max(min_length, max_gap) > 2**31 - 1:
-        raise ValueError("Hough length and gap exceed the integer range")
-    angle_bins = math.pi / theta
-    distance_bins = (2 * sum(edge_map.shape) + 1) / rho
-    if (
-        not math.isfinite(angle_bins)
-        or not math.isfinite(distance_bins)
-        or (angle_bins + 1) * (distance_bins + 1) > 4_000_000
-    ):
-        raise ValueError("Hough accumulator exceeds the window profile budget")
+    validate_hough(
+        edge_map.shape,
+        rho=rho,
+        theta=theta,
+        votes=votes,
+        min_length=min_length,
+        max_gap=max_gap,
+    )
     lines = cv2.HoughLinesP(
         edge_map.astype(np.uint8),
         rho,
@@ -153,3 +137,44 @@ def projected_segments(segments, transform, *, horizontal_metres_per_unit):
             math.hypot(dx, dy) * horizontal_metres_per_unit,
             math.degrees(math.atan2(dx, dy)) % 180,
         )
+
+
+def validate_canny(
+    shape, *, sigma, low, high, percentile, aperture=3, l2_gradient=True
+):
+    if not all(
+        type(x) in (int, float) and math.isfinite(x) for x in (sigma, low, high)
+    ):
+        raise ValueError("Canny sigma and thresholds must be finite numbers")
+    if not 0 < sigma <= min(max(shape), 64) or not 0 <= low < high:
+        raise ValueError(
+            "Canny requires sigma in (0, min(64, longest image side)] and 0 <= low < high"
+        )
+    if type(aperture) is not int or aperture not in (3, 5, 7):
+        raise ValueError("Canny aperture must be 3, 5 or 7")
+    if type(l2_gradient) is not bool:
+        raise ValueError("Canny gradient norm flag must be boolean")
+    if percentile and high > 100:
+        raise ValueError("Canny percentiles must be in [0, 100]")
+
+
+def validate_hough(shape, *, rho, theta, votes, min_length, max_gap):
+    if not all(
+        type(value) in (int, float) and math.isfinite(value)
+        for value in (rho, theta, min_length, max_gap)
+    ):
+        raise ValueError("Hough parameters must be finite numbers")
+    if not (rho > 0 and 0 < theta <= math.pi and min_length > 0 and max_gap >= 0):
+        raise ValueError("Invalid Hough resolution, length or gap")
+    if type(votes) is not int or not 1 <= votes <= 2**31 - 1:
+        raise ValueError("Hough votes must be a positive 32-bit integer")
+    if max(min_length, max_gap) > 2**31 - 1:
+        raise ValueError("Hough length and gap exceed the integer range")
+    angle_bins = math.pi / theta
+    distance_bins = (2 * sum(shape) + 1) / rho
+    if (
+        not math.isfinite(angle_bins)
+        or not math.isfinite(distance_bins)
+        or (angle_bins + 1) * (distance_bins + 1) > 4_000_000
+    ):
+        raise ValueError("Hough accumulator exceeds the window profile budget")

@@ -137,6 +137,48 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                 or datetime.fromisoformat(record["created_at"]).utcoffset() is None
             ):
                 raise ValueError("Invalid detection provenance")
+            from lineament_core.science.detection import validate_options
+
+            validate_options(
+                **{
+                    key: params[key]
+                    for key in ("window", "canny", "hough", "percentile")
+                }
+            )
+            col, row, width, height = params["window"]
+            if (
+                type(source["width"]) is not int
+                or type(source["height"]) is not int
+                or col + width > source["width"]
+                or row + height > source["height"]
+                or datetime.fromisoformat(record["created_at"])
+                .utcoffset()
+                .total_seconds()
+                != 0
+            ):
+                raise ValueError("Invalid detection window or timestamp")
+            evidence = params["thresholds"]
+            if params["percentile"]:
+                if (
+                    type(evidence) is not dict
+                    or evidence.keys()
+                    != {
+                        "low_percentile",
+                        "high_percentile",
+                        "low_threshold",
+                        "high_threshold",
+                        "positive_gradient_count",
+                    }
+                    or not all(valid_number(value) for value in evidence.values())
+                    or (evidence["low_percentile"], evidence["high_percentile"])
+                    != (params["canny"]["low"], params["canny"]["high"])
+                    or not 0 <= evidence["low_threshold"] <= evidence["high_threshold"]
+                    or type(evidence["positive_gradient_count"]) is not int
+                    or not 0 <= evidence["positive_gradient_count"] <= width * height
+                ):
+                    raise ValueError("Invalid detection threshold evidence")
+            elif evidence is not None:
+                raise ValueError("Absolute detection has no percentile evidence")
             return encode(record)
         params = record["parameters"]
         is_slope = record["algorithm"] == "slope"
