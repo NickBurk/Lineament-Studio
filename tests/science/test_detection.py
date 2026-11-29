@@ -4,6 +4,7 @@ import math
 import numpy as np
 import pytest
 import rasterio
+from lineament_core.infrastructure.execution import Cancelled
 from affine import Affine
 from rasterio.windows import Window
 
@@ -35,7 +36,21 @@ def test_projected_dem_window_step_and_nodata(tmp_path):
         hough=dict(rho=1, theta=math.pi / 180, votes=20, min_length=40, max_gap=1),
         percentile=True,
     )
-    result = detect_dem_window(path, Window(4, 4, 64, 48), **options)
+    progress = []
+    with pytest.raises(Cancelled):
+        detect_dem_window(
+            path,
+            Window(4, 4, 64, 48),
+            **options,
+            progress=progress.append,
+            cancelled=lambda: bool(progress),
+        )
+    assert progress == [0.25]
+    progress.clear()
+    result = detect_dem_window(
+        path, Window(4, 4, 64, 48), **options, progress=progress.append
+    )
+    assert progress == [0.25, 0.6, 1.0]
     assert (result.elevation_min, result.elevation_max) == (60, 110)
     assert result.thresholds.positive_gradient_count > 48
     (((start, end), length, bearing),) = result.segments

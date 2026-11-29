@@ -2,6 +2,9 @@
 
 from dataclasses import dataclass
 
+from lineament_core.application import AlgorithmDescriptor, Parameter, ParameterType
+from lineament_core.domain import AlgorithmRef
+from lineament_core.infrastructure.execution import check_cancelled, notify
 from lineament_core.infrastructure.gis.raster import (
     band_calibration,
     open_tiff,
@@ -15,6 +18,23 @@ from .canny import (
     hough_pixel_segments,
     percentile_edges,
     projected_segments,
+)
+
+
+DESCRIPTOR = AlgorithmDescriptor(
+    algorithm=AlgorithmRef("canny_hough", "1.0.0"),
+    input_names=frozenset({"source"}),
+    output_kinds=frozenset({"vector"}),
+    parameters={
+        "window": Parameter(ParameterType.ARRAY),
+        "canny": Parameter(ParameterType.OBJECT),
+        "hough": Parameter(ParameterType.OBJECT),
+        "band": Parameter(ParameterType.INTEGER, 1),
+        "percentile": Parameter(ParameterType.BOOLEAN, False),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+    scientific_spec="03_ALGORITHMS/DETECTION_ENGINE.md",
 )
 
 
@@ -32,7 +52,17 @@ class WindowDetection:
     opencv_version: str
 
 
-def detect_dem_window(source, window, *, canny, hough, percentile=False, band=1):
+def detect_dem_window(
+    source,
+    window,
+    *,
+    canny,
+    hough,
+    percentile=False,
+    band=1,
+    cancelled=lambda: False,
+    progress=lambda fraction: None,
+):
     """Detect lines in a valid window with at most one million pixels.
 
     Missing samples reject the selected window so that neither filtering nor
@@ -41,6 +71,7 @@ def detect_dem_window(source, window, *, canny, hough, percentile=False, band=1)
     import cv2
     import numpy as np
 
+    check_cancelled(cancelled)
     coordinates = (window.col_off, window.row_off, window.width, window.height)
     if any(not np.isfinite(x) or int(x) != x for x in coordinates):
         raise ValueError("Detection requires an integral raster window")
@@ -62,6 +93,8 @@ def detect_dem_window(source, window, *, canny, hough, percentile=False, band=1)
         samples = physical_samples(
             read_dem_samples(dataset, band, window), *band_calibration(dataset, band)
         )
+    notify(progress, 0.25)
+    check_cancelled(cancelled)
     if np.ma.getmaskarray(samples).any():
         raise ValueError("Detection window contains NoData or nonfinite samples")
     low, high = float(samples.min()), float(samples.max())
@@ -77,6 +110,8 @@ def detect_dem_window(source, window, *, canny, hough, percentile=False, band=1)
         edge_map, evidence = percentile_edges(grayscale, **canny)
     else:
         edge_map, evidence = edges(grayscale, **canny), None
+    notify(progress, 0.60)
+    check_cancelled(cancelled)
     segments = tuple(
         projected_segments(
             hough_pixel_segments(edge_map, **hough),
@@ -84,6 +119,8 @@ def detect_dem_window(source, window, *, canny, hough, percentile=False, band=1)
             horizontal_metres_per_unit=factor,
         )
     )
+    check_cancelled(cancelled)
+    notify(progress, 1.0)
     canny_parameters = {"aperture": 3, "l2_gradient": True, **canny}
     return WindowDetection(
         crs,

@@ -14,3 +14,30 @@ The candidate wire choices are implemented for review and do not approve storage
 ## ACR-003 restricted profile evidence
 
 TASK-AG01-08 authorizes implementation and verification for the development slice. The [state machine](../PHASE_2_3_VERTICAL_SLICE.md#acr-003-process-failure-state-machine) records the create boundary, locks, PREPARED readback, artifact promotion, transactional receipt and interruption tests. The verified class is abrupt process termination on the supported local profile. ACR-003 stays open for the product durability scope. Physical power loss is NOT VERIFIED.
+
+## CCR-006 — DET-001 vector result publication
+
+Owner: Agent01. Status: proposed for independent contract review. DET-001 and
+the vector scenario in the Desktop Architecture require a persisted vector
+artifact. ADR-0003 and Data Model assign spatial geometries to GeoPackage.
+The current Project recovery path binds every result to
+`results/<id>.tif` and the provenance validator requires raster output metadata.
+
+Proposed extension: preserve the original raster validator and paths. Add a
+versioned vector provenance variant for the bounded Canny/Hough profile and
+derive its `results/<id>.gpkg` path from the registered artifact kind. Use the
+same staging, durable intent, checksum, receipt and recovery path. Store
+projected lines, their CRS and metric attributes in GeoPackage. Export WGS84
+GeoJSON as a separate representation. Reuse the existing Worker artifact kind
+field and confirm that vector-capable consumers recognize it.
+
+The alternative is a separate vector catalog and publisher, which would
+duplicate crash recovery. The proposed extension retains existing raster
+records and requires no SQLite DDL change. Older readers must reject projects
+containing unsupported result kinds cleanly. Confirm the storage compatibility
+and version gate before enabling vector persistence.
+
+Acceptance includes legacy raster reopen, GeoPackage round trip, rejection
+of mismatched kind, path, CRS and checksum, cancellation before intent,
+recovery across publication checkpoints, Worker artifact validation, Desktop
+layer visibility and WGS84 export after reopen.
