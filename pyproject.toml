@@ -17,7 +17,7 @@ lineament-studio = "lineament_desktop.__main__:main"
 
 [dependency-groups]
 gis = ["rasterio==1.4.4", "numpy==2.4.6"]
-detection = ["opencv-python-headless==4.14.0.94"]
+detection = ["opencv-python-headless==4.14.0.94", "pyogrio==0.13.0"]
 dev = ["hatchling==1.29.0", "pytest==9.0.3", "ruff==0.15.14"]
 desktop = [
     "pyside6==6.10.2",
