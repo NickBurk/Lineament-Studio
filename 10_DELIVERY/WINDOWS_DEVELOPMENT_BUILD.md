@@ -3,8 +3,8 @@
 This is an internal PyInstaller Onedir candidate, not Lineament Studio V1.0.
 The build workflow publishes `LineamentStudio-Windows-x64-development-<SHA>`
 only after the Windows runner passes the targeted tests, copied-bundle Worker
-smoke, project create/copy-import/Hillshade/Slope/reopen checks, GUI process
-startup, and bundled `proj.db` inventory. Its companion evidence artifact has
+smoke, bundled Qt Controller project create/copy-import/Hillshade/Slope/reopen
+and map preview checks, and bundled `proj.db` inventory. Its companion evidence artifact has
 JUnit, SHA-256 of `LineamentStudio.exe`, and a bundle file inventory.
 
 ## Run
@@ -26,8 +26,8 @@ target-machine verification beyond the CI runner.
 ## Scope and limits
 
 The GitHub `windows-latest` runner is not evidence of a clean Windows 10
-machine. The automated GUI smoke verifies only that the bundled process stays
-alive during startup; it does not validate rendering or interaction visually.
+machine. The automated Qt smoke runs offscreen and checks nonempty map previews;
+it does not validate rendering or interaction visually on a native display.
 Large DEM latency, memory, native license notices, signature, installer,
 Windows 10 clean-machine acceptance, and OQ-29 remain open. Do not publish
 this artifact as a release or claim Windows 10 compatibility from CI alone.
