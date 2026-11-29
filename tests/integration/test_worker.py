@@ -52,20 +52,34 @@ def test_worker_subprocess_slope_publishes_and_reopens(tmp_path):
         {"vertical_metres_per_unit": 1, "tile": 3},
         "standard",
     )
-    run = subprocess.run(
+    process = subprocess.Popen(
         [sys.executable, "-m", "lineament_core.worker", str(root)],
-        input=encode_command(job),
-        capture_output=True,
-        check=False,
-        timeout=30,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
     )
-    assert run.returncode == ExitCode.COMPLETED, run.stderr.decode()
+    try:
+        process.stdin.write(encode_command(job))
+        process.stdin.flush()
+        # Deliberately keep stdin open: the Worker must terminate without
+        # relying on a client EOF after its terminal event.
+        returncode = process.wait(timeout=30)
+        output = process.stdout.read()
+        errors = process.stderr.read()
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=5)
+        process.stdin.close()
+        process.stdout.close()
+        process.stderr.close()
+    assert returncode == ExitCode.COMPLETED, errors.decode()
     lifecycle = JobLifecycle(job)
-    for frame in run.stdout.splitlines(keepends=True):
+    for frame in output.splitlines(keepends=True):
         lifecycle.accept_frame(frame)
-    assert lifecycle.finish(ExitCode(run.returncode)) is JobState.COMPLETED
+    assert lifecycle.finish(ExitCode(returncode)) is JobState.COMPLETED
     assert lifecycle.result.algorithm == job.algorithm
-    events = [decode_event(frame) for frame in run.stdout.splitlines(keepends=True)]
+    events = [decode_event(frame) for frame in output.splitlines(keepends=True)]
     assert any(event.kind is EventKind.PROGRESS for event in events)
     assert events[-1].kind is EventKind.COMPLETED
     reopened = Project.open(root)

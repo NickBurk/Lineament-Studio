@@ -2,10 +2,12 @@
 
 import argparse
 import logging
+import os
+import select
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 from uuid import UUID
 
 from .application import AlgorithmRegistry, Job
@@ -25,7 +27,68 @@ from .wire import (
     encode_event,
     encode_version_offer,
     read_frame,
+    MAX_FRAME_BYTES,
 )
+
+
+def _control_frames(source, stop):
+    """Yield bounded control records without blocking Worker shutdown on stdin."""
+    try:
+        descriptor = source.fileno()
+    except (AttributeError, OSError):
+        while not stop.is_set():
+            frame = read_frame(source)
+            if frame is None:
+                return
+            yield frame
+        return
+    if os.name == "nt":
+        import ctypes
+        import ctypes.wintypes
+        import msvcrt
+
+        peek = ctypes.windll.kernel32.PeekNamedPipe
+        peek.argtypes = (
+            ctypes.wintypes.HANDLE,
+            ctypes.wintypes.LPVOID,
+            ctypes.wintypes.DWORD,
+            ctypes.POINTER(ctypes.wintypes.DWORD),
+            ctypes.POINTER(ctypes.wintypes.DWORD),
+            ctypes.POINTER(ctypes.wintypes.DWORD),
+        )
+        peek.restype = ctypes.wintypes.BOOL
+        handle = ctypes.wintypes.HANDLE(msvcrt.get_osfhandle(descriptor))
+    pending = bytearray()
+    while not stop.is_set():
+        if b"\n" in pending:
+            end = pending.index(b"\n") + 1
+            frame = bytes(pending[:end])
+            del pending[:end]
+            yield frame
+            continue
+        if len(pending) > MAX_FRAME_BYTES:
+            raise ContractError(ErrorCode.INVALID_FRAME)
+        if os.name == "nt":
+            available = ctypes.wintypes.DWORD()
+            if not peek(handle, None, 0, None, ctypes.byref(available), None):
+                if pending:
+                    raise ContractError(ErrorCode.INVALID_FRAME)
+                return
+            count = available.value
+            if not count:
+                stop.wait(0.02)
+                continue
+        else:
+            ready, _, _ = select.select([descriptor], [], [], 0.02)
+            if not ready:
+                continue
+            count = MAX_FRAME_BYTES + 1
+        chunk = os.read(descriptor, min(count, MAX_FRAME_BYTES + 1))
+        if not chunk:
+            if pending:
+                raise ContractError(ErrorCode.INVALID_FRAME)
+            return
+        pending.extend(chunk)
 
 
 def _parameters(job: Job) -> tuple[Illumination | SlopeParameters, int, int]:
@@ -93,6 +156,7 @@ def serve(project_root: Path, source, target) -> ExitCode:
     lock = Lock()
     sequence = 0
     invalid_control = False
+    stop_controls = Event()
 
     def emit(kind, data=None):
         nonlocal sequence
@@ -121,11 +185,8 @@ def serve(project_root: Path, source, target) -> ExitCode:
 
     def commands():
         nonlocal invalid_control
-        while True:
-            try:
-                record = read_frame(source)
-                if record is None:
-                    return
+        try:
+            for record in _control_frames(source, stop_controls):
                 command = decode_command(record)
                 with lock:
                     if not isinstance(command, Cancel):
@@ -137,12 +198,11 @@ def serve(project_root: Path, source, target) -> ExitCode:
                         return
                     if lifecycle.can_acknowledge_cancel(command):
                         emit(EventKind.CANCEL_REQUESTED)
-            except (ContractError, OSError):
-                logging.getLogger(__name__).warning("Invalid Worker control record")
-                with lock:
-                    if lifecycle.state in (JobState.RUNNING, JobState.CANCEL_REQUESTED):
-                        invalid_control = True
-                return
+        except (ContractError, OSError):
+            logging.getLogger(__name__).warning("Invalid Worker control record")
+            with lock:
+                if lifecycle.state in (JobState.RUNNING, JobState.CANCEL_REQUESTED):
+                    invalid_control = True
 
     with lock:
         emit(EventKind.STARTED)
@@ -188,6 +248,8 @@ def serve(project_root: Path, source, target) -> ExitCode:
         return ExitCode.FAILED
     finally:
         project.close()
+        stop_controls.set()
+        reader.join()
 
 
 def main() -> int:
@@ -200,8 +262,6 @@ def main() -> int:
         return ExitCode.COMPLETED
     if args.project is None:
         parser.error("project path required")
-    # The control reader can be waiting on stdin when the single-job process exits.
-    # Use the raw stream so interpreter teardown never contends on BufferedReader's lock.
     return serve(args.project, sys.stdin.buffer.raw, sys.stdout.buffer)
 
 

@@ -15,12 +15,13 @@ from lineament_desktop.workspace import ProjectWindow
 from lineament_core.infrastructure.data.project import Project
 
 
-def _until(predicate, timeout=30):
+def _until(predicate, timeout=30, diagnostic=None):
     deadline = time.monotonic() + timeout
     while not predicate():
         if time.monotonic() >= deadline:
             faulthandler.dump_traceback()
-            raise AssertionError("Timed out waiting for Qt operation")
+            detail = diagnostic() if diagnostic is not None else ""
+            raise AssertionError(f"Timed out waiting for Qt operation: {detail}")
         QApplication.processEvents()
         QTest.qWait(10)
 
@@ -55,7 +56,14 @@ def test_project_import_slope_close_reopen(tmp_path):
     assert window.layers.topLevelItemCount() == 1
     window.tile.setValue(3)
     controller.run_selected()
-    _until(lambda: not window._busy and len(controller.snapshot["results"]) == 1)
+    _until(
+        lambda: not window._busy and len(controller.snapshot["results"]) == 1,
+        diagnostic=lambda: (
+            f"busy={window._busy}; process={controller._process.state() if controller._process else None}; "
+            f"lifecycle={controller._lifecycle.state}; results={len(controller.snapshot['results'])}; "
+            f"status={window.statusBar().currentMessage()}"
+        ),
+    )
     assert controller.snapshot["results"][0]["provenance"]["algorithm"] == "hillshade"
     window.algorithm.setCurrentIndex(1)
     window.tile.setValue(3)
