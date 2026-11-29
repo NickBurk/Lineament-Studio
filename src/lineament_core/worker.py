@@ -42,6 +42,22 @@ def _control_frames(source, stop):
                 return
             yield frame
         return
+    if os.name == "nt":
+        import ctypes
+        import ctypes.wintypes
+        import msvcrt
+
+        peek = ctypes.windll.kernel32.PeekNamedPipe
+        peek.argtypes = (
+            ctypes.wintypes.HANDLE,
+            ctypes.wintypes.LPVOID,
+            ctypes.wintypes.DWORD,
+            ctypes.POINTER(ctypes.wintypes.DWORD),
+            ctypes.POINTER(ctypes.wintypes.DWORD),
+            ctypes.POINTER(ctypes.wintypes.DWORD),
+        )
+        peek.restype = ctypes.wintypes.BOOL
+        handle = ctypes.wintypes.HANDLE(msvcrt.get_osfhandle(descriptor))
     pending = bytearray()
     while not stop.is_set():
         if b"\n" in pending:
@@ -53,14 +69,8 @@ def _control_frames(source, stop):
         if len(pending) > MAX_FRAME_BYTES:
             raise ContractError(ErrorCode.INVALID_FRAME)
         if os.name == "nt":
-            import ctypes
-            import msvcrt
-
-            available = ctypes.c_ulong()
-            handle = msvcrt.get_osfhandle(descriptor)
-            if not ctypes.windll.kernel32.PeekNamedPipe(
-                handle, None, 0, None, ctypes.byref(available), None
-            ):
+            available = ctypes.wintypes.DWORD()
+            if not peek(handle, None, 0, None, ctypes.byref(available), None):
                 if pending:
                     raise ContractError(ErrorCode.INVALID_FRAME)
                 return
