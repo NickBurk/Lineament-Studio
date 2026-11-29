@@ -5,6 +5,7 @@ import re
 from datetime import datetime
 
 from lineament_core.science.hillshade import VERSION, Illumination
+from lineament_core.science.slope import VERSION as SLOPE_VERSION, SlopeParameters
 
 from .manifest import ProjectError, encode, identity
 
@@ -33,7 +34,9 @@ HISTORICAL_HILLSHADE_VERSIONS = frozenset(("2.0.0", "2.0.1"))
 
 
 def executable_supported(algorithm, version):
-    return algorithm == "hillshade" and version == VERSION
+    return (algorithm == "hillshade" and version == VERSION) or (
+        algorithm == "slope" and version == SLOPE_VERSION
+    )
 
 
 DEPENDENCIES = frozenset(("rasterio", "gdal", "proj", "numpy"))
@@ -68,19 +71,42 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             or record["source_checksum"] != bound_asset["checksum"]
         ):
             raise ValueError("Source snapshot differs from declared source version")
-        if (
-            record["algorithm"] != "hillshade"
-            or record["algorithm_version"] not in HISTORICAL_HILLSHADE_VERSIONS
-        ):
-            raise ValueError("Unsupported algorithm or version")
         params = record["parameters"]
-        if (
-            type(params) is not dict
-            or params.keys() != PARAMETERS
-            or any(type(v) is not float for v in params.values())
-        ):
-            raise ValueError("Incomplete or noncanonical processing parameters")
-        light = Illumination(**params)
+        is_slope = record["algorithm"] == "slope"
+        if is_slope:
+            if record["algorithm_version"] != SLOPE_VERSION:
+                raise ValueError("Unsupported slope version")
+            if type(params) is not dict or params.keys() != {
+                "method",
+                "vertical_metres_per_unit",
+                "output_unit",
+                "mask_policy",
+                "tile_size",
+            }:
+                raise ValueError("Incomplete slope parameters")
+            if (
+                params["method"] != "horn"
+                or params["output_unit"] != "degree"
+                or params["mask_policy"] != "all-nine-valid-internal"
+                or type(params["tile_size"]) is not int
+                or params["tile_size"] <= 0
+                or type(params["vertical_metres_per_unit"]) is not float
+            ):
+                raise ValueError("Invalid slope parameters")
+            light = SlopeParameters(params["vertical_metres_per_unit"])
+        else:
+            if (
+                record["algorithm"] != "hillshade"
+                or record["algorithm_version"] not in HISTORICAL_HILLSHADE_VERSIONS
+            ):
+                raise ValueError("Unsupported algorithm or version")
+            if (
+                type(params) is not dict
+                or params.keys() != PARAMETERS
+                or any(type(v) is not float for v in params.values())
+            ):
+                raise ValueError("Incomplete or noncanonical processing parameters")
+            light = Illumination(**params)
         deps = record["dependencies"]
         if (
             type(deps) is not dict
@@ -145,6 +171,8 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             "foot": 0.3048,
             "us survey foot": 1200 / 3937,
         }
+        if is_slope:
+            light.resolve_unit(source["vertical_unit"])
         if unit != "explicit metres-per-unit" and (
             unit not in factors
             or not math.isclose(light.vertical_metres_per_unit, factors[unit])
@@ -161,7 +189,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             output["band_scale"],
             output["band_offset"],
             output["vertical_unit"],
-        ) != (1, 1, "float32", -1.0, 1.0, 0.0, None):
+        ) != (1, 1, "float32", -1.0, 1.0, 0.0, "degree" if is_slope else None):
             raise ValueError("Incompatible Hillshade output metadata")
         return encode(record)
     except (ValueError, TypeError, KeyError, OverflowError) as exc:
