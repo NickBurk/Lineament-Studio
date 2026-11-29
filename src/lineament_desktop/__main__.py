@@ -17,6 +17,11 @@ def main(argv=None):
         finally:
             sys.argv = previous
 
+    if arguments and arguments[0] == "--smoke-desktop":
+        from ._smoke import main as smoke_main
+
+        return smoke_main(arguments[1:])
+
     parser = argparse.ArgumentParser(prog="lineament-studio")
     parser.add_argument("project", nargs="?", type=Path)
     parser.add_argument("--lang", choices=("ru", "en"), default="ru")
