@@ -4,6 +4,7 @@ from io import BytesIO
 import subprocess
 import sys
 import time
+from threading import Event, Thread
 from uuid import UUID, uuid4
 
 import numpy as np
@@ -18,6 +19,7 @@ from lineament_core.science.hillshade import VERSION
 from lineament_core.wire import encode_command
 from lineament_core.wire import Cancel, decode_version_offer
 from lineament_core.worker import serve
+from lineament_core import worker
 from lineament_core.infrastructure.execution import Cancelled
 
 
@@ -147,3 +149,62 @@ def test_invalid_control_aborts_before_publication(tmp_path, monkeypatch):
         assert status is ExitCode.INVALID_REQUEST
         assert not published
         assert b'"type":"completed"' not in output.getvalue()
+
+
+def test_late_invalid_control_preserves_completed_result(tmp_path, monkeypatch):
+    project = Project.create(tmp_path / "Проект")
+    project_id = UUID(project.snapshot()["project_id"])
+    project.close()
+    source_id = uuid4()
+    job = Job(
+        uuid4(),
+        ProjectRef(project_id),
+        AlgorithmRef("hillshade", VERSION),
+        {"source": SourceAssetRef(source_id)},
+        {"azimuth": 315, "altitude": 45, "z_factor": 1, "vertical_metres_per_unit": 1},
+        "standard",
+    )
+    monkeypatch.setattr(
+        Project,
+        "snapshot",
+        lambda self: {
+            "project_id": str(project_id),
+            "assets": [{"asset_id": str(source_id)}],
+        },
+    )
+    ready = Event()
+
+    class LateControl:
+        def __init__(self):
+            self.first = True
+
+        def readline(self, size):
+            if self.first:
+                self.first = False
+                return encode_command(job)
+            assert ready.wait(2)
+            return b"{broken}\n"
+
+    threads = []
+
+    def tracked_thread(*args, **kwargs):
+        thread = Thread(*args, **kwargs)
+        threads.append(thread)
+        return thread
+
+    def publish_after_boundary(self, **kwargs):
+        kwargs["on_commit_started"]()
+        ready.set()
+        threads[0].join(2)
+        assert not threads[0].is_alive()
+        return str(uuid4())
+
+    monkeypatch.setattr(worker, "Thread", tracked_thread)
+    monkeypatch.setattr(Project, "register_result", publish_after_boundary)
+    output = BytesIO()
+    status = serve(tmp_path / "Проект", LateControl(), output)
+    assert status is ExitCode.COMPLETED
+    lifecycle = JobLifecycle(job)
+    for frame in output.getvalue().splitlines(keepends=True):
+        lifecycle.accept_frame(frame)
+    assert lifecycle.finish(status) is JobState.COMPLETED

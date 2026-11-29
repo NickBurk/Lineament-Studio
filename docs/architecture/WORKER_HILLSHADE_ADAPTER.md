@@ -9,6 +9,9 @@ An invalid control record stops active computation before publication with exit
 code 2 and no successful result event. Once publication has begun, storage may
 finish durably. A client treats the incomplete event stream as a transport
 failure and checks project recovery before retrying.
+After `commit_started`, late malformed controls cannot reverse the durable
+publication. The Worker logs the rejected control and reports the completed
+result with exit 0 when storage succeeds.
 
 The Worker currently accepts the registered `hillshade` algorithm at executable
 version 2.0.1 with one input slot `source`, resource profile `standard`, and

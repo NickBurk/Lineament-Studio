@@ -116,14 +116,19 @@ def serve(project_root: Path, source, target) -> ExitCode:
                 command = decode_command(record)
                 with lock:
                     if not isinstance(command, Cancel):
-                        invalid_control = True
+                        if lifecycle.state in (
+                            JobState.RUNNING,
+                            JobState.CANCEL_REQUESTED,
+                        ):
+                            invalid_control = True
                         return
                     if lifecycle.can_acknowledge_cancel(command):
                         emit(EventKind.CANCEL_REQUESTED)
             except (ContractError, OSError):
                 logging.getLogger(__name__).warning("Invalid Worker control record")
                 with lock:
-                    invalid_control = True
+                    if lifecycle.state in (JobState.RUNNING, JobState.CANCEL_REQUESTED):
+                        invalid_control = True
                 return
 
     with lock:
