@@ -50,6 +50,8 @@ def test_projected_dem_window_step_and_nodata(tmp_path):
     assert 14 < longitude < 16 and 48 < latitude < 51
     assert feature["properties"]["length_m"] == length
     assert collection["lineament_detection"]["thresholds"]["high_percentile"] == 75
+    assert collection["lineament_detection"]["window"] == [4, 4, 64, 48]
+    assert collection["lineament_detection"]["canny"]["aperture"] == 3
     with pytest.raises(FileExistsError):
         export_window_geojson(result, output)
     with pytest.raises(ValueError, match="NoData"):

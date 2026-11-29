@@ -52,3 +52,12 @@ map and canonicalizes duplicate, reversed endpoint pairs. Endpoints denote
 pixel centers. An invertible projected affine maps them to grid coordinates,
 and the declared CRS unit factor converts length to metres. The reported
 orientation is an axial grid bearing clockwise from grid north.
+
+The GeoTIFF window adapter reads at most one million requested pixels from a
+self-contained projected raster. It applies band scale and offset before
+linear min/max quantization to uint8. Constant windows map to zero. A window
+with any invalid samples is rejected to avoid inventing edges or hysteresis
+links at a fill boundary. The window profile therefore requires a valid
+selection and does not process a mixed-validity raster in one pass.
+GeoJSON exports WGS84 line coordinates with projected lengths and grid
+bearings, and records the source grid window and processing options.

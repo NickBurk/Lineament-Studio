@@ -25,6 +25,11 @@ class WindowDetection:
     elevation_max: float
     thresholds: PercentileEvidence | None
     segments: tuple
+    band: int
+    window: tuple[int, int, int, int]
+    canny: tuple
+    hough: tuple
+    opencv_version: str
 
 
 def detect_dem_window(source, window, *, canny, hough, percentile=False, band=1):
@@ -33,6 +38,7 @@ def detect_dem_window(source, window, *, canny, hough, percentile=False, band=1)
     Missing samples reject the selected window so that neither filtering nor
     hysteresis can create links across an arbitrary NoData fill.
     """
+    import cv2
     import numpy as np
 
     coordinates = (window.col_off, window.row_off, window.width, window.height)
@@ -78,7 +84,19 @@ def detect_dem_window(source, window, *, canny, hough, percentile=False, band=1)
             horizontal_metres_per_unit=factor,
         )
     )
-    return WindowDetection(crs, low, high, evidence, segments)
+    canny_parameters = {"aperture": 3, "l2_gradient": True, **canny}
+    return WindowDetection(
+        crs,
+        low,
+        high,
+        evidence,
+        segments,
+        band,
+        (col, row, width, height),
+        tuple(sorted(canny_parameters.items())),
+        tuple(sorted(hough.items())),
+        cv2.__version__,
+    )
 
 
 def export_window_geojson(result, destination):
@@ -110,6 +128,15 @@ def export_window_geojson(result, destination):
         "type": "FeatureCollection",
         "features": features,
         "lineament_detection": {
+            "detector": "canny",
+            "extractor": "probabilistic-hough",
+            "opencv_version": result.opencv_version,
+            "source_crs_wkt": result.crs_wkt,
+            "band": result.band,
+            "window": result.window,
+            "canny": dict(result.canny),
+            "hough": dict(result.hough),
+            "threshold_mode": "percentile" if result.thresholds else "absolute",
             "elevation_min": result.elevation_min,
             "elevation_max": result.elevation_max,
             "thresholds": asdict(result.thresholds) if result.thresholds else None,
