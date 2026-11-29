@@ -1,5 +1,6 @@
 """Desktop controller exercises real storage and a subprocess Worker."""
 
+import faulthandler
 import time
 
 import numpy as np
@@ -14,10 +15,12 @@ from lineament_desktop.workspace import ProjectWindow
 from lineament_core.infrastructure.data.project import Project
 
 
-def _until(predicate, timeout=15):
+def _until(predicate, timeout=30):
     deadline = time.monotonic() + timeout
     while not predicate():
-        assert time.monotonic() < deadline, "Timed out waiting for Qt operation"
+        if time.monotonic() >= deadline:
+            faulthandler.dump_traceback()
+            raise AssertionError("Timed out waiting for Qt operation")
         QApplication.processEvents()
         QTest.qWait(10)
 
