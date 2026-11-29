@@ -17,7 +17,11 @@ import lineament_core
 
 assert Path(lineament_core.__file__).is_relative_to(sys.prefix)
 assert sys.version_info[:2] == (3, 11)
-assert not distribution("lineament-core").requires
+installed = distribution("lineament-core")
+requirements = installed.requires or []
+assert {item.split("==")[0] for item in requirements} == {"numpy", "pyside6", "rasterio"}
+assert all("extra == 'desktop'" in item for item in requirements)
+assert any(str(path) == "lineament_desktop/__main__.py" for path in installed.files)
 for module in pkgutil.walk_packages(lineament_core.__path__, "lineament_core."):
     importlib.import_module(module.name)
     print(module.name)
