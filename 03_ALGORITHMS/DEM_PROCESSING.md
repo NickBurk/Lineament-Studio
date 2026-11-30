@@ -95,3 +95,33 @@ cancellation measurements. No benchmark results are asserted by this contract.
 Strict provenance and Project Storage publication are mandatory. Algorithm-specific
 adapter/provenance changes require a proposed CCR and architecture review before
 implementation; no manifest/catalog/public Wire contract change is approved here.
+
+### PRE-003 bounded Laplacian curvature development profile
+
+Candidate for independent scientific review under the existing PRE-003 P1.
+Use signed terrain Laplacian, identified as `curvature_laplacian/1.0.0`.
+Positive means locally bowl-shaped total second derivative; negative means
+locally dome-shaped total second derivative. This quantity in inverse metres
+does not represent profile curvature, plan curvature or mean curvature.
+
+For pixel column/row coordinates, estimate the Hessian with central
+differences on the full 3×3 calibrated DEM stencil. The diagonal terms use
+opposite neighbors minus twice the center. The mixed term is the difference
+of opposite corner pairs divided by four. Subtract the center from each
+neighbor before scaling differences to vertical metres. Let A be the full
+2×2 raster affine linear part times the projected CRS metres-per-unit.
+The physical Hessian is A^(-T) H A^(-1); publish its trace. Reject singular
+or numerically degenerate affine matrices and nonfinite physical results.
+Use float64 for computation and output. Require all nine finite, unmasked
+samples. Apply one-pixel halo and invalidate the outer raster border.
+Persist signed samples with an internal validity mask and the lowest finite
+float64 value reserved as the NoData sentinel. Reject a computed collision.
+
+Acceptance includes flat and affine plane → zero, rotated and sheared
+quadratic bowl/ridge with known mixed derivatives, opposite polarity, unequal
+horizontal and vertical factors, constant offset invariance, nonfinite/masked
+stencils and tile equivalence. On analytically constructed float64 fixtures
+require absolute error ≤1e-10 inverse metres. Preserve CRS, grid, scales,
+method version and processing parameters. OQ-20/OQ-31 remain open for
+quantized inputs, representative terrain, cross-engine comparisons and
+performance. TPI and LRM need their own method contracts.
