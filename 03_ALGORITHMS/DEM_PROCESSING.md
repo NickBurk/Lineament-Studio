@@ -131,3 +131,31 @@ derivatives. It does not classify the point as a local minimum or maximum.
 With offsets ordered (column, row), the mixed stencil is
 `(z(+,+)-z(+,-)-z(-,+)+z(-,-))/4`. Reject if the smallest singular value
 of the horizontal affine is less than 1e-8 times its largest singular value.
+
+### PRE-003 raw Topographic Position Index development profile
+
+Candidate for independent scientific review. Raw TPI is the center elevation
+minus the mean of neighbors in a circular physical footprint, excluding the
+center. A neighbor belongs when the Euclidean length of its column/row offset
+through the full affine and horizontal CRS factor is at most the explicitly
+provided radius in metres. No standardization or automatic radius selection.
+Output is signed float64 metres. Compute centered differences before vertical
+conversion and average only under complete support. A missing center or
+neighbor, or a footprint extending off-raster, invalidates the output.
+Use an internal validity mask and the signed derivative NoData sentinel.
+
+Bound candidate offsets using the row norms of the inverse horizontal
+affine times the radius. Reject degenerate or nonfinite transforms, empty
+footprints and profiles with more than 4096 candidate offsets before
+enumeration. Fit the kernel to the bounded tile writer with a footprint-derived
+halo and memory estimate. Avoid a three-dimensional neighbor stack. Reject
+computations above 100 million sample/neighbor pairs per tile; smaller tiles
+are allowed. Treat these limits as development constraints, not field
+calibration. Store explicit radius, support, unit factors, footprint and version.
+
+Verify a hand-enumerated oblique affine footprint, an independent scalar
+center-minus-neighbor mean, constant/plane→zero, impulse and masked support,
+radius boundary inclusion, offset invariance, finite-range rejection and
+tile equality. Use ≤1e-10 metre absolute error on controlled float64 fixtures.
+OQ-20/OQ-31 stay open for real terrain and scale sensitivity. A local planar
+background LRM is a separate profile.
