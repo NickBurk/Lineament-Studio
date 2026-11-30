@@ -114,7 +114,7 @@ def provenance(parameters, tile):
     return {**parameters.provenance(tile), "method": METHOD, "output_unit": UNIT}
 
 
-def validate_output(path, *, cancelled=lambda: False):
+def validate_output(path, *, unit=UNIT, cancelled=lambda: False):
     import numpy as np
     from rasterio.enums import MaskFlags
 
@@ -124,7 +124,7 @@ def validate_output(path, *, cancelled=lambda: False):
     with open_tiff(path) as dataset:
         if (
             dataset.dtypes != ("float64",)
-            or dataset.units != (UNIT,)
+            or dataset.units != (unit,)
             or dataset.nodata != NODATA
             or dataset.mask_flag_enums != ([MaskFlags.per_dataset],)
         ):

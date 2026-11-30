@@ -715,6 +715,7 @@ class Project:
         light=None,
         slope=None,
         curvature=None,
+        tpi=None,
         detection=None,
         band=1,
         tile=None,
@@ -743,27 +744,51 @@ class Project:
         identity(source_id)
         identity(job_id)
         if (
-            sum(value is not None for value in (light, slope, curvature, detection))
+            sum(
+                value is not None for value in (light, slope, curvature, tpi, detection)
+            )
             != 1
         ):
             raise ProjectError("Select exactly one algorithm parameter object")
         algorithm = "slope" if slope is not None else "hillshade"
         from lineament_core.science import curvature as curvature_method
 
-        derivative = slope if slope is not None else curvature
+        from lineament_core.science import tpi as tpi_method
+
+        derivative = (
+            slope if slope is not None else curvature if curvature is not None else tpi
+        )
         parameters = derivative if derivative is not None else light
         expected_type = (
-            (slope_method.SlopeParameters,)
+            (tpi_method.TPIParameters,)
+            if tpi is not None
+            else (slope_method.SlopeParameters,)
             if derivative is not None
             else (Illumination, MultidirectionalIllumination)
         )
         if detection is None and type(parameters) not in expected_type:
             raise ProjectError("Expected normalized algorithm parameters")
-        tile = (1024 if derivative is not None else 512) if tile is None else tile
+        tile = (
+            (
+                tpi_method.DEFAULT_TILE
+                if tpi is not None
+                else 1024
+                if derivative is not None
+                else 512
+            )
+            if tile is None
+            else tile
+        )
         if type(tile) is not int or tile <= 0:
             raise ProjectError("Tile size must be a positive integer")
         if derivative is not None:
-            selected = slope_method if slope is not None else curvature_method
+            selected = (
+                slope_method
+                if slope is not None
+                else curvature_method
+                if curvature is not None
+                else tpi_method
+            )
             algorithm = selected.DESCRIPTOR.algorithm.id
             VERSION, run = selected.VERSION, selected.run
         if isinstance(light, MultidirectionalIllumination):
@@ -889,6 +914,8 @@ class Project:
                     if slope is not None
                     else curvature_method.provenance(curvature, tile)
                     if curvature is not None
+                    else tpi_method.provenance(tpi, tile)
+                    if tpi is not None
                     else light.provenance(tile)
                     if isinstance(light, MultidirectionalIllumination)
                     else asdict(light)
