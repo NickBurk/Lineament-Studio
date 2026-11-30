@@ -33,9 +33,11 @@ def main(arguments):
         else (sys.executable, "-m", "lineament_core.worker")
     )
 
+    algorithms = ("hillshade", "slope", "canny_hough", "log_hough", "lsd", "edlines")
+
     def ready(canvas):
         items = canvas._items
-        return len(items) == 4 and all(
+        return len(items) == len(algorithms) + 1 and all(
             not item.path().isEmpty()
             if isinstance(item, QGraphicsPathItem)
             else not item.pixmap().isNull()
@@ -51,7 +53,7 @@ def main(arguments):
         _until(
             application, lambda: not view._busy and view.dem.count() == 1, "DEM import"
         )
-        for expected, algorithm in enumerate(("hillshade", "slope", "canny_hough"), 1):
+        for expected, algorithm in enumerate(algorithms, 1):
             view.algorithm.setCurrentIndex(view.algorithm.findData(algorithm))
             view.tile.setValue(64)
             controller.run_selected()
@@ -77,8 +79,8 @@ def main(arguments):
     try:
         second.open_project(root)
         _until(application, lambda: not reopened._busy, "project reopen")
-        assert reopened.layers.topLevelItemCount() == 4
-        assert len(second.snapshot["results"]) == 3
+        assert reopened.layers.topLevelItemCount() == len(algorithms) + 1
+        assert len(second.snapshot["results"]) == len(algorithms)
         _until(
             application,
             lambda: ready(second.map),
@@ -89,15 +91,21 @@ def main(arguments):
             for i, item in enumerate(
                 second.snapshot["results"], len(second.snapshot["assets"])
             )
-            if item["provenance"]["algorithm"] == "canny_hough"
+            if item["provenance"]["algorithm"] == "edlines"
         )
         reopened.layers.setCurrentItem(reopened.layers.topLevelItem(index))
         destination = root.parent / "smoke-lines.geojson"
         second.export_selected(destination)
         _until(application, lambda: not reopened._busy, "GeoJSON export")
-        assert json.loads(destination.read_text(encoding="utf-8"))["features"]
+        exported = json.loads(destination.read_text(encoding="utf-8"))
+        assert exported["features"]
+        assert exported["lineament_detection"]["detector"] == "edlines"
         assert reopened.close()
     finally:
         second.shutdown()
-    print(json.dumps({"project": str(root), "results": 3, "preview": "passed"}))
+    print(
+        json.dumps(
+            {"project": str(root), "results": len(algorithms), "preview": "passed"}
+        )
+    )
     return 0
