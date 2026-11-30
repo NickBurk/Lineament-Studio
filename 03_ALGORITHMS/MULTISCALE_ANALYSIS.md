@@ -17,3 +17,23 @@
 
 ## Выходы
 Отдельные кандидатные слои по масштабам, Scale Persistence, статистика длины/плотности, сопоставление структур между масштабами. Пользователь может менять число уровней и коэффициенты.
+
+## MSC-001 bounded grid aggregation profile
+
+Candidate for independent review. A scale is an integer block factor in
+[1, 16]. Preserve the prescribed 1×, 2× and 4× profile. Compute the mean
+of calibrated finite elevation samples across each factor-by-factor source
+block before decimation. All source samples must be valid. Preserve
+the original vertical band unit, CRS and grid origin. The output affine
+is the original affine composed with the factor on both pixel axes.
+Crop incomplete trailing rows and columns rather than shifting the grid
+or averaging incomparable partial support. Record the crop and valid mask.
+An input smaller than a full block is an error.
+
+Write bounded Float64 GeoTIFF windows with the signed derivative NoData
+sentinel and a self-contained internal mask. Scale identity, source grid
+width/height and calibration, factor, aggregation and support are recorded
+explicitly. Test a rotated affine, 1× identity after calibration, block
+oracles at factors 2 and 4, insufficient support, trailing crop, cancellation,
+and identical output for different processing tiles. Multi-scale matching,
+persistence and field validation remain separate from this grid profile.
