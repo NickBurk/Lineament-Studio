@@ -144,7 +144,7 @@ def _parameters(
         raise ContractError(ErrorCode.INVALID_INPUTS)
     values = dict(
         registry.validate(job)
-        if job.algorithm.id == MULTIDIRECTIONAL_ID
+        if job.algorithm.id in {MULTIDIRECTIONAL_ID, curvature.ALGORITHM}
         else job.parameters
     )
     optional = {"band", "tile"}

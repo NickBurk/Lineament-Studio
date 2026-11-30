@@ -82,7 +82,7 @@ def test_geotiff_keeps_signed_values_and_mask_across_tiles(tmp_path):
     from io import BytesIO
     from uuid import UUID, uuid4
 
-    from lineament_core.application import Job
+    from lineament_core.application import AlgorithmRegistry, Job
     from lineament_core.domain import ProjectRef, SourceAssetRef
     from lineament_core.infrastructure.data.project import Project
     from lineament_core.lifecycle import ExitCode, JobLifecycle, JobState
@@ -100,6 +100,13 @@ def test_geotiff_keeps_signed_values_and_mask_across_tiles(tmp_path):
         {"vertical_metres_per_unit": 1, "tile": 3},
         "standard",
     )
+    registry = AlgorithmRegistry()
+    registry.register(DESCRIPTOR)
+    assert dict(registry.validate(job)) == {
+        "vertical_metres_per_unit": 1,
+        "band": 1,
+        "tile": 3,
+    }
     project.close()
     frames = BytesIO()
     status = serve(project.root, BytesIO(encode_command(job)), frames)

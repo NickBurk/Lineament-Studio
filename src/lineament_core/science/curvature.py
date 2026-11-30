@@ -3,6 +3,7 @@
 import math
 from dataclasses import replace
 
+from lineament_core.application import Parameter, ParameterType
 from lineament_core.domain import AlgorithmRef
 
 from .slope import DESCRIPTOR as SLOPE_DESCRIPTOR
@@ -14,6 +15,13 @@ UNIT = "1/m"
 DESCRIPTOR = replace(
     SLOPE_DESCRIPTOR,
     algorithm=AlgorithmRef(ALGORITHM, VERSION),
+    input_names=frozenset({"source"}),
+    parameters={
+        "vertical_metres_per_unit": Parameter(ParameterType.NUMBER),
+        "vertical_unit": Parameter(ParameterType.STRING, optional=True),
+        "tile": Parameter(ParameterType.INTEGER, 1024),
+        "band": Parameter(ParameterType.INTEGER, 1),
+    },
     scientific_spec="03_ALGORITHMS/DEM_PROCESSING.md",
 )
 NODATA = -float.fromhex("0x1.fffffffffffffp+1023")
