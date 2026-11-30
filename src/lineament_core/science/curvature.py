@@ -28,7 +28,10 @@ def laplacian(data, transform, horizontal_metres_per_unit, vertical_metres_per_u
     # tr(A^-T H A^-1) = sum of H element products with A^-1 A^-T.
     with np.errstate(over="ignore", invalid="ignore"):
         metric = inverse @ inverse.T
-    if not np.isfinite(metric).all():
+    if (
+        not np.isfinite(metric).all()
+        or (metric.diagonal() < np.finfo(np.float64).tiny).any()
+    ):
         raise ValueError("Curvature affine scaling exceeds float64")
 
     samples = np.ma.asarray(data, dtype=np.float64).filled(np.nan)

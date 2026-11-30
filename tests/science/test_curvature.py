@@ -78,3 +78,9 @@ def test_geotiff_keeps_signed_values_and_mask_across_tiles(tmp_path):
             outputs.append((values, mask))
     np.testing.assert_array_equal(outputs[0][0], outputs[1][0])
     np.testing.assert_array_equal(outputs[0][1], outputs[1][1])
+
+
+def test_rejects_affine_metric_underflow():
+    grid = Affine.scale(1e170, -1e170)
+    with pytest.raises(ValueError, match="scaling exceeds"):
+        laplacian(np.eye(3) * 1e300, grid, 1, 1)
