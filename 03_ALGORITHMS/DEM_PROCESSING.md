@@ -157,7 +157,7 @@ Verify a hand-enumerated oblique affine footprint, an independent scalar
 center-minus-neighbor mean, constant/plane→zero, impulse and masked support,
 radius boundary inclusion, offset invariance, finite-range rejection and
 tile equality. Use ≤1e-10 metre absolute error on controlled float64 fixtures.
-OQ-20/OQ-31 stay open for real terrain and scale sensitivity. A local planar
+OQ-20/OQ-31 stay open for real terrain and scale sensitivity. A local quadratic
 background LRM is a separate profile.
 
 ### PRE-003 local quadratic relief development profile
@@ -184,3 +184,7 @@ oracle, constant/plane/quadratic residual zero within 1e-10 m on float64
 fixtures, center impulse preservation, missing and ill-conditioned support,
 tiles and stable constant offset removal. Representative terrain, radius
 selection and comparison remain open under OQ-20/OQ-31.
+
+The residual is `v * sum_j(w_j * (z_center - z_j))`, where v converts
+vertical units to metres and the intercept weights sum to one in exact
+arithmetic. Positive values are above the fitted background.

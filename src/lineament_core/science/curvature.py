@@ -129,7 +129,7 @@ def validate_output(path, *, unit=UNIT, cancelled=lambda: False):
             or dataset.mask_flag_enums != ([MaskFlags.per_dataset],)
         ):
             raise ValueError(
-                "Curvature requires signed float64 and an internal validity mask"
+                "Signed derivative requires float64 and an internal validity mask"
             )
         for window in windows(dataset.width, dataset.height, 1024):
             check_cancelled(cancelled)
@@ -139,4 +139,4 @@ def validate_output(path, *, unit=UNIT, cancelled=lambda: False):
                 not np.array_equal(values == NODATA, ~valid)
                 or not np.isfinite(values[valid]).all()
             ):
-                raise ValueError("Invalid curvature sample or mask")
+                raise ValueError("Invalid signed derivative sample or mask")

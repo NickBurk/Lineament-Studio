@@ -716,6 +716,7 @@ class Project:
         slope=None,
         curvature=None,
         tpi=None,
+        local_relief=None,
         detection=None,
         band=1,
         tile=None,
@@ -745,7 +746,8 @@ class Project:
         identity(job_id)
         if (
             sum(
-                value is not None for value in (light, slope, curvature, tpi, detection)
+                value is not None
+                for value in (light, slope, curvature, tpi, local_relief, detection)
             )
             != 1
         ):
@@ -754,14 +756,21 @@ class Project:
         from lineament_core.science import curvature as curvature_method
 
         from lineament_core.science import tpi as tpi_method
+        from lineament_core.science import lrm as relief_method
 
         derivative = (
-            slope if slope is not None else curvature if curvature is not None else tpi
+            slope
+            if slope is not None
+            else curvature
+            if curvature is not None
+            else tpi
+            if tpi is not None
+            else local_relief
         )
         parameters = derivative if derivative is not None else light
         expected_type = (
             (tpi_method.TPIParameters,)
-            if tpi is not None
+            if tpi is not None or local_relief is not None
             else (slope_method.SlopeParameters,)
             if derivative is not None
             else (Illumination, MultidirectionalIllumination)
@@ -771,7 +780,7 @@ class Project:
         tile = (
             (
                 tpi_method.DEFAULT_TILE
-                if tpi is not None
+                if tpi is not None or local_relief is not None
                 else 1024
                 if derivative is not None
                 else 512
@@ -788,6 +797,8 @@ class Project:
                 else curvature_method
                 if curvature is not None
                 else tpi_method
+                if tpi is not None
+                else relief_method
             )
             algorithm = selected.DESCRIPTOR.algorithm.id
             VERSION, run = selected.VERSION, selected.run
@@ -916,6 +927,8 @@ class Project:
                     if curvature is not None
                     else tpi_method.provenance(tpi, tile)
                     if tpi is not None
+                    else relief_method.provenance(local_relief, tile)
+                    if local_relief is not None
                     else light.provenance(tile)
                     if isinstance(light, MultidirectionalIllumination)
                     else asdict(light)
