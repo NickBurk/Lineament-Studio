@@ -13,6 +13,7 @@ from lineament_core.infrastructure.gis.raster import (
 )
 
 from . import log as log_detector
+from . import lsd as lsd_detector
 from .canny import (
     PercentileEvidence,
     edges,
@@ -58,7 +59,9 @@ LOG_DESCRIPTOR = AlgorithmDescriptor(
 DETECTORS = {item.algorithm.id: item for item in (DESCRIPTOR, LOG_DESCRIPTOR)}
 
 
-def validate_options(window, *, hough, canny=None, log=None, percentile=False):
+def validate_options(
+    window, *, hough=None, canny=None, log=None, lsd=None, percentile=False
+):
     if len(window) != 4 or any(type(value) is not int for value in window):
         raise ValueError("Detection requires four integer window coordinates")
     col, row, width, height = window
@@ -67,8 +70,15 @@ def validate_options(window, *, hough, canny=None, log=None, percentile=False):
     if type(percentile) is not bool:
         raise ValueError("Invalid threshold mode")
     shape = height, width
-    if (canny is None) == (log is None) or (log is not None and percentile):
+    if sum(option is not None for option in (canny, log, lsd)) != 1 or (
+        canny is None and percentile
+    ):
         raise ValueError("Select exactly one detector with a compatible threshold mode")
+    if lsd is not None:
+        if hough is not None:
+            raise ValueError("LSD extracts segments directly, without Hough")
+        lsd_detector.validate_options(**lsd)
+        return
     if log is not None:
         log_detector.validate_options(shape, **log)
     else:
@@ -89,15 +99,17 @@ class WindowDetection:
     hough: tuple
     opencv_version: str
     log: tuple | None = None
+    lsd: tuple | None = None
 
 
 def detect_dem_window(
     source,
     window,
     *,
-    hough,
+    hough=None,
     canny=None,
     log=None,
+    lsd=None,
     percentile=False,
     band=1,
     cancelled=lambda: False,
@@ -120,6 +132,7 @@ def detect_dem_window(
         (col, row, width, height),
         canny=canny,
         log=log,
+        lsd=lsd,
         hough=hough,
         percentile=percentile,
     )
@@ -151,20 +164,23 @@ def detect_dem_window(
         if span
         else np.zeros(samples.shape, dtype="uint8")
     )
-    if log is not None:
-        edge_map, evidence = log_detector.edges(grayscale, **log), None
-    elif percentile:
-        edge_map, evidence = percentile_edges(grayscale, **canny)
+    if lsd is not None:
+        check_cancelled(cancelled)
+        candidates, evidence = lsd_detector.pixel_segments(grayscale, **lsd), None
+        notify(progress, 0.60)
     else:
-        edge_map, evidence = edges(grayscale, **canny), None
-    notify(progress, 0.60)
+        if log is not None:
+            edge_map, evidence = log_detector.edges(grayscale, **log), None
+        elif percentile:
+            edge_map, evidence = percentile_edges(grayscale, **canny)
+        else:
+            edge_map, evidence = edges(grayscale, **canny), None
+        notify(progress, 0.60)
+        check_cancelled(cancelled)
+        candidates = hough_pixel_segments(edge_map, **hough)
     check_cancelled(cancelled)
     segments = tuple(
-        projected_segments(
-            hough_pixel_segments(edge_map, **hough),
-            transform,
-            horizontal_metres_per_unit=factor,
-        )
+        projected_segments(candidates, transform, horizontal_metres_per_unit=factor)
     )
     check_cancelled(cancelled)
     notify(progress, 1.0)
@@ -180,9 +196,10 @@ def detect_dem_window(
         band,
         (col, row, width, height),
         tuple(sorted(canny_parameters.items())),
-        tuple(sorted(hough.items())),
+        tuple(sorted(hough.items())) if hough is not None else (),
         cv2.__version__,
         tuple(sorted(log.items())) if log is not None else None,
+        tuple(sorted(lsd.items())) if lsd is not None else None,
     )
 
 
@@ -213,16 +230,17 @@ def export_window_geojson(result, destination):
                 "properties": {"length_m": length, "grid_bearing_deg": bearing},
             }
         )
-    collection = {
-        "type": "FeatureCollection",
-        "features": features,
-        "lineament_detection": {
+    if result.lsd is not None:
+        method = {
+            "detector": "lsd",
+            "extractor": "lsd",
+            "lsd": dict(result.lsd),
+            "lsd_method": lsd_detector.method_evidence(),
+        }
+    else:
+        method = {
             "detector": "log" if result.log is not None else "canny",
             "extractor": "probabilistic-hough",
-            "opencv_version": result.opencv_version,
-            "source_crs_wkt": result.crs_wkt,
-            "band": result.band,
-            "window": result.window,
             **(
                 {
                     "log": dict(result.log),
@@ -241,6 +259,16 @@ def export_window_geojson(result, destination):
                 if result.thresholds
                 else "absolute"
             ),
+        }
+    collection = {
+        "type": "FeatureCollection",
+        "features": features,
+        "lineament_detection": {
+            **method,
+            "opencv_version": result.opencv_version,
+            "source_crs_wkt": result.crs_wkt,
+            "band": result.band,
+            "window": result.window,
             "elevation_min": result.elevation_min,
             "elevation_max": result.elevation_max,
             "thresholds": asdict(result.thresholds) if result.thresholds else None,

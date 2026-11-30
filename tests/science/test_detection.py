@@ -97,6 +97,17 @@ def test_projected_dem_window_step_and_nodata(tmp_path):
     assert evidence["threshold_mode"] == "response_difference"
     assert evidence["log"] == {"sigma": 1.2, "threshold": 0.02}
 
+    lsd = detect_dem_window(path, Window(4, 4, 64, 48), lsd={"min_length": 25})
+    (((first, last), metres, orientation),) = lsd.segments
+    assert max(abs(first[0] - 500080), abs(last[0] - 500080)) <= 2
+    assert metres >= 50 and min(orientation, 180 - orientation) <= 1
+    lsd_export = tmp_path / "lsd-lines.geojson"
+    export_window_geojson(lsd, lsd_export)
+    evidence = json.loads(lsd_export.read_text(encoding="utf-8"))["lineament_detection"]
+    assert evidence["detector"] == evidence["extractor"] == "lsd"
+    assert evidence["lsd_method"]["score"] is None
+    assert "hough" not in evidence
+
 
 def test_detection_descriptor_validates_default_job():
     from uuid import uuid4

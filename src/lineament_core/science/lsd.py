@@ -12,6 +12,25 @@ DENSITY = 0.7
 BINS = 1024
 
 
+def validate_options(*, min_length):
+    if type(min_length) not in (int, float) or not 0 < min_length < math.inf:
+        raise ValueError("LSD minimum length must be finite and positive")
+
+
+def method_evidence():
+    return dict(
+        refinement="standard",
+        scale=SCALE,
+        sigma_scale=SIGMA_SCALE,
+        quant=QUANT,
+        ang_th=ANGLE_TOLERANCE,
+        log_eps=LOG_EPSILON,
+        density_th=DENSITY,
+        n_bins=BINS,
+        score=None,
+    )
+
+
 def pixel_segments(image, *, min_length):
     """Return sorted undirected subpixel lines in the pixel-center grid."""
     import cv2
@@ -27,8 +46,7 @@ def pixel_segments(image, *, min_length):
         raise ValueError(
             "LSD requires a valid uint8 window of up to one million pixels"
         )
-    if type(min_length) not in (int, float) or not 0 < min_length < math.inf:
-        raise ValueError("LSD minimum length must be finite and positive")
+    validate_options(min_length=min_length)
     detector = cv2.createLineSegmentDetector(
         cv2.LSD_REFINE_STD,
         SCALE,
