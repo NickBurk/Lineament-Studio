@@ -66,6 +66,7 @@ _TEXT = {
         "hillshade": "Hillshade",
         "slope": "Slope",
         "canny_hough": "Canny/Hough candidate lines",
+        "log_hough": "LoG/Hough candidate lines",
         "detection_limit": "Detection preview requires a DEM of at most one million pixels.",
         "multidirectional_hillshade": "Multidirectional Hillshade",
         "method": "Method",
@@ -114,6 +115,7 @@ _TEXT = {
         "hillshade": "Отмывка рельефа",
         "slope": "Уклон",
         "canny_hough": "Линии-кандидаты Canny/Hough",
+        "log_hough": "Линии-кандидаты LoG/Hough",
         "export": "Экспорт GeoJSON",
         "detection_limit": "Для выделения линий нужна ЦМР размером до миллиона пикселей.",
         "multidirectional_hillshade": "Многонаправленная отмывка",
@@ -200,6 +202,7 @@ class ProjectWindow(QMainWindow):
         self.algorithm.addItem(self.text["hillshade"], "hillshade")
         self.algorithm.addItem(self.text["slope"], "slope")
         self.algorithm.addItem(self.text["canny_hough"], "canny_hough")
+        self.algorithm.addItem(self.text["log_hough"], "log_hough")
         self.algorithm.addItem(
             self.text["multidirectional_hillshade"], "multidirectional_hillshade"
         )
@@ -274,7 +277,7 @@ class ProjectWindow(QMainWindow):
             control.setEnabled(not slope)
         self.azimuth.setEnabled(self.algorithm.currentData() == "hillshade")
         self.vertical_unit.setEnabled(slope)
-        detection = self.algorithm.currentData() == "canny_hough"
+        detection = self.algorithm.currentData() in {"canny_hough", "log_hough"}
         self.tile.setEnabled(not detection)
         self.vertical_factor.setEnabled(not detection)
         if detection:

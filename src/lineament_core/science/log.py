@@ -18,6 +18,17 @@ def validate_options(shape, *, sigma, threshold):
         raise ValueError("LoG threshold must be finite and positive")
 
 
+def method_evidence(sigma):
+    return {
+        "gaussian_radius_pixels": math.ceil(4 * sigma),
+        "normalization": "uint8-divide-by-255",
+        "response": "sigma-squared-five-point-laplacian-after-unit-gaussian",
+        "crossing": "axis-neighbor-or-isolated-zero",
+        "zero_tolerance": 1e-12,
+        "noise_suppression": "gaussian-and-response-difference",
+    }
+
+
 def response(image, *, sigma):
     """Return the scale-normalized discrete Gaussian-Laplacian response."""
     import cv2

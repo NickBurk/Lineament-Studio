@@ -41,6 +41,23 @@ DESCRIPTOR = AlgorithmDescriptor(
 )
 
 
+LOG_DESCRIPTOR = AlgorithmDescriptor(
+    algorithm=AlgorithmRef("log_hough", "1.0.0"),
+    input_names=DESCRIPTOR.input_names,
+    output_kinds=DESCRIPTOR.output_kinds,
+    parameters={
+        "window": DESCRIPTOR.parameters["window"],
+        "log": Parameter(ParameterType.OBJECT),
+        "hough": DESCRIPTOR.parameters["hough"],
+        "band": DESCRIPTOR.parameters["band"],
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+    scientific_spec="docs/architecture/adr/ADR-0005-LOG-ZERO-CROSSING.md",
+)
+DETECTORS = {item.algorithm.id: item for item in (DESCRIPTOR, LOG_DESCRIPTOR)}
+
+
 def validate_options(window, *, hough, canny=None, log=None, percentile=False):
     if len(window) != 4 or any(type(value) is not int for value in window):
         raise ValueError("Detection requires four integer window coordinates")
@@ -207,7 +224,12 @@ def export_window_geojson(result, destination):
             "band": result.band,
             "window": result.window,
             **(
-                {"log": dict(result.log)}
+                {
+                    "log": dict(result.log),
+                    "log_method": log_detector.method_evidence(
+                        dict(result.log)["sigma"]
+                    ),
+                }
                 if result.log is not None
                 else {"canny": dict(result.canny)}
             ),
@@ -244,7 +266,7 @@ def export_project_detection(root, result_id, destination):
             (item for item in project.snapshot()["results"] if item["id"] == result_id),
             None,
         )
-        if item is None or item["provenance"]["algorithm"] != DESCRIPTOR.algorithm.id:
+        if item is None or item["provenance"]["algorithm"] not in DETECTORS:
             raise ValueError("Select a published detection result")
         provenance = item["provenance"]
         options = provenance["parameters"]
@@ -259,9 +281,10 @@ def export_project_detection(root, result_id, destination):
                 segments,
                 provenance["band"],
                 tuple(options["window"]),
-                tuple(options["canny"].items()),
+                tuple(options.get("canny", {}).items()),
                 tuple(options["hough"].items()),
                 provenance["dependencies"]["opencv"],
+                tuple(options["log"].items()) if "log" in options else None,
             ),
             destination,
         )

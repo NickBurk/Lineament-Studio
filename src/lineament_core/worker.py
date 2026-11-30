@@ -17,8 +17,7 @@ from .infrastructure.data.manifest import ProjectError
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
 from .lifecycle import ExitCode, JobLifecycle, JobState
-from .science.detection import DESCRIPTOR as DETECTION_DESCRIPTOR
-from .science.detection import validate_options
+from .science.detection import DETECTORS, validate_options
 from .science.hillshade import VERSION as HILLSHADE_VERSION
 from .science.hillshade import (
     MULTIDIRECTIONAL_DESCRIPTOR,
@@ -104,9 +103,9 @@ def _parameters(
 ) -> tuple[
     Illumination | MultidirectionalIllumination | SlopeParameters | dict, int, int
 ]:
-    if job.algorithm.id == DETECTION_DESCRIPTOR.algorithm.id:
+    if job.algorithm.id in DETECTORS:
         registry = AlgorithmRegistry()
-        registry.register(DETECTION_DESCRIPTOR)
+        registry.register(DETECTORS[job.algorithm.id])
         values = dict(registry.validate(job))
         band = values.pop("band")
         if band < 1:

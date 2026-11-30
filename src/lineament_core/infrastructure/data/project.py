@@ -760,9 +760,10 @@ class Project:
         if isinstance(light, MultidirectionalIllumination):
             algorithm, VERSION = MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION
         if detection is not None:
-            from lineament_core.science.detection import DESCRIPTOR
+            from lineament_core.science.detection import DESCRIPTOR, LOG_DESCRIPTOR
 
-            algorithm, VERSION = DESCRIPTOR.algorithm.id, DESCRIPTOR.algorithm.version
+            descriptor = LOG_DESCRIPTOR if "log" in detection else DESCRIPTOR
+            algorithm, VERSION = descriptor.algorithm.id, descriptor.algorithm.version
         with self._access() as (_, _, project):
             if detection is not None and project["schema_version"] != SCHEMA:
                 raise ProjectError("Vector results require explicit project migration")
@@ -789,6 +790,7 @@ class Project:
                 from rasterio.windows import Window
                 from ..gis.vector import write_candidate_lines
                 from lineament_core.science.detection import detect_dem_window
+                from lineament_core.science.log import method_evidence
 
                 options = dict(detection)
                 window = Window(*options.pop("window"))
@@ -807,7 +809,14 @@ class Project:
                 )
                 result_parameters = dict(
                     window=list(result.window),
-                    canny=dict(result.canny),
+                    **(
+                        {
+                            "log": dict(result.log),
+                            "log_method": method_evidence(dict(result.log)["sigma"]),
+                        }
+                        if result.log is not None
+                        else {"canny": dict(result.canny)}
+                    ),
                     hough=dict(result.hough),
                     percentile=result.thresholds is not None,
                     thresholds=asdict(result.thresholds) if result.thresholds else None,
