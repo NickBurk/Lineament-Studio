@@ -3,6 +3,8 @@
 import math
 from dataclasses import dataclass
 
+from lineament_core.infrastructure.execution import check_cancelled
+
 VERSION = "1.0.0"
 MAX_SEGMENTS = 2000
 
@@ -73,6 +75,29 @@ def _merge_candidate(first, second, gap_limit, offset_limit, angle_limit):
     return gap, offset, merged
 
 
+def validate_options(
+    *,
+    minimum_length_m,
+    duplicate_tolerance_m,
+    merge_gap_m,
+    perpendicular_tolerance_m,
+    axial_tolerance_deg,
+):
+    distances = (
+        minimum_length_m,
+        duplicate_tolerance_m,
+        merge_gap_m,
+        perpendicular_tolerance_m,
+    )
+    if (
+        not all(type(v) in (float, int) and 0 <= v < math.inf for v in distances)
+        or type(axial_tolerance_deg) not in (float, int)
+        or not 0 <= axial_tolerance_deg < 90
+    ):
+        raise ValueError("Invalid projected line-processing thresholds")
+    return distances
+
+
 def process_lines(
     lines,
     *,
@@ -82,22 +107,18 @@ def process_lines(
     merge_gap_m,
     perpendicular_tolerance_m,
     axial_tolerance_deg,
+    cancelled=lambda: False,
 ):
     """Filter, deduplicate and merge original segments with at most one merge each."""
-    distances = (
-        minimum_length_m,
-        duplicate_tolerance_m,
-        merge_gap_m,
-        perpendicular_tolerance_m,
+    distances = validate_options(
+        minimum_length_m=minimum_length_m,
+        duplicate_tolerance_m=duplicate_tolerance_m,
+        merge_gap_m=merge_gap_m,
+        perpendicular_tolerance_m=perpendicular_tolerance_m,
+        axial_tolerance_deg=axial_tolerance_deg,
     )
-    if (
-        type(metres_per_unit) not in (float, int)
-        or not 0 < metres_per_unit < math.inf
-        or not all(type(v) in (float, int) and 0 <= v < math.inf for v in distances)
-        or type(axial_tolerance_deg) not in (float, int)
-        or not 0 <= axial_tolerance_deg < 90
-    ):
-        raise ValueError("Invalid projected line-processing thresholds")
+    if type(metres_per_unit) not in (float, int) or not 0 < metres_per_unit < math.inf:
+        raise ValueError("Invalid projected unit conversion")
     minimum, duplicate, gap_limit, offset_limit = (
         v / metres_per_unit for v in distances
     )
@@ -108,6 +129,7 @@ def process_lines(
     seen = set()
     ordered = []
     for line in lines:
+        check_cancelled(cancelled)
         if len(seen) == MAX_SEGMENTS:
             raise ValueError("Line processing exceeds the candidate limit")
         if type(line.id) is not str or not line.id or line.id in seen:
@@ -121,6 +143,7 @@ def process_lines(
 
     survivors = []
     for _, endpoints, source in ordered:
+        check_cancelled(cancelled)
         for representative, members in survivors:
             if _near_edges(representative, endpoints, duplicate):
                 members.append(source)
@@ -131,6 +154,7 @@ def process_lines(
     consumed = set()
     outputs = []
     for i, (endpoints, members) in enumerate(survivors):
+        check_cancelled(cancelled)
         if i in consumed:
             continue
         best = None

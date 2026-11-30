@@ -16,6 +16,7 @@ from lineament_core.infrastructure.gis.raster import (
 from . import edlines as edlines_detector
 from . import log as log_detector
 from . import lsd as lsd_detector
+from . import postprocess as line_processing
 from .canny import (
     PercentileEvidence,
     edges,
@@ -100,6 +101,21 @@ METRIC_HOUGH_DESCRIPTORS = {
 }
 
 
+POST_DESCRIPTOR = replace(
+    DESCRIPTOR,
+    algorithm=AlgorithmRef(DESCRIPTOR.algorithm.id, "1.2.0"),
+    parameters={
+        **DESCRIPTOR.parameters,
+        "postprocess": Parameter(ParameterType.OBJECT),
+    },
+)
+
+
+def validate_post_version(options, version):
+    if (options is not None) != (version == POST_DESCRIPTOR.algorithm.version):
+        raise ValueError("Postprocessing requires Canny/Hough algorithm version 1.2.0")
+
+
 def hough_options(options):
     native = dict(options)
     if "min_length_m" not in native:
@@ -127,6 +143,7 @@ def validate_options(
     lsd=None,
     edlines=None,
     percentile=False,
+    postprocess=None,
 ):
     if len(window) != 4 or any(type(value) is not int for value in window):
         raise ValueError("Detection requires four integer window coordinates")
@@ -140,6 +157,12 @@ def validate_options(
         canny is None and percentile
     ):
         raise ValueError("Select exactly one detector with a compatible threshold mode")
+    if postprocess is not None:
+        if canny is None or "min_length_m" in hough:
+            raise ValueError(
+                "Postprocessing requires Canny and the native Hough options"
+            )
+        line_processing.validate_options(**postprocess)
     if lsd is not None or edlines is not None:
         if hough is not None:
             raise ValueError("Direct detectors extract segments without Hough")
@@ -168,6 +191,15 @@ class WindowDetection:
     log: tuple | None = None
     lsd: tuple | None = None
     edlines: tuple | None = None
+    postprocess: tuple | None = None
+    raw_count: int | None = None
+    contributors: tuple = ()
+
+    def lineage(self):
+        return [
+            {"fid": fid, "contributors": list(group)}
+            for fid, group in enumerate(self.contributors, 1)
+        ]
 
     def direct_method(self):
         for key in DIRECT_METHODS:
@@ -188,6 +220,7 @@ def detect_dem_window(
     edlines=None,
     percentile=False,
     band=1,
+    postprocess=None,
     cancelled=lambda: False,
     progress=lambda fraction: None,
 ):
@@ -212,6 +245,7 @@ def detect_dem_window(
         edlines=edlines,
         hough=hough,
         percentile=percentile,
+        postprocess=postprocess,
     )
     with open_tiff(source) as dataset:
         if col + width > dataset.width or row + height > dataset.height:
@@ -270,6 +304,36 @@ def detect_dem_window(
             min_length_m=minimum_metres,
         )
     )
+    contributors = ()
+    raw_count = None
+    if postprocess is not None:
+        raw_count = len(segments)
+        processed = line_processing.process_lines(
+            (
+                line_processing.Line(str(index), geometry)
+                for index, (geometry, _, _) in enumerate(segments, 1)
+            ),
+            metres_per_unit=factor,
+            cancelled=cancelled,
+            **postprocess,
+        )
+        contributors = tuple(
+            tuple(sorted(map(int, line.contributors))) for line in processed
+        )
+        segments = tuple(
+            (
+                line.endpoints,
+                line.length_m,
+                math.degrees(
+                    math.atan2(
+                        line.endpoints[1][0] - line.endpoints[0][0],
+                        line.endpoints[1][1] - line.endpoints[0][1],
+                    )
+                )
+                % 180,
+            )
+            for line in processed
+        )
     check_cancelled(cancelled)
     notify(progress, 1.0)
     canny_parameters = (
@@ -289,6 +353,9 @@ def detect_dem_window(
         tuple(sorted(log.items())) if log is not None else None,
         tuple(sorted(lsd.items())) if lsd is not None else None,
         tuple(sorted(edlines.items())) if edlines is not None else None,
+        tuple(sorted(postprocess.items())) if postprocess is not None else None,
+        raw_count,
+        contributors,
     )
 
 
@@ -316,7 +383,15 @@ def export_window_geojson(result, destination):
                     "type": "LineString",
                     "coordinates": list(zip(longitude, latitude, strict=True)),
                 },
-                "properties": {"length_m": length, "grid_bearing_deg": bearing},
+                "properties": {
+                    "length_m": length,
+                    "grid_bearing_deg": bearing,
+                    **(
+                        {"contributors": result.contributors[index - 1]}
+                        if result.postprocess is not None
+                        else {}
+                    ),
+                },
             }
         )
     direct = result.direct_method()
@@ -351,6 +426,8 @@ def export_window_geojson(result, destination):
                 else "absolute"
             ),
         }
+    if result.postprocess is not None:
+        method.update(postprocess=dict(result.postprocess), raw_count=result.raw_count)
     collection = {
         "type": "FeatureCollection",
         "features": features,
@@ -406,6 +483,13 @@ def export_project_detection(root, result_id, destination):
                 tuple(options["log"].items()) if "log" in options else None,
                 tuple(options["lsd"].items()) if "lsd" in options else None,
                 tuple(options["edlines"].items()) if "edlines" in options else None,
+                tuple(options["postprocess"].items())
+                if "postprocess" in options
+                else None,
+                options.get("raw_count"),
+                tuple(
+                    tuple(item["contributors"]) for item in options.get("lineage", ())
+                ),
             ),
             destination,
         )

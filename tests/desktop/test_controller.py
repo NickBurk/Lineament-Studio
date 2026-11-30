@@ -183,7 +183,9 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
     _close(window, controller)
 
 
-@pytest.mark.parametrize("algorithm", ["canny_hough", "log_hough", "lsd", "edlines"])
+@pytest.mark.parametrize(
+    "algorithm", ["canny_hough", "log_hough", "lsd", "edlines", "canny_refined"]
+)
 def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
     import json
 
@@ -212,7 +214,13 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
     _until(lambda: not window._busy)
     controller.import_dem(source, "copy")
     _until(lambda: not window._busy)
+    refine = algorithm == "canny_refined"
+    if refine:
+        algorithm = "canny_hough"
     window.algorithm.setCurrentIndex(window.algorithm.findData(algorithm))
+    if refine:
+        assert window.refine_lines.isEnabled()
+        window.refine_lines.setChecked(True)
     if algorithm == "canny_hough":
         assert window.hough_length.isEnabled()
         window.hough_length.setValue(40)
@@ -220,7 +228,12 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
     _until(lambda: not window._busy)
     (result,) = controller.snapshot["results"]
     assert result["provenance"]["algorithm"] == algorithm
-    if algorithm == "canny_hough":
+    if refine:
+        assert result["provenance"]["algorithm_version"] == "1.2.0"
+        assert result["provenance"]["parameters"]["lineage"] == [
+            {"fid": 1, "contributors": [1]}
+        ]
+    elif algorithm == "canny_hough":
         assert result["provenance"]["algorithm_version"] == "1.1.0"
         assert result["provenance"]["parameters"]["hough"]["min_length_m"] == 40
     if algorithm == "log_hough":
@@ -259,4 +272,6 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
     (feature,) = json.loads(destination.read_text(encoding="utf-8"))["features"]
     assert feature["geometry"]["type"] == "LineString"
     assert feature["properties"]["length_m"] >= 40
+    if refine:
+        assert feature["properties"]["contributors"] == [1]
     _close(reopened, second)

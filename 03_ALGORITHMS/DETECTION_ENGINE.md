@@ -192,3 +192,15 @@ ordinals per output. Ordinals are local to the job, not geological or global
 segment identities. No new Wire input reference type or project schema is
 needed for this profile. Reprocessing arbitrary prior vector artifacts is a
 separate contract.
+
+Version 1.2.0 forbids Hough `min_length_m` because the postprocessing
+minimum supplies the physical filter. Bind each lineage record to a
+contiguous persisted GeoPackage FID starting at 1. Store sorted numeric
+contributor ordinals. An ordinal may appear in at most one output and must
+be in [1, raw_count]. Export joins lineage to features by that FID.
+
+The optional Desktop development profile uses the user-entered minimum length
+and explicit preset tolerances of 0.15 m for duplicate endpoints, 0.2 m for
+the axial gap, 0.1 m for perpendicular offset and 8° for axial difference.
+These starter values are recorded in each result and still require
+representative terrain calibration.
