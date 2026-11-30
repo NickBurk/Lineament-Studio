@@ -141,7 +141,7 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
     _close(window, controller)
 
 
-@pytest.mark.parametrize("algorithm", ["canny_hough", "log_hough"])
+@pytest.mark.parametrize("algorithm", ["canny_hough", "log_hough", "lsd"])
 def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
     import json
 
@@ -180,6 +180,8 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
             result["provenance"]["parameters"]["log_method"]["gaussian_radius_pixels"]
             == 5
         )
+    if algorithm == "lsd":
+        assert result["provenance"]["parameters"]["lsd_method"]["score"] is None
     assert result["provenance"]["output"]["feature_count"] == 1
     _close(window, controller)
     reopened = ProjectWindow("en")

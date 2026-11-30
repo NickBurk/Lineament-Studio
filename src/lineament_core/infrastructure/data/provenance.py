@@ -131,7 +131,9 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             source, output, params = (
                 record[key] for key in ("source", "output", "parameters")
             )
-            detector_key = "log" if record["algorithm"] == "log_hough" else "canny"
+            detector_key = {"log_hough": "log", "lsd": "lsd"}.get(
+                record["algorithm"], "canny"
+            )
             _validate_raster_metadata(source)
             if (
                 type(output) is not dict
@@ -145,7 +147,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                 or source["band"] > source["bands"]
                 or type(params) is not dict
                 or params.keys()
-                != ({"log_method"} if detector_key == "log" else set())
+                != ({f"{detector_key}_method"} if detector_key != "canny" else set())
                 | {
                     "window",
                     detector_key,
@@ -175,12 +177,17 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                 raise ValueError("Invalid detection provenance")
             from lineament_core.science.detection import validate_options
 
-            validate_options(
-                **{
-                    key: params[key]
-                    for key in ("window", detector_key, "hough", "percentile")
-                }
-            )
+            options = {
+                key: params[key] for key in ("window", detector_key, "percentile")
+            }
+            if detector_key == "lsd":
+                from lineament_core.science.lsd import method_evidence
+
+                if params["hough"] != {} or params["lsd_method"] != method_evidence():
+                    raise ValueError("Invalid LSD method evidence")
+            else:
+                options["hough"] = params["hough"]
+            validate_options(**options)
             if detector_key == "log":
                 from lineament_core.science.log import method_evidence
 

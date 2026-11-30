@@ -760,9 +760,17 @@ class Project:
         if isinstance(light, MultidirectionalIllumination):
             algorithm, VERSION = MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION
         if detection is not None:
-            from lineament_core.science.detection import DESCRIPTOR, LOG_DESCRIPTOR
+            from lineament_core.science.detection import (
+                DETECTORS,
+                DESCRIPTOR,
+                LOG_DESCRIPTOR,
+            )
 
-            descriptor = LOG_DESCRIPTOR if "log" in detection else DESCRIPTOR
+            descriptor = (
+                DETECTORS["lsd"]
+                if "lsd" in detection
+                else (LOG_DESCRIPTOR if "log" in detection else DESCRIPTOR)
+            )
             algorithm, VERSION = descriptor.algorithm.id, descriptor.algorithm.version
         with self._access() as (_, _, project):
             if detection is not None and project["schema_version"] != SCHEMA:
@@ -791,6 +799,7 @@ class Project:
                 from ..gis.vector import write_candidate_lines
                 from lineament_core.science.detection import detect_dem_window
                 from lineament_core.science.log import method_evidence
+                from lineament_core.science.lsd import method_evidence as lsd_evidence
 
                 options = dict(detection)
                 window = Window(*options.pop("window"))
@@ -815,6 +824,8 @@ class Project:
                             "log_method": method_evidence(dict(result.log)["sigma"]),
                         }
                         if result.log is not None
+                        else {"lsd": dict(result.lsd), "lsd_method": lsd_evidence()}
+                        if result.lsd is not None
                         else {"canny": dict(result.canny)}
                     ),
                     hough=dict(result.hough),
