@@ -78,6 +78,8 @@ _TEXT = {
         "vertical_factor": "Vertical m/unit",
         "vertical_unit": "Vertical unit",
         "tile": "Tile",
+        "hough_length": "Hough minimum length (m)",
+        "hough_disabled": "Off",
         "processing": "Processing",
         "opacity": "Layer opacity",
         "copy_question": "Copy DEM into the project?",
@@ -130,6 +132,8 @@ _TEXT = {
         "vertical_factor": "Вертикальные м/ед.",
         "vertical_unit": "Вертикальные единицы",
         "tile": "Размер блока",
+        "hough_length": "Минимальная длина Hough (м)",
+        "hough_disabled": "Выкл.",
         "processing": "Обработка",
         "opacity": "Прозрачность слоя",
         "copy_question": "Скопировать DEM в проект?",
@@ -230,6 +234,11 @@ class ProjectWindow(QMainWindow):
         self.tile = QSpinBox()
         self.tile.setRange(1, 32768)
         self.tile.setValue(512)
+        self.hough_length = QDoubleSpinBox()
+        self.hough_length.setRange(0, 1e9)
+        self.hough_length.setDecimals(3)
+        self.hough_length.setSpecialValueText(self.text["hough_disabled"])
+        self.hough_length.setEnabled(False)
         self.algorithm.currentIndexChanged.connect(self._algorithm_changed)
         for label, widget in (
             ("DEM", self.dem),
@@ -240,6 +249,7 @@ class ProjectWindow(QMainWindow):
             (self.text["vertical_factor"], self.vertical_factor),
             (self.text["vertical_unit"], self.vertical_unit),
             (self.text["tile"], self.tile),
+            (self.text["hough_length"], self.hough_length),
         ):
             options.addRow(label, widget)
         controls = QDockWidget(self.text["processing"], self)
@@ -289,6 +299,9 @@ class ProjectWindow(QMainWindow):
             "lsd",
             "edlines",
         }
+        self.hough_length.setEnabled(
+            self.algorithm.currentData() in {"canny_hough", "log_hough"}
+        )
         self.tile.setEnabled(not detection)
         self.vertical_factor.setEnabled(not detection)
         if detection:
