@@ -49,3 +49,38 @@ def laplacian(data, transform, horizontal_metres_per_unit, vertical_metres_per_u
     if not np.isfinite(result[valid]).all() or (result[valid] == NODATA).any():
         raise ValueError("Curvature exceeds the supported numeric range")
     return np.where(valid, result, NODATA)
+
+
+def run(
+    source,
+    output,
+    parameters,
+    *,
+    band=1,
+    tile=1024,
+    memory_bytes=6 * 1024**3,
+    cancelled=lambda: False,
+    progress=lambda fraction: None,
+):
+    """Write one signed float64 GeoTIFF with the shared derivative runner."""
+    from .slope import _run_derivative
+
+    _run_derivative(
+        source,
+        output,
+        parameters,
+        band=band,
+        tile=tile,
+        memory_bytes=memory_bytes,
+        cancelled=cancelled,
+        progress=progress,
+        algorithm="curvature_laplacian",
+        version=VERSION,
+        method="centred-affine-laplacian",
+        unit="1/m",
+        dtype="float64",
+        nodata=NODATA,
+        calculate=lambda data, affine, horizontal, model: laplacian(
+            data, affine, horizontal, model.vertical_metres_per_unit
+        ),
+    )
