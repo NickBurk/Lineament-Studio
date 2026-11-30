@@ -159,3 +159,28 @@ radius boundary inclusion, offset invariance, finite-range rejection and
 tile equality. Use ≤1e-10 metre absolute error on controlled float64 fixtures.
 OQ-20/OQ-31 stay open for real terrain and scale sensitivity. A local planar
 background LRM is a separate profile.
+
+### PRE-003 local quadratic relief development profile
+
+Candidate for independent scientific review. In the same full affine physical
+disk and bounded tile profile as raw TPI, fit a quadratic elevation background
+to the valid neighbors, excluding the center. Express physical offsets in
+metres divided by the explicit radius. Use the six columns `1, x, y, x², xy,
+y²`. Require rank six and a smallest singular value at least 1e-8 of the
+largest. Compute the center intercept weights from the first row of the
+SVD pseudoinverse, once per raster grid and radius. The intercept is the
+background elevation at the center.
+
+Compute the signed residual from the weighted, centered elevation differences
+in vertical metres. Require valid center and complete valid support. Preserve
+the projected grid, signed float64 metre samples, explicit radius, fit order,
+conditioning rule and internal validity mask with the signed sentinel. This
+is a quadratic background residual, separate from TPI's neighbor mean.
+Use the same offset and sample/neighbor budget as TPI. No automatic radius
+selection or Gaussian/Median preprocessing.
+
+Verify affine disk membership, an independent local scalar least-squares
+oracle, constant/plane/quadratic residual zero within 1e-10 m on float64
+fixtures, center impulse preservation, missing and ill-conditioned support,
+tiles and stable constant offset removal. Representative terrain, radius
+selection and comparison remain open under OQ-20/OQ-31.
