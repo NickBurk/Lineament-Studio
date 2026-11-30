@@ -143,3 +143,35 @@ publication contract. Readers that do not know the new algorithm version
 reject the result under the existing unknown-version policy. Verify a
 historical 1.0.0 result reopens without rewritten provenance. Exclude zero
 and nonfinite projected lengths before applying the inclusive metre threshold.
+
+### POST-001 / POST-003 bounded candidate geometry pass
+
+Candidate for independent review. The pass accepts at most 2000 finite,
+nonzero, two-point lines from one projected CRS. Callers explicitly specify
+the CRS metres-per-unit, minimum segment length, endpoint duplicate
+tolerance, maximum merge gap, perpendicular merge tolerance and axial
+angular tolerance. No geological classification or automatic threshold
+selection.
+
+Recalculate lengths and orientations from projected coordinates. Filter lines
+shorter than the minimum. Canonicalize endpoint order; consider candidates
+longest-first, then in coordinate order. Deduplicate only where both
+corresponding endpoints are within the metric tolerance after checking
+direct and reversed order. Test every discarded line against a retained
+representative, never against another discarded candidate.
+
+Merge each survivor at most once with an original survivor. Use the longer
+segment's axis (coordinate order breaks ties). Require axial orientation
+difference and both endpoints' perpendicular distances to that axis to pass
+limits. The intervals on the axis must meet the maximum gap and extend the
+representative rather than duplicating a contained line. Extend the
+representative over the union in axis coordinates. Prefer the closest axial
+gap, then the closest perpendicular fit, then canonical order. Never use a
+synthetic output as a new merge input. Preserve original segment identities
+in each retained, deduplicated or merged output. The bounded pair scan
+does not define the later multi-scale or ensemble matching profile.
+
+Verify duplicate reversal, short artifacts, collinear merge, parallel
+offset rejection, crossing orientation rejection, three-link chain rejection,
+ordering invariance and projected feet-to-metres equivalence. Preserve CRS
+and input/output provenance when integrating into the project workflow.
