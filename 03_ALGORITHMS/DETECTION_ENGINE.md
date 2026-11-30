@@ -88,3 +88,31 @@ of a synthetic stripe, an oblique stripe, stable endpoint order, invalid
 parameters and masks, and projected length/orientation for a rotated affine.
 Allow a one-pixel localization tolerance on analytic fixtures. Representative
 terrain, scale sensitivity and detector agreement remain separate gates.
+
+### DET-004 bounded EDLines development profile
+
+Candidate contract for independent scientific review. Use
+`cv2.ximgproc.createEdgeDrawing`, `detectEdges` and `detectLines` on
+the same valid uint8 DEM window and normalization as LSD. The pinned
+standard wheel lacks this API. The candidate uses the same-version
+`opencv-contrib-python-headless` wheel **in place of** the standard
+wheel. Keep exactly one distribution providing `cv2`. An isolated Linux
+probe of NumPy 2.4.6 and contrib 4.14.0.94 returned two expected lines
+on a synthetic stripe. Windows co-runtime and frozen testing are required
+before changing the accepted delivery baseline.
+
+Use the pinned EdgeDrawing profile with PREWITT gradients, gradient threshold
+20, anchor threshold 0, scan interval 1, Gaussian sigma 1, minimum path 10,
+line-fit error 1, maximum error 1.3, maximum merge distance 6, native automatic
+minimum length, SumFlag enabled, parameter-free mode disabled and NFA
+validation enabled. Record the complete profile, backend version and any
+explicit post-filter minimum length in pixels. No calibrated numeric score
+is exposed. EDLines is distinct from Hough and LSD and takes the grayscale
+window directly. Preserve native continuous endpoint precision and use the
+pixel-center-to-raster-corner half-pixel conversion before the projected affine.
+
+Check constant and narrow windows, two edges of a synthetic stripe, minimum
+length filtering, oblique geometry, invalid/masked input and negative paths.
+Verify no unregistered native dependency in the Core wheel. Existing Canny,
+LoG and LSD fixtures must pass against the candidate wheel; then verify
+Windows Rasterio/Pyogrio/OpenCV and bundled detection with one cv2 provider.

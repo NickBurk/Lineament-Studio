@@ -12,6 +12,7 @@ from lineament_core.infrastructure.gis.raster import (
     read_dem_samples,
 )
 
+from . import edlines as edlines_detector
 from . import log as log_detector
 from . import lsd as lsd_detector
 from .canny import (
@@ -69,13 +70,36 @@ LSD_DESCRIPTOR = AlgorithmDescriptor(
     supports_cancellation=True,
     scientific_spec="03_ALGORITHMS/DETECTION_ENGINE.md",
 )
+EDLINES_DESCRIPTOR = AlgorithmDescriptor(
+    algorithm=AlgorithmRef("edlines", "1.0.0"),
+    input_names=DESCRIPTOR.input_names,
+    output_kinds=DESCRIPTOR.output_kinds,
+    parameters={
+        "window": DESCRIPTOR.parameters["window"],
+        "edlines": Parameter(ParameterType.OBJECT),
+        "band": DESCRIPTOR.parameters["band"],
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+    scientific_spec="03_ALGORITHMS/DETECTION_ENGINE.md",
+)
+DIRECT_METHODS = {"lsd": lsd_detector, "edlines": edlines_detector}
+
 DETECTORS = {
-    item.algorithm.id: item for item in (DESCRIPTOR, LOG_DESCRIPTOR, LSD_DESCRIPTOR)
+    item.algorithm.id: item
+    for item in (DESCRIPTOR, LOG_DESCRIPTOR, LSD_DESCRIPTOR, EDLINES_DESCRIPTOR)
 }
 
 
 def validate_options(
-    window, *, hough=None, canny=None, log=None, lsd=None, percentile=False
+    window,
+    *,
+    hough=None,
+    canny=None,
+    log=None,
+    lsd=None,
+    edlines=None,
+    percentile=False,
 ):
     if len(window) != 4 or any(type(value) is not int for value in window):
         raise ValueError("Detection requires four integer window coordinates")
@@ -85,14 +109,15 @@ def validate_options(
     if type(percentile) is not bool:
         raise ValueError("Invalid threshold mode")
     shape = height, width
-    if sum(option is not None for option in (canny, log, lsd)) != 1 or (
+    if sum(option is not None for option in (canny, log, lsd, edlines)) != 1 or (
         canny is None and percentile
     ):
         raise ValueError("Select exactly one detector with a compatible threshold mode")
-    if lsd is not None:
+    if lsd is not None or edlines is not None:
         if hough is not None:
-            raise ValueError("LSD extracts segments directly, without Hough")
-        lsd_detector.validate_options(**lsd)
+            raise ValueError("Direct detectors extract segments without Hough")
+        name, options = ("lsd", lsd) if lsd is not None else ("edlines", edlines)
+        DIRECT_METHODS[name].validate_options(**options)
         return
     if log is not None:
         log_detector.validate_options(shape, **log)
@@ -115,6 +140,14 @@ class WindowDetection:
     opencv_version: str
     log: tuple | None = None
     lsd: tuple | None = None
+    edlines: tuple | None = None
+
+    def direct_method(self):
+        for key in DIRECT_METHODS:
+            options = getattr(self, key)
+            if options is not None:
+                return key, dict(options)
+        return None
 
 
 def detect_dem_window(
@@ -125,6 +158,7 @@ def detect_dem_window(
     canny=None,
     log=None,
     lsd=None,
+    edlines=None,
     percentile=False,
     band=1,
     cancelled=lambda: False,
@@ -148,6 +182,7 @@ def detect_dem_window(
         canny=canny,
         log=log,
         lsd=lsd,
+        edlines=edlines,
         hough=hough,
         percentile=percentile,
     )
@@ -179,9 +214,13 @@ def detect_dem_window(
         if span
         else np.zeros(samples.shape, dtype="uint8")
     )
-    if lsd is not None:
+    if lsd is not None or edlines is not None:
         check_cancelled(cancelled)
-        candidates, evidence = lsd_detector.pixel_segments(grayscale, **lsd), None
+        name, options = ("lsd", lsd) if lsd is not None else ("edlines", edlines)
+        candidates, evidence = (
+            DIRECT_METHODS[name].pixel_segments(grayscale, **options),
+            None,
+        )
         notify(progress, 0.60)
     else:
         if log is not None:
@@ -215,6 +254,7 @@ def detect_dem_window(
         cv2.__version__,
         tuple(sorted(log.items())) if log is not None else None,
         tuple(sorted(lsd.items())) if lsd is not None else None,
+        tuple(sorted(edlines.items())) if edlines is not None else None,
     )
 
 
@@ -245,12 +285,14 @@ def export_window_geojson(result, destination):
                 "properties": {"length_m": length, "grid_bearing_deg": bearing},
             }
         )
-    if result.lsd is not None:
+    direct = result.direct_method()
+    if direct is not None:
+        key, options = direct
         method = {
-            "detector": "lsd",
-            "extractor": "lsd",
-            "lsd": dict(result.lsd),
-            "lsd_method": lsd_detector.method_evidence(),
+            "detector": key,
+            "extractor": key,
+            key: options,
+            f"{key}_method": DIRECT_METHODS[key].method_evidence(),
         }
     else:
         method = {
@@ -329,6 +371,7 @@ def export_project_detection(root, result_id, destination):
                 provenance["dependencies"]["opencv"],
                 tuple(options["log"].items()) if "log" in options else None,
                 tuple(options["lsd"].items()) if "lsd" in options else None,
+                tuple(options["edlines"].items()) if "edlines" in options else None,
             ),
             destination,
         )

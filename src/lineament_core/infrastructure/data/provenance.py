@@ -4,7 +4,7 @@ import math
 import re
 from datetime import datetime
 
-from lineament_core.science.detection import DETECTORS
+from lineament_core.science.detection import DETECTORS, DIRECT_METHODS
 from lineament_core.science.hillshade import (
     MULTIDIRECTIONAL_ID,
     MULTIDIRECTIONAL_VERSION,
@@ -131,9 +131,10 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             source, output, params = (
                 record[key] for key in ("source", "output", "parameters")
             )
-            detector_key = {"log_hough": "log", "lsd": "lsd"}.get(
-                record["algorithm"], "canny"
-            )
+            detector_key = {
+                "log_hough": "log",
+                **{key: key for key in DIRECT_METHODS},
+            }.get(record["algorithm"], "canny")
             _validate_raster_metadata(source)
             if (
                 type(output) is not dict
@@ -180,11 +181,13 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             options = {
                 key: params[key] for key in ("window", detector_key, "percentile")
             }
-            if detector_key == "lsd":
-                from lineament_core.science.lsd import method_evidence
-
-                if params["hough"] != {} or params["lsd_method"] != method_evidence():
-                    raise ValueError("Invalid LSD method evidence")
+            if detector_key in DIRECT_METHODS:
+                if (
+                    params["hough"] != {}
+                    or params[f"{detector_key}_method"]
+                    != DIRECT_METHODS[detector_key].method_evidence()
+                ):
+                    raise ValueError("Invalid direct detector method evidence")
             else:
                 options["hough"] = params["hough"]
             validate_options(**options)

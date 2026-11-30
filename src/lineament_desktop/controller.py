@@ -14,7 +14,11 @@ from lineament_core.application import Job
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.lifecycle import JobLifecycle, JobState
-from lineament_core.science.detection import DETECTORS, export_project_detection
+from lineament_core.science.detection import (
+    DETECTORS,
+    DIRECT_METHODS,
+    export_project_detection,
+)
 from lineament_core.science.hillshade import (
     MULTIDIRECTIONAL_ID,
     MULTIDIRECTIONAL_VERSION,
@@ -280,10 +284,10 @@ class ProjectController(QObject):
             if algorithm == "log_hough":
                 parameters.pop("canny")
                 parameters["log"] = {"sigma": 1.2, "threshold": 0.02}
-            if algorithm == "lsd":
+            if algorithm in DIRECT_METHODS:
                 parameters.pop("canny")
                 parameters.pop("hough")
-                parameters["lsd"] = {"min_length": 20}
+                parameters[algorithm] = {"min_length": 20}
             version = DETECTORS[algorithm].algorithm.version
         elif algorithm == "slope":
             declared = self.window.vertical_unit.text().strip()

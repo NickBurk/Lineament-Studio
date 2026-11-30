@@ -7,7 +7,7 @@ NAMES = {
     "lineament-core",
     "numpy",
     "rasterio",
-    "opencv-python-headless",
+    "opencv-contrib-python-headless",
     "pyogrio",
     "packaging",
     "pyside6",
@@ -45,7 +45,7 @@ assert {row["name"] for row in rows} >= {
     "numpy",
     "rasterio",
     "pyside6",
-    "opencv-python-headless",
+    "opencv-contrib-python-headless",
     "pyogrio",
 }
 print(

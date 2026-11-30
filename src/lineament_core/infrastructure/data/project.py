@@ -762,13 +762,15 @@ class Project:
         if detection is not None:
             from lineament_core.science.detection import (
                 DETECTORS,
+                DIRECT_METHODS,
                 DESCRIPTOR,
                 LOG_DESCRIPTOR,
             )
 
+            direct = next((key for key in DIRECT_METHODS if key in detection), None)
             descriptor = (
-                DETECTORS["lsd"]
-                if "lsd" in detection
+                DETECTORS[direct]
+                if direct is not None
                 else (LOG_DESCRIPTOR if "log" in detection else DESCRIPTOR)
             )
             algorithm, VERSION = descriptor.algorithm.id, descriptor.algorithm.version
@@ -799,7 +801,6 @@ class Project:
                 from ..gis.vector import write_candidate_lines
                 from lineament_core.science.detection import detect_dem_window
                 from lineament_core.science.log import method_evidence
-                from lineament_core.science.lsd import method_evidence as lsd_evidence
 
                 options = dict(detection)
                 window = Window(*options.pop("window"))
@@ -816,6 +817,7 @@ class Project:
                 result_metadata = dict(
                     crs=result.crs_wkt, feature_count=len(result.segments)
                 )
+                direct_result = result.direct_method()
                 result_parameters = dict(
                     window=list(result.window),
                     **(
@@ -824,8 +826,13 @@ class Project:
                             "log_method": method_evidence(dict(result.log)["sigma"]),
                         }
                         if result.log is not None
-                        else {"lsd": dict(result.lsd), "lsd_method": lsd_evidence()}
-                        if result.lsd is not None
+                        else {
+                            direct: dict(result.direct_method()[1]),
+                            f"{direct}_method": DIRECT_METHODS[
+                                direct
+                            ].method_evidence(),
+                        }
+                        if direct_result is not None
                         else {"canny": dict(result.canny)}
                     ),
                     hough=dict(result.hough),

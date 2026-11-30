@@ -63,7 +63,7 @@ def main():
     smoke = bundled("--smoke-desktop", source, root)
     assert smoke.returncode == 0, smoke.stderr.decode(errors="replace")
     evidence = json.loads(smoke.stdout.decode().splitlines()[-1])
-    assert evidence["results"] == 3 and evidence["preview"] == "passed"
+    assert evidence["results"] == 6 and evidence["preview"] == "passed"
 
     # Independently inspect the bundled app's persisted output from the runner.
     reopened = Project.open(root)
@@ -72,10 +72,18 @@ def main():
     assert {item["provenance"]["algorithm"] for item in results} == {
         "hillshade",
         "canny_hough",
+        "log_hough",
+        "lsd",
+        "edlines",
         "slope",
     }
     for item in results:
-        if item["provenance"]["algorithm"] == "canny_hough":
+        if item["provenance"]["algorithm"] in {
+            "canny_hough",
+            "log_hough",
+            "lsd",
+            "edlines",
+        }:
             assert item["provenance"]["output"]["feature_count"] == 1
             continue
         with rasterio.open(root / item["path"]) as raster:
