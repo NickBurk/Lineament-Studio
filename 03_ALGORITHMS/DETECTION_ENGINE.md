@@ -175,3 +175,9 @@ Verify duplicate reversal, short artifacts, collinear merge, parallel
 offset rejection, crossing orientation rejection, three-link chain rejection,
 ordering invariance and projected feet-to-metres equivalence. Preserve CRS
 and input/output provenance when integrating into the project workflow.
+
+Input labels must be distinct nonempty segment IDs. Use segment ID to break
+otherwise identical geometry ties and sort the contributors. Visit
+representatives in the same longest-first order used for deduplication.
+For each, minimize gap then maximum perpendicular distance among eligible
+later survivors. An overlap has zero axial gap.
