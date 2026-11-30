@@ -253,3 +253,48 @@ def test_worker_publishes_and_reopens_vector(tmp_path):
     for row in first:
         assert read_candidate_lines(root / row["path"])[1] == segments
     recovered.close()
+
+    from lineament_core.domain import AlgorithmRef
+
+    metric_parameters = {
+        **job.parameters,
+        "hough": {**job.parameters["hough"], "min_length_m": 1000},
+    }
+    for invalid in (
+        replace(job, parameters=metric_parameters),
+        replace(job, algorithm=AlgorithmRef("canny_hough", "1.1.0")),
+    ):
+        output = BytesIO()
+        assert (
+            serve(root, BytesIO(encode_command(invalid)), output)
+            is ExitCode.INVALID_REQUEST
+        )
+        assert not output.getvalue()
+    metric_job = replace(
+        job,
+        id=uuid4(),
+        parameters=metric_parameters,
+        algorithm=AlgorithmRef("canny_hough", "1.1.0"),
+    )
+    assert (
+        serve(root, BytesIO(encode_command(metric_job)), BytesIO())
+        is ExitCode.COMPLETED
+    )
+    project = Project.open(root)
+    results = {item["id"]: item for item in project.snapshot()["results"]}
+    assert results[result["id"]]["provenance"] == result["provenance"]
+    (metric,) = (
+        item["provenance"]
+        for item in results.values()
+        if item["job_id"] == str(metric_job.id)
+    )
+    assert metric["algorithm_version"] == "1.1.0"
+    assert metric["parameters"]["hough"]["min_length_m"] == 1000
+    assert metric["output"]["feature_count"] == 0
+    tampered = deepcopy(metric)
+    del tampered["parameters"]["hough"]["min_length_m"]
+    with pytest.raises(ProjectError, match="Invalid result provenance"):
+        validate_provenance(
+            tampered, source_id=source, output_checksum=metric["output_checksum"]
+        )
+    project.close()

@@ -4,7 +4,11 @@ import math
 import re
 from datetime import datetime
 
-from lineament_core.science.detection import DETECTORS, DIRECT_METHODS
+from lineament_core.science.detection import (
+    DETECTORS,
+    DIRECT_METHODS,
+    METRIC_HOUGH_DESCRIPTORS,
+)
 from lineament_core.science.hillshade import (
     MULTIDIRECTIONAL_ID,
     MULTIDIRECTIONAL_VERSION,
@@ -41,7 +45,14 @@ HISTORICAL_HILLSHADE_VERSIONS = frozenset(("2.0.0", "2.0.1"))
 
 
 def is_vector_result(record):
-    descriptor = DETECTORS.get(record["algorithm"])
+    if type(record["algorithm"]) is not str:
+        return False
+    descriptors = (
+        METRIC_HOUGH_DESCRIPTORS
+        if record["algorithm_version"] == "1.1.0"
+        else DETECTORS
+    )
+    descriptor = descriptors.get(record["algorithm"])
     return (
         descriptor is not None
         and record["algorithm_version"] == descriptor.algorithm.version
@@ -176,7 +187,10 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                 or datetime.fromisoformat(record["created_at"]).utcoffset() is None
             ):
                 raise ValueError("Invalid detection provenance")
-            from lineament_core.science.detection import validate_options
+            from lineament_core.science.detection import (
+                validate_hough_version,
+                validate_options,
+            )
 
             options = {
                 key: params[key] for key in ("window", detector_key, "percentile")
@@ -190,6 +204,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                     raise ValueError("Invalid direct detector method evidence")
             else:
                 options["hough"] = params["hough"]
+            validate_hough_version(options.get("hough"), record["algorithm_version"])
             validate_options(**options)
             if detector_key == "log":
                 from lineament_core.science.log import method_evidence

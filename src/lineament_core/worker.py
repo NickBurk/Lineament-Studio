@@ -17,7 +17,12 @@ from .infrastructure.data.manifest import ProjectError
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
 from .lifecycle import ExitCode, JobLifecycle, JobState
-from .science.detection import DETECTORS, validate_options
+from .science.detection import (
+    DETECTORS,
+    METRIC_HOUGH_DESCRIPTORS,
+    validate_hough_version,
+    validate_options,
+)
 from .science.hillshade import VERSION as HILLSHADE_VERSION
 from .science.hillshade import (
     MULTIDIRECTIONAL_DESCRIPTOR,
@@ -106,11 +111,15 @@ def _parameters(
     if job.algorithm.id in DETECTORS:
         registry = AlgorithmRegistry()
         registry.register(DETECTORS[job.algorithm.id])
+        metric = METRIC_HOUGH_DESCRIPTORS.get(job.algorithm.id)
+        if metric is not None:
+            registry.register(metric)
         values = dict(registry.validate(job))
         band = values.pop("band")
         if band < 1:
             raise ContractError(ErrorCode.INVALID_PARAMETERS)
         try:
+            validate_hough_version(values.get("hough"), job.algorithm.version)
             validate_options(**values)
         except (TypeError, ValueError, OverflowError):
             raise ContractError(ErrorCode.INVALID_PARAMETERS) from None

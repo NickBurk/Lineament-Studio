@@ -85,3 +85,20 @@ def test_hough_rejects_oversized_accumulator():
             min_length=10,
             max_gap=1,
         )
+
+
+def test_hough_metre_filter_uses_affine_and_includes_equal_length():
+    from rasterio.crs import CRS
+
+    feet_to_metres = CRS.from_epsg(2263).linear_units_factor[1]
+    transform = Affine(0, 3, 100, 4, 0, 200)
+    candidates = (((0, 0), (2, 0)), ((0, 0), (0, 2)))
+    accepted = list(
+        projected_segments(
+            candidates,
+            transform,
+            horizontal_metres_per_unit=feet_to_metres,
+            min_length_m=8 * feet_to_metres,
+        )
+    )
+    assert accepted == [(((101.5, 202.0), (101.5, 210.0)), 8 * feet_to_metres, 0)]
