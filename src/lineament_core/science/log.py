@@ -3,6 +3,21 @@
 import math
 
 
+def _radius(shape, sigma):
+    if type(sigma) not in (int, float) or not 0.5 <= sigma <= 16:
+        raise ValueError("LoG sigma must be in [0.5, 16] pixels")
+    radius = math.ceil(4 * sigma)
+    if min(shape) <= 2 * (radius + 2):
+        raise ValueError("LoG window has no valid interior")
+    return radius
+
+
+def validate_options(shape, *, sigma, threshold):
+    _radius(shape, sigma)
+    if type(threshold) not in (int, float) or not 0 < threshold < math.inf:
+        raise ValueError("LoG threshold must be finite and positive")
+
+
 def response(image, *, sigma):
     """Return the scale-normalized discrete Gaussian-Laplacian response."""
     import cv2
@@ -18,11 +33,7 @@ def response(image, *, sigma):
         raise ValueError(
             "LoG requires a valid uint8 window of up to one million pixels"
         )
-    if type(sigma) not in (int, float) or not 0.5 <= sigma <= 16:
-        raise ValueError("LoG sigma must be in [0.5, 16] pixels")
-    radius = math.ceil(4 * sigma)
-    if min(image.shape) <= 2 * (radius + 2):
-        raise ValueError("LoG window has no valid interior")
+    radius = _radius(image.shape, sigma)
     kernel = cv2.getGaussianKernel(2 * radius + 1, sigma, cv2.CV_64F)
     blurred = cv2.sepFilter2D(
         np.asarray(image, dtype=np.float64) / 255,
