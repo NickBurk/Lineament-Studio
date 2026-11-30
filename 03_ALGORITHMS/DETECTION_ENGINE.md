@@ -133,3 +133,13 @@ Verify two orientations and a rotated/sheared projected grid, equal threshold
 retention, a feet CRS and provenance tampering. This option does not change
 Hough vote, rho, theta or gap semantics, connect segments across tiles, or
 identify geological structures.
+
+For Canny/Hough and LoG/Hough the opt-in profile is algorithm version
+`1.1.0`. Version `1.1.0` requires a positive `min_length_m`. Version
+`1.0.0` rejects the new key, retains its original option shape and remains
+executable and readable. Worker validates the specific algorithm version
+before starting. Both profiles use Wire 1.0 and the existing vector
+publication contract. Readers that do not know the new algorithm version
+reject the result under the existing unknown-version policy. Verify a
+historical 1.0.0 result reopens without rewritten provenance. Exclude zero
+and nonfinite projected lengths before applying the inclusive metre threshold.
