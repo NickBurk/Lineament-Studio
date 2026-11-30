@@ -125,3 +125,9 @@ require absolute error ≤1e-10 inverse metres. Preserve CRS, grid, scales,
 method version and processing parameters. OQ-20/OQ-31 remain open for
 quantized inputs, representative terrain, cross-engine comparisons and
 performance. TPI and LRM need their own method contracts.
+
+For a saddle, the sign is the net trace of the two principal second
+derivatives. It does not classify the point as a local minimum or maximum.
+With offsets ordered (column, row), the mixed stencil is
+`(z(+,+)-z(+,-)-z(-,+)+z(-,-))/4`. Reject if the smallest singular value
+of the horizontal affine is less than 1e-8 times its largest singular value.
