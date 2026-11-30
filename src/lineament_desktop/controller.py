@@ -280,6 +280,10 @@ class ProjectController(QObject):
             if algorithm == "log_hough":
                 parameters.pop("canny")
                 parameters["log"] = {"sigma": 1.2, "threshold": 0.02}
+            if algorithm == "lsd":
+                parameters.pop("canny")
+                parameters.pop("hough")
+                parameters["lsd"] = {"min_length": 20}
             version = DETECTORS[algorithm].algorithm.version
         elif algorithm == "slope":
             declared = self.window.vertical_unit.text().strip()

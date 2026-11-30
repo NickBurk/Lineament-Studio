@@ -56,7 +56,22 @@ LOG_DESCRIPTOR = AlgorithmDescriptor(
     supports_cancellation=True,
     scientific_spec="docs/architecture/adr/ADR-0005-LOG-ZERO-CROSSING.md",
 )
-DETECTORS = {item.algorithm.id: item for item in (DESCRIPTOR, LOG_DESCRIPTOR)}
+LSD_DESCRIPTOR = AlgorithmDescriptor(
+    algorithm=AlgorithmRef("lsd", "1.0.0"),
+    input_names=DESCRIPTOR.input_names,
+    output_kinds=DESCRIPTOR.output_kinds,
+    parameters={
+        "window": DESCRIPTOR.parameters["window"],
+        "lsd": Parameter(ParameterType.OBJECT),
+        "band": DESCRIPTOR.parameters["band"],
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+    scientific_spec="03_ALGORITHMS/DETECTION_ENGINE.md",
+)
+DETECTORS = {
+    item.algorithm.id: item for item in (DESCRIPTOR, LOG_DESCRIPTOR, LSD_DESCRIPTOR)
+}
 
 
 def validate_options(
@@ -313,6 +328,7 @@ def export_project_detection(root, result_id, destination):
                 tuple(options["hough"].items()),
                 provenance["dependencies"]["opencv"],
                 tuple(options["log"].items()) if "log" in options else None,
+                tuple(options["lsd"].items()) if "lsd" in options else None,
             ),
             destination,
         )
