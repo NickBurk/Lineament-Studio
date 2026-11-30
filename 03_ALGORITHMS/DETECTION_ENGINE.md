@@ -61,3 +61,27 @@ links at a fill boundary. The window profile therefore requires a valid
 selection and does not process a mixed-validity raster in one pass.
 GeoJSON exports WGS84 line coordinates with projected lengths and grid
 bearings, and records the source grid window and processing options.
+
+### DET-003 bounded LSD development profile
+
+Candidate contract for independent scientific review. Use OpenCV's Line Segment
+Detector with standard refinement (`LSD_REFINE_STD`) on the same valid,
+one-million-pixel uint8 DEM window as Canny/LoG. LSD extracts segments directly
+from the grayscale raster. Its result belongs to the LSD family. Running it
+on an upstream detector's edge mask is outside this profile.
+
+Expose a finite positive minimum segment length in pixels. Record the OpenCV
+version and the explicit fixed LSD parameters (`scale=0.8`, `sigma_scale=0.6`,
+`quant=2`, `ang_th=22.5`, `log_eps=0`, `density_th=0.7`, `n_bins=1024`).
+Use the library's continuous image coordinates, whose origin at the outer grid
+corner is mapped by the full raster affine. Retain subpixel endpoints. Store
+undirected segments with canonical endpoint order and deterministic sorting.
+Drop only duplicate endpoint pairs and segments shorter than the threshold.
+Do not treat line width or detector precision as a calibrated confidence, and
+do not assign an NFA score in the standard refinement profile.
+
+Acceptance checks include empty output for constant intensity, both borders
+of a synthetic stripe, an oblique stripe, stable endpoint order, invalid
+parameters and masks, and projected length/orientation for a rotated affine.
+Allow a one-pixel localization tolerance on analytic fixtures. Representative
+terrain, scale sensitivity and detector agreement remain separate gates.
