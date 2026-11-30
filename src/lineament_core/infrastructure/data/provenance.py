@@ -39,10 +39,22 @@ PARAMETERS = frozenset(("azimuth", "altitude", "z_factor", "vertical_metres_per_
 HISTORICAL_HILLSHADE_VERSIONS = frozenset(("2.0.0", "2.0.1"))
 
 
+def is_vector_result(record):
+    return (record["algorithm"], record["algorithm_version"]) == (
+        "canny_hough",
+        "1.0.0",
+    )
+
+
+def result_suffix(record):
+    return ".gpkg" if is_vector_result(record) else ".tif"
+
+
 def executable_supported(algorithm, version):
     return (algorithm, version) in {
         ("hillshade", VERSION),
         ("slope", SLOPE_VERSION),
+        ("canny_hough", "1.0.0"),
         (MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION),
     }
 
@@ -58,12 +70,42 @@ def valid_number(value):
     return type(value) in (int, float) and math.isfinite(value)
 
 
+def _validate_raster_metadata(raster):
+    if (
+        type(raster) is not dict
+        or raster.keys() != set(RASTER)
+        or raster["format"] != "GTiff"
+        or type(raster["crs"]) is not str
+        or not raster["crs"]
+        or type(raster["dtype"]) is not str
+        or not raster["dtype"]
+        or type(raster["horizontal_unit"]) is not str
+        or not raster["horizontal_unit"]
+    ):
+        raise ValueError("Incomplete raster metadata")
+    for key in ("width", "height", "band", "bands"):
+        if type(raster[key]) is not int or raster[key] < 1:
+            raise ValueError("Invalid raster dimensions or band")
+    for key, size in (("transform", 6), ("bounds", 4), ("resolution", 2)):
+        if (
+            type(raster[key]) is not list
+            or len(raster[key]) != size
+            or not all(map(valid_number, raster[key]))
+        ):
+            raise ValueError("Invalid raster spatial metadata")
+    for key in ("band_scale", "horizontal_metres_per_unit"):
+        if not valid_number(raster[key]) or raster[key] <= 0:
+            raise ValueError("Invalid raster scaling metadata")
+    if not valid_number(raster["band_offset"]):
+        raise ValueError("Invalid band offset")
+
+
 def validate_provenance(record, *, source_id, output_checksum, bound_asset=None):
     try:
         if (
             type(record) is not dict
             or record.keys() != FIELDS
-            or record["schema_version"] != "1"
+            or record["schema_version"] != ("2" if is_vector_result(record) else "1")
         ):
             raise ValueError("Unknown schema or missing provenance fields")
         if identity(record["source_asset_id"]) != identity(source_id):
@@ -79,6 +121,101 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             or record["source_checksum"] != bound_asset["checksum"]
         ):
             raise ValueError("Source snapshot differs from declared source version")
+        if is_vector_result(record):
+            from rasterio.crs import CRS
+
+            source, output, params = (
+                record[key] for key in ("source", "output", "parameters")
+            )
+            _validate_raster_metadata(source)
+            if (
+                type(output) is not dict
+                or output.keys() != {"crs", "feature_count"}
+                or type(output["feature_count"]) is not int
+                or not 0 <= output["feature_count"] <= 100_000
+                or not CRS.from_wkt(output["crs"]).is_projected
+                or CRS.from_wkt(output["crs"]) != CRS.from_wkt(source["crs"])
+                or type(record["band"]) is not int
+                or record["band"] != source["band"]
+                or source["band"] > source["bands"]
+                or type(params) is not dict
+                or params.keys()
+                != {
+                    "window",
+                    "canny",
+                    "hough",
+                    "percentile",
+                    "thresholds",
+                    "elevation_min",
+                    "elevation_max",
+                }
+                or type(params["window"]) is not list
+                or len(params["window"]) != 4
+                or any(type(value) is not int for value in params["window"])
+                or type(params["percentile"]) is not bool
+                or not all(
+                    valid_number(params[key])
+                    for key in ("elevation_min", "elevation_max")
+                )
+                or params["elevation_min"] > params["elevation_max"]
+                or type(record["dependencies"]) is not dict
+                or record["dependencies"].keys() != DEPENDENCIES | {"opencv", "pyogrio"}
+                or any(
+                    type(value) is not str or not value
+                    for value in record["dependencies"].values()
+                )
+                or datetime.fromisoformat(record["created_at"]).utcoffset() is None
+            ):
+                raise ValueError("Invalid detection provenance")
+            from lineament_core.science.detection import validate_options
+
+            validate_options(
+                **{
+                    key: params[key]
+                    for key in ("window", "canny", "hough", "percentile")
+                }
+            )
+            col, row, width, height = params["window"]
+            if (
+                type(source["width"]) is not int
+                or type(source["height"]) is not int
+                or col + width > source["width"]
+                or row + height > source["height"]
+                or datetime.fromisoformat(record["created_at"])
+                .utcoffset()
+                .total_seconds()
+                != 0
+            ):
+                raise ValueError("Invalid detection window or timestamp")
+            evidence = params["thresholds"]
+            if params["percentile"]:
+                if (
+                    type(evidence) is not dict
+                    or evidence.keys()
+                    != {
+                        "low_percentile",
+                        "high_percentile",
+                        "low_threshold",
+                        "high_threshold",
+                        "positive_gradient_count",
+                    }
+                    or not all(valid_number(value) for value in evidence.values())
+                    or (evidence["low_percentile"], evidence["high_percentile"])
+                    != (params["canny"]["low"], params["canny"]["high"])
+                    or not 0 <= evidence["low_threshold"] <= evidence["high_threshold"]
+                    or type(evidence["positive_gradient_count"]) is not int
+                    or not 0 <= evidence["positive_gradient_count"] <= width * height
+                    or (
+                        evidence["low_threshold"] <= 0
+                        if evidence["positive_gradient_count"]
+                        else (evidence["low_threshold"], evidence["high_threshold"])
+                        != (0, 0)
+                    )
+                ):
+                    raise ValueError("Invalid detection threshold evidence")
+            elif evidence is not None:
+                raise ValueError("Absolute detection has no percentile evidence")
+            return encode(record)
         params = record["parameters"]
         is_slope = record["algorithm"] == "slope"
         if is_slope:
@@ -150,34 +287,8 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
         if datetime.fromisoformat(stamp).utcoffset().total_seconds() != 0:
             raise ValueError("Processing timestamp must be UTC")
         source, output = record["source"], record["output"]
-        for raster in (source, output):
-            if (
-                type(raster) is not dict
-                or raster.keys() != set(RASTER)
-                or raster["format"] != "GTiff"
-                or type(raster["crs"]) is not str
-                or not raster["crs"]
-                or type(raster["dtype"]) is not str
-                or not raster["dtype"]
-                or type(raster["horizontal_unit"]) is not str
-                or not raster["horizontal_unit"]
-            ):
-                raise ValueError("Incomplete raster metadata")
-            for key in ("width", "height", "band", "bands"):
-                if type(raster[key]) is not int or raster[key] < 1:
-                    raise ValueError("Invalid raster dimensions or band")
-            for key, size in (("transform", 6), ("bounds", 4), ("resolution", 2)):
-                if (
-                    type(raster[key]) is not list
-                    or len(raster[key]) != size
-                    or not all(map(valid_number, raster[key]))
-                ):
-                    raise ValueError("Invalid raster spatial metadata")
-            for key in ("band_scale", "horizontal_metres_per_unit"):
-                if not valid_number(raster[key]) or raster[key] <= 0:
-                    raise ValueError("Invalid raster scaling metadata")
-            if not valid_number(raster["band_offset"]):
-                raise ValueError("Invalid band offset")
+        _validate_raster_metadata(source)
+        _validate_raster_metadata(output)
         if (
             type(record["band"]) is not int
             or record["band"] != source["band"]

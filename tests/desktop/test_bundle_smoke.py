@@ -15,14 +15,16 @@ def test_smoke_desktop_creates_runs_and_reopens(tmp_path):
         source,
         "w",
         driver="GTiff",
-        width=9,
-        height=9,
+        width=64,
+        height=48,
         count=1,
         crs="EPSG:32633",
         transform=Affine(2, 0, 500000, 0, -2, 5500000),
         dtype="float32",
     ) as dataset:
-        dataset.write(np.tile(np.arange(9, dtype="float32"), (9, 1)), 1)
+        values = np.zeros((48, 64), dtype="float32")
+        values[:, 32:] = 200
+        dataset.write(values, 1)
         dataset.set_band_unit(1, "m")
     root = tmp_path / "project"
     run = subprocess.run(
@@ -40,4 +42,4 @@ def test_smoke_desktop_creates_runs_and_reopens(tmp_path):
     )
     assert run.returncode == 0, run.stderr.decode(errors="replace")
     evidence = json.loads(run.stdout.decode().splitlines()[-1])
-    assert evidence["results"] == 2 and evidence["preview"] == "passed"
+    assert evidence["results"] == 3 and evidence["preview"] == "passed"

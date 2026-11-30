@@ -1,0 +1,242 @@
+"""DET-001 candidate pipeline for bounded projected DEM windows."""
+
+from dataclasses import dataclass
+
+from lineament_core.application import AlgorithmDescriptor, Parameter, ParameterType
+from lineament_core.domain import AlgorithmRef
+from lineament_core.infrastructure.execution import check_cancelled, notify
+from lineament_core.infrastructure.gis.raster import (
+    band_calibration,
+    open_tiff,
+    physical_samples,
+    read_dem_samples,
+)
+
+from .canny import (
+    PercentileEvidence,
+    edges,
+    hough_pixel_segments,
+    percentile_edges,
+    projected_segments,
+    validate_canny,
+    validate_hough,
+)
+
+
+DESCRIPTOR = AlgorithmDescriptor(
+    algorithm=AlgorithmRef("canny_hough", "1.0.0"),
+    input_names=frozenset({"source"}),
+    output_kinds=frozenset({"vector"}),
+    parameters={
+        "window": Parameter(ParameterType.ARRAY),
+        "canny": Parameter(ParameterType.OBJECT),
+        "hough": Parameter(ParameterType.OBJECT),
+        "band": Parameter(ParameterType.INTEGER, 1),
+        "percentile": Parameter(ParameterType.BOOLEAN, False),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+    scientific_spec="03_ALGORITHMS/DETECTION_ENGINE.md",
+)
+
+
+def validate_options(window, *, canny, hough, percentile=False):
+    if len(window) != 4 or any(type(value) is not int for value in window):
+        raise ValueError("Detection requires four integer window coordinates")
+    col, row, width, height = window
+    if min(col, row) < 0 or min(width, height) <= 0 or width * height > 1_000_000:
+        raise ValueError("Detection window is empty, oversized or outside raster")
+    if type(percentile) is not bool:
+        raise ValueError("Invalid threshold mode")
+    shape = height, width
+    validate_canny(shape, percentile=percentile, **canny)
+    validate_hough(shape, **hough)
+
+
+@dataclass(frozen=True)
+class WindowDetection:
+    crs_wkt: str
+    elevation_min: float
+    elevation_max: float
+    thresholds: PercentileEvidence | None
+    segments: tuple
+    band: int
+    window: tuple[int, int, int, int]
+    canny: tuple
+    hough: tuple
+    opencv_version: str
+
+
+def detect_dem_window(
+    source,
+    window,
+    *,
+    canny,
+    hough,
+    percentile=False,
+    band=1,
+    cancelled=lambda: False,
+    progress=lambda fraction: None,
+):
+    """Detect lines in a valid window with at most one million pixels.
+
+    Missing samples reject the selected window so that neither filtering nor
+    hysteresis can create links across an arbitrary NoData fill.
+    """
+    import cv2
+    import numpy as np
+
+    check_cancelled(cancelled)
+    coordinates = (window.col_off, window.row_off, window.width, window.height)
+    if any(not np.isfinite(x) or int(x) != x for x in coordinates):
+        raise ValueError("Detection requires an integral raster window")
+    col, row, width, height = map(int, coordinates)
+    validate_options(
+        (col, row, width, height), canny=canny, hough=hough, percentile=percentile
+    )
+    with open_tiff(source) as dataset:
+        if col + width > dataset.width or row + height > dataset.height:
+            raise ValueError("Detection window extends outside raster")
+        if type(band) is not int or not 1 <= band <= dataset.count:
+            raise ValueError("Detection band does not exist")
+        if not dataset.crs or not dataset.crs.is_projected:
+            raise ValueError("Detection requires a projected CRS")
+        if np.dtype(dataset.dtypes[band - 1]).kind not in "uif":
+            raise ValueError("Detection requires a real numeric band")
+        crs = dataset.crs.to_wkt()
+        factor = dataset.crs.linear_units_factor[1]
+        transform = dataset.window_transform(window)
+        samples = physical_samples(
+            read_dem_samples(dataset, band, window), *band_calibration(dataset, band)
+        )
+    notify(progress, 0.25)
+    check_cancelled(cancelled)
+    if np.ma.getmaskarray(samples).any():
+        raise ValueError("Detection window contains NoData or nonfinite samples")
+    low, high = float(samples.min()), float(samples.max())
+    span = high - low
+    if not np.isfinite(span):
+        raise ValueError("Detection elevation range exceeds float64")
+    grayscale = (
+        np.rint((samples.data - low) / span * 255).astype("uint8")
+        if span
+        else np.zeros(samples.shape, dtype="uint8")
+    )
+    if percentile:
+        edge_map, evidence = percentile_edges(grayscale, **canny)
+    else:
+        edge_map, evidence = edges(grayscale, **canny), None
+    notify(progress, 0.60)
+    check_cancelled(cancelled)
+    segments = tuple(
+        projected_segments(
+            hough_pixel_segments(edge_map, **hough),
+            transform,
+            horizontal_metres_per_unit=factor,
+        )
+    )
+    check_cancelled(cancelled)
+    notify(progress, 1.0)
+    canny_parameters = {"aperture": 3, "l2_gradient": True, **canny}
+    return WindowDetection(
+        crs,
+        low,
+        high,
+        evidence,
+        segments,
+        band,
+        (col, row, width, height),
+        tuple(sorted(canny_parameters.items())),
+        tuple(sorted(hough.items())),
+        cv2.__version__,
+    )
+
+
+def export_window_geojson(result, destination):
+    """Export candidate segments as RFC 7946 lines in longitude/latitude."""
+    import json
+    import os
+    import tempfile
+    from dataclasses import asdict
+    from pathlib import Path
+
+    from rasterio import Env
+    from rasterio.warp import transform
+
+    features = []
+    for index, (geometry, length, bearing) in enumerate(result.segments, 1):
+        x, y = zip(*geometry, strict=True)
+        with Env(PROJ_NETWORK="OFF"):
+            longitude, latitude = transform(result.crs_wkt, "EPSG:4326", x, y)
+        features.append(
+            {
+                "type": "Feature",
+                "id": index,
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": list(zip(longitude, latitude, strict=True)),
+                },
+                "properties": {"length_m": length, "grid_bearing_deg": bearing},
+            }
+        )
+    collection = {
+        "type": "FeatureCollection",
+        "features": features,
+        "lineament_detection": {
+            "detector": "canny",
+            "extractor": "probabilistic-hough",
+            "opencv_version": result.opencv_version,
+            "source_crs_wkt": result.crs_wkt,
+            "band": result.band,
+            "window": result.window,
+            "canny": dict(result.canny),
+            "hough": dict(result.hough),
+            "threshold_mode": "percentile" if result.thresholds else "absolute",
+            "elevation_min": result.elevation_min,
+            "elevation_max": result.elevation_max,
+            "thresholds": asdict(result.thresholds) if result.thresholds else None,
+        },
+    }
+    destination = Path(destination)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as folder:
+        staged = Path(folder) / "detection.geojson"
+        staged.write_text(json.dumps(collection, allow_nan=False), encoding="utf-8")
+        os.link(staged, destination)
+
+
+def export_project_detection(root, result_id, destination):
+    """Export a checked persisted detection result using its original provenance."""
+    from pathlib import Path
+
+    from lineament_core.infrastructure.data.project import Project
+    from lineament_core.infrastructure.gis.vector import read_candidate_lines
+
+    project = Project.open(root)
+    try:
+        item = next(
+            (item for item in project.snapshot()["results"] if item["id"] == result_id),
+            None,
+        )
+        if item is None or item["provenance"]["algorithm"] != DESCRIPTOR.algorithm.id:
+            raise ValueError("Select a published detection result")
+        provenance = item["provenance"]
+        options = provenance["parameters"]
+        crs, segments = read_candidate_lines(Path(root) / item["path"])
+        evidence = options["thresholds"]
+        export_window_geojson(
+            WindowDetection(
+                crs,
+                options["elevation_min"],
+                options["elevation_max"],
+                PercentileEvidence(**evidence) if evidence is not None else None,
+                segments,
+                provenance["band"],
+                tuple(options["window"]),
+                tuple(options["canny"].items()),
+                tuple(options["hough"].items()),
+                provenance["dependencies"]["opencv"],
+            ),
+            destination,
+        )
+    finally:
+        project.close()

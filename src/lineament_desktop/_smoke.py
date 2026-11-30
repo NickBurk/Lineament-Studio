@@ -5,7 +5,7 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QGraphicsPathItem
 
 from .controller import ProjectController
 from .workspace import ProjectWindow
@@ -32,6 +32,16 @@ def main(arguments):
         if getattr(sys, "frozen", False)
         else (sys.executable, "-m", "lineament_core.worker")
     )
+
+    def ready(canvas):
+        items = canvas._items
+        return len(items) == 4 and all(
+            not item.path().isEmpty()
+            if isinstance(item, QGraphicsPathItem)
+            else not item.pixmap().isNull()
+            for item in items
+        )
+
     controller = ProjectController(view, worker_command=worker_command)
     try:
         controller.new_project(root)
@@ -41,11 +51,10 @@ def main(arguments):
         _until(
             application, lambda: not view._busy and view.dem.count() == 1, "DEM import"
         )
-        for algorithm in ("hillshade", "slope"):
-            view.algorithm.setCurrentIndex(0 if algorithm == "hillshade" else 1)
-            view.tile.setValue(3)
+        for expected, algorithm in enumerate(("hillshade", "slope", "canny_hough"), 1):
+            view.algorithm.setCurrentIndex(view.algorithm.findData(algorithm))
+            view.tile.setValue(64)
             controller.run_selected()
-            expected = 1 if algorithm == "hillshade" else 2
             _until(
                 application,
                 lambda: (
@@ -55,10 +64,7 @@ def main(arguments):
             )
         _until(
             application,
-            lambda: (
-                len(controller.map._items) == 3
-                and all(not item.pixmap().isNull() for item in controller.map._items)
-            ),
+            lambda: ready(controller.map),
             "map preview",
         )
         assert view.close()
@@ -71,18 +77,27 @@ def main(arguments):
     try:
         second.open_project(root)
         _until(application, lambda: not reopened._busy, "project reopen")
-        assert reopened.layers.topLevelItemCount() == 3
-        assert len(second.snapshot["results"]) == 2
+        assert reopened.layers.topLevelItemCount() == 4
+        assert len(second.snapshot["results"]) == 3
         _until(
             application,
-            lambda: (
-                len(second.map._items) == 3
-                and all(not item.pixmap().isNull() for item in second.map._items)
-            ),
+            lambda: ready(second.map),
             "reopened map preview",
         )
+        index = next(
+            i
+            for i, item in enumerate(
+                second.snapshot["results"], len(second.snapshot["assets"])
+            )
+            if item["provenance"]["algorithm"] == "canny_hough"
+        )
+        reopened.layers.setCurrentItem(reopened.layers.topLevelItem(index))
+        destination = root.parent / "smoke-lines.geojson"
+        second.export_selected(destination)
+        _until(application, lambda: not reopened._busy, "GeoJSON export")
+        assert json.loads(destination.read_text(encoding="utf-8"))["features"]
         assert reopened.close()
     finally:
         second.shutdown()
-    print(json.dumps({"project": str(root), "results": 2, "preview": "passed"}))
+    print(json.dumps({"project": str(root), "results": 3, "preview": "passed"}))
     return 0

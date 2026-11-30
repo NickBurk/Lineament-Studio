@@ -10,15 +10,23 @@ import sqlite3
 import tempfile
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
+from itertools import zip_longest
 from pathlib import Path
 from uuid import uuid4
 
 from ..gis.raster import SidecarError, inspect_dem, require_self_contained
-from .provenance import raster_metadata, validate_provenance
+from .provenance import (
+    is_vector_result,
+    raster_metadata,
+    result_suffix,
+    validate_provenance,
+)
 
 from .manifest import (
     DIRECTORIES,
     FORMAT,
+    LEGACY_SCHEMA,
+    LIMIT,
     SCHEMA,
     VERSION,
     ProjectError,
@@ -84,8 +92,25 @@ CREATE TABLE pending(slot INTEGER PRIMARY KEY CHECK(slot=1), publication_id TEXT
 CREATE TABLE receipts(publication_id TEXT PRIMARY KEY, relink_json TEXT,
                       result_id TEXT UNIQUE REFERENCES results(id));
 CREATE TABLE migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
-PRAGMA user_version=2;
+
 """
+
+
+def _validate_result_file(path, provenance):
+    if not is_vector_result(provenance):
+        require_self_contained(path)
+        return
+    from rasterio.crs import CRS
+
+    from ..gis.vector import read_candidate_lines
+
+    crs, segments = read_candidate_lines(path)
+    metadata = provenance["output"]
+    if (
+        CRS.from_wkt(crs) != CRS.from_wkt(metadata["crs"])
+        or len(segments) != metadata["feature_count"]
+    ):
+        raise ProjectError("Published vector differs from provenance")
 
 
 class Project:
@@ -136,6 +161,7 @@ class Project:
             write(stage / "project.lspx", manifest)
             with closing(connect(stage / "project.sqlite", create=True)) as db, db:
                 db.executescript(DDL)
+                db.execute(f"PRAGMA user_version={int(SCHEMA)}")
                 db.execute(
                     "INSERT INTO project VALUES(?,?)", (project["project_id"], manifest)
                 )
@@ -162,13 +188,17 @@ class Project:
                 raise ProjectError(f"Missing project directory: {name}")
         manifest = internal(self.root, "project.lspx")
         with project_lock(internal(self.root, ".project.lock")):
+            if internal(self.root, ".migration-intent").exists():
+                raise ProjectError("Explicit migration resume required")
             current = read(manifest, self.root)
             project = decode(current, self.root)
             catalog = internal(self.root, "project.sqlite")
             for suffix in ("-wal", "-shm", "-journal"):
                 internal(self.root, "project.sqlite" + suffix)
             with closing(connect(catalog)) as db:
-                if db.execute("PRAGMA user_version").fetchone() != (int(SCHEMA),):
+                if db.execute("PRAGMA user_version").fetchone() != (
+                    int(project["schema_version"]),
+                ):
                     raise ProjectError("Unsupported catalog version")
                 row = db.execute("SELECT id, manifest FROM project").fetchall()
                 if len(row) != 1 or row[0][0] != project["project_id"]:
@@ -204,12 +234,145 @@ class Project:
                     raise ProjectError("Catalog projection is inconsistent")
                 yield db, current, project
 
+    def abort_unstarted_migration(self, *, confirmed=False):
+        """Clear a prepared migration while retaining live legacy state."""
+        if confirmed is not True:
+            raise ProjectError("Migration abort requires explicit confirmation")
+        with project_lock(internal(self.root, ".project.lock")):
+            intent = internal(self.root, ".migration-intent")
+            manifest = read(internal(self.root, "project.lspx"), self.root)
+            if decode(manifest, self.root)["schema_version"] != LEGACY_SCHEMA:
+                raise ProjectError("Cannot abort after the migration version gate")
+            with closing(self._migration_catalog()) as db:
+                if db.execute("PRAGMA user_version").fetchone() != (
+                    int(LEGACY_SCHEMA),
+                ):
+                    raise ProjectError("Cannot abort after the migration version gate")
+                intent.unlink()
+
+    def _migration_catalog(self):
+        for suffix in ("-wal", "-shm", "-journal"):
+            internal(self.root, "project.sqlite" + suffix)
+        return connect(internal(self.root, "project.sqlite"))
+
+    def migrate(self, *, confirmed=False):
+        """Explicitly upgrade a legacy project, returning its backup directory."""
+        if confirmed is not True:
+            raise ProjectError("Migration requires explicit confirmation")
+        intent = internal(self.root, ".migration-intent")
+        if not intent.exists():
+            with self._access() as (db, before, project):
+                if project["schema_version"] != LEGACY_SCHEMA:
+                    raise ProjectError("Only legacy projects can be migrated")
+                backup = internal(self.root, f"cache/migration-{uuid4()}")
+                backup.mkdir()
+                write(backup / "project.lspx", before)
+                with closing(sqlite3.connect(backup / "project.sqlite")) as target:
+                    db.backup(target)
+                    if target.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                        raise ProjectError("Invalid migration backup")
+                with (backup / "project.sqlite").open("r+b") as stream:
+                    os.fsync(stream.fileno())
+                after = encode(
+                    dict(project, format_version=VERSION, schema_version=SCHEMA)
+                )
+                data = encode(
+                    {
+                        "backup": backup.relative_to(self.root).as_posix(),
+                        "catalog_checksum": checksum(backup / "project.sqlite"),
+                        "before": before.decode(),
+                        "after": after.decode(),
+                    }
+                )
+                staged = backup / "intent.stage"
+                write(staged, data)
+                os.link(staged, intent)
+                self.checkpoint("migration_intent")
+                return self._finish_migration(db, intent)
+        with project_lock(internal(self.root, ".project.lock")):
+            with closing(self._migration_catalog()) as db:
+                return self._finish_migration(db, intent)
+
+    def _finish_migration(self, db, intent):
+        with intent.open("rb") as stream:
+            raw = stream.read(12 * LIMIT + 4097)
+        if len(raw) > 12 * LIMIT + 4096:
+            raise ProjectError("Migration intent exceeds size limit")
+        try:
+            data = json.loads(raw)
+            if (
+                type(data) is not dict
+                or set(data) != {"backup", "catalog_checksum", "before", "after"}
+                or any(type(value) is not str for value in data.values())
+                or encode(data) != raw
+            ):
+                raise ValueError("Noncanonical intent")
+        except (ValueError, UnicodeError) as exc:
+            raise ProjectError("Invalid migration intent") from exc
+        before, after = data["before"].encode(), data["after"].encode()
+        old, new = decode(before, self.root), decode(after, self.root)
+        if (
+            old["schema_version"] != LEGACY_SCHEMA
+            or new != dict(old, format_version=VERSION, schema_version=SCHEMA)
+            or not data["backup"].startswith("cache/migration-")
+            or len(Path(data["backup"]).parts) != 2
+        ):
+            raise ProjectError("Invalid migration intent")
+        backup = internal(self.root, data["backup"])
+        backup_db = internal(self.root, data["backup"] + "/project.sqlite")
+        for suffix in ("-wal", "-shm", "-journal"):
+            sidecar = internal(self.root, data["backup"] + "/project.sqlite" + suffix)
+            if sidecar.exists():
+                raise ProjectError("Migration backup has SQLite sidecars")
+        if (
+            read(internal(self.root, data["backup"] + "/project.lspx"), self.root)
+            != before
+            or checksum(backup_db) != data["catalog_checksum"]
+        ):
+            raise ProjectError("Migration backup differs from intent")
+        path = internal(self.root, "project.lspx")
+        manifest = read(path, self.root)
+        schema = db.execute("PRAGMA user_version").fetchone()[0]
+        rows = db.execute("SELECT id, manifest FROM project").fetchall()
+        if db.execute("SELECT 1 FROM pending").fetchone():
+            raise ProjectError("Unexpected publication intent during migration")
+        if (
+            schema == int(LEGACY_SCHEMA)
+            and manifest == before
+            and rows == [(old["project_id"], before)]
+        ):
+            with closing(
+                sqlite3.connect(backup_db.as_uri() + "?mode=ro&immutable=1", uri=True)
+            ) as saved:
+                if any(a != b for a, b in zip_longest(saved.iterdump(), db.iterdump())):
+                    raise ProjectError("Legacy project changed after migration backup")
+            with db:
+                db.execute("UPDATE project SET manifest=?", (after,))
+                db.execute("INSERT INTO migrations VALUES (?, ?)", (int(SCHEMA), now()))
+                db.execute(f"PRAGMA user_version={int(SCHEMA)}")
+            self.checkpoint("migration_catalog_committed")
+        elif (
+            schema != int(SCHEMA)
+            or rows != [(old["project_id"], after)]
+            or manifest not in (before, after)
+        ):
+            raise ProjectError("Unrecognized migration state")
+        if manifest == before:
+            with tempfile.TemporaryDirectory(dir=self.root) as directory:
+                staged = Path(directory) / "project.lspx"
+                write(staged, after)
+                staged.replace(path)
+            self.checkpoint("migration_manifest_replaced")
+        intent.unlink()
+        return backup
+
     def _recover(self, db, indexed, current, operation, before, after, data):
         identity(operation)
         old = decode(before, self.root)
         new = decode(after, self.root)
         if (
             old["project_id"] != new["project_id"]
+            or old["schema_version"] != new["schema_version"]
             or indexed != before
             or current not in (before, after)
         ):
@@ -224,7 +387,12 @@ class Project:
             asset = next((a for a in new["assets"] if a["asset_id"] == source_id), None)
             if (
                 asset is None
-                or item["file"][0] != f"results/{identity(result['id'])}.tif"
+                or item["file"][0]
+                != f"results/{identity(result['id'])}{result_suffix(result['provenance'])}"
+                or (
+                    is_vector_result(result["provenance"])
+                    and new["schema_version"] != SCHEMA
+                )
             ):
                 raise ProjectError("Inconsistent result publication intent")
             validate_provenance(
@@ -239,14 +407,21 @@ class Project:
                 raise ProjectError("Unsafe publication destination")
             final = internal(self.root, uri)
             stage = internal(self.root, f"cache/{operation}.stage")
-            require_self_contained(final)
-            require_self_contained(stage)
-            if final.exists():
-                if checksum(final) != digest:
-                    raise ProjectError("Publication target differs from intent")
-            else:
-                if not stage.is_file() or checksum(stage) != digest:
-                    raise ProjectError("Publication staging is missing or damaged")
+            vector = result and is_vector_result(result["provenance"])
+            if not vector:
+                require_self_contained(final)
+                require_self_contained(stage)
+            existing = final.exists()
+            candidate = final if existing else stage
+            if not candidate.is_file() or checksum(candidate) != digest:
+                raise ProjectError(
+                    "Publication target differs from intent"
+                    if existing
+                    else "Publication staging is missing or damaged"
+                )
+            if vector:
+                _validate_result_file(candidate, result["provenance"])
+            if not existing:
                 os.link(stage, final)
             self.checkpoint("artifact_promoted")
         if current != after:
@@ -403,9 +578,16 @@ class Project:
             ]
             for result in project["results"]:
                 path = internal(self.root, result["path"])
-                require_self_contained(path)
+                provenance = result["provenance"]
+                if result[
+                    "path"
+                ] != f"results/{identity(result['id'])}{result_suffix(provenance)}" or (
+                    is_vector_result(provenance) and project["schema_version"] != SCHEMA
+                ):
+                    raise ProjectError("Unexpected published result path or version")
                 if not path.is_file() or checksum(path) != result["checksum"]:
-                    raise ProjectError("Published raster is missing or damaged")
+                    raise ProjectError("Published result is missing or damaged")
+                _validate_result_file(path, provenance)
             return project
 
     @staticmethod
@@ -532,6 +714,7 @@ class Project:
         job_id,
         light=None,
         slope=None,
+        detection=None,
         band=1,
         tile=None,
         cancelled=lambda: False,
@@ -558,7 +741,7 @@ class Project:
 
         identity(source_id)
         identity(job_id)
-        if (light is None) == (slope is None):
+        if sum(value is not None for value in (light, slope, detection)) != 1:
             raise ProjectError("Select exactly one algorithm parameter object")
         algorithm = "slope" if slope is not None else "hillshade"
         parameters = slope if slope is not None else light
@@ -567,7 +750,7 @@ class Project:
             if slope is not None
             else (Illumination, MultidirectionalIllumination)
         )
-        if type(parameters) not in expected_type:
+        if detection is None and type(parameters) not in expected_type:
             raise ProjectError("Expected normalized algorithm parameters")
         tile = (1024 if slope is not None else 512) if tile is None else tile
         if type(tile) is not int or tile <= 0:
@@ -576,7 +759,13 @@ class Project:
             VERSION, run = slope_method.VERSION, slope_method.run
         if isinstance(light, MultidirectionalIllumination):
             algorithm, VERSION = MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION
+        if detection is not None:
+            from lineament_core.science.detection import DESCRIPTOR
+
+            algorithm, VERSION = DESCRIPTOR.algorithm.id, DESCRIPTOR.algorithm.version
         with self._access() as (_, _, project):
+            if detection is not None and project["schema_version"] != SCHEMA:
+                raise ProjectError("Vector results require explicit project migration")
             asset = self._find_asset(project, source_id)
             original = self._asset_path(asset)
         # The temporary workspace is private to this run. GDAL only reads this copy.
@@ -595,32 +784,79 @@ class Project:
             source = raster_metadata(
                 inspect_dem(snapshot, band=band, cancelled=cancelled)
             )
-            if slope is not None:
-                source["vertical_unit"] = slope.resolve_unit(source["vertical_unit"])
-            elif not source["vertical_unit"]:
-                source["vertical_unit"] = "explicit metres-per-unit"
-            output = Path(tmp) / "hillshade.tif"
-            run(
-                snapshot,
-                output,
-                parameters,
-                band=band,
-                tile=tile,
-                cancelled=cancelled,
-                progress=lambda fraction: (
-                    notify(progress, fraction) if fraction < 1 else None
-                ),
-            )
-            if slope is not None:
-                slope_method.validate_output(output, cancelled=cancelled)
-            if slope is None:
-                with rasterio.open(output, "r+") as dataset:
-                    dataset.update_tags(tile_size=tile)
+            if detection is not None:
+                import pyogrio
+                from rasterio.windows import Window
+                from ..gis.vector import write_candidate_lines
+                from lineament_core.science.detection import detect_dem_window
+
+                options = dict(detection)
+                window = Window(*options.pop("window"))
+                result = detect_dem_window(
+                    snapshot,
+                    window,
+                    **options,
+                    band=band,
+                    cancelled=cancelled,
+                    progress=lambda fraction: notify(progress, 0.9 * fraction),
+                )
+                output = Path(tmp) / "detection.gpkg"
+                write_candidate_lines(output, result.crs_wkt, result.segments)
+                result_metadata = dict(
+                    crs=result.crs_wkt, feature_count=len(result.segments)
+                )
+                result_parameters = dict(
+                    window=list(result.window),
+                    canny=dict(result.canny),
+                    hough=dict(result.hough),
+                    percentile=result.thresholds is not None,
+                    thresholds=asdict(result.thresholds) if result.thresholds else None,
+                    elevation_min=result.elevation_min,
+                    elevation_max=result.elevation_max,
+                )
+                extra_dependencies = dict(
+                    opencv=result.opencv_version, pyogrio=pyogrio.__version__
+                )
+            else:
+                if slope is not None:
+                    source["vertical_unit"] = slope.resolve_unit(
+                        source["vertical_unit"]
+                    )
+                elif not source["vertical_unit"]:
+                    source["vertical_unit"] = "explicit metres-per-unit"
+                output = Path(tmp) / "hillshade.tif"
+                run(
+                    snapshot,
+                    output,
+                    parameters,
+                    band=band,
+                    tile=tile,
+                    cancelled=cancelled,
+                    progress=lambda fraction: (
+                        notify(progress, fraction) if fraction < 1 else None
+                    ),
+                )
+                if slope is not None:
+                    slope_method.validate_output(output, cancelled=cancelled)
+                if slope is None:
+                    with rasterio.open(output, "r+") as dataset:
+                        dataset.update_tags(tile_size=tile)
+                result_metadata = raster_metadata(
+                    inspect_dem(output, cancelled=cancelled)
+                )
+                result_parameters = (
+                    slope.provenance(tile)
+                    if slope is not None
+                    else light.provenance(tile)
+                    if isinstance(light, MultidirectionalIllumination)
+                    else asdict(light)
+                )
+                extra_dependencies = {}
             if digest_file(snapshot, cancelled) != asset["checksum"]:
                 raise ProjectError("Input snapshot changed during processing")
             digest = digest_file(output, cancelled)
             provenance = dict(
-                schema_version="1",
+                schema_version="2" if detection is not None else "1",
                 source_asset_id=source_id,
                 source_checksum=asset["checksum"],
                 source_version_id=asset["source_version_id"],
@@ -629,18 +865,15 @@ class Project:
                 created_at=now(),
                 algorithm=algorithm,
                 algorithm_version=VERSION,
-                parameters=slope.provenance(tile)
-                if slope is not None
-                else light.provenance(tile)
-                if isinstance(light, MultidirectionalIllumination)
-                else asdict(light),
-                output=raster_metadata(inspect_dem(output, cancelled=cancelled)),
+                parameters=result_parameters,
+                output=result_metadata,
                 output_checksum=digest,
                 dependencies=dict(
                     rasterio=rasterio.__version__,
                     gdal=rasterio.__gdal_version__,
                     proj=rasterio.__proj_version__,
                     numpy=numpy.__version__,
+                    **extra_dependencies,
                 ),
             )
             with self._access() as (db, before, project):
@@ -666,9 +899,9 @@ class Project:
                     before,
                     project,
                     source=output,
-                    uri=f"results/{key}.tif",
+                    uri=f"results/{key}{result_suffix(provenance)}",
                     expected=digest,
-                    validator=require_self_contained,
+                    validator=lambda path: _validate_result_file(path, provenance),
                     before_intent=check_before_intent,
                     cancelled=cancelled,
                     result=dict(

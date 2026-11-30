@@ -1,0 +1,228 @@
+import json
+import math
+
+import numpy as np
+import pytest
+import rasterio
+from lineament_core.infrastructure.execution import Cancelled
+from affine import Affine
+from rasterio.windows import Window
+
+from lineament_core.infrastructure.gis.vector import (
+    read_candidate_lines,
+    write_candidate_lines,
+)
+from lineament_core.science.detection import detect_dem_window, export_window_geojson
+
+
+def test_projected_dem_window_step_and_nodata(tmp_path):
+    path = tmp_path / "dem.tif"
+    values = np.full((64, 72), 100, dtype="int16")
+    values[:, 40:] = 200
+    values[0, 0] = -9999
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=72,
+        height=64,
+        count=1,
+        dtype="int16",
+        nodata=-9999,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dataset:
+        dataset.write(values, 1)
+        dataset.scales = (0.5,)
+        dataset.offsets = (10,)
+    options = dict(
+        canny=dict(sigma=1, low=25, high=75),
+        hough=dict(rho=1, theta=math.pi / 180, votes=20, min_length=40, max_gap=1),
+        percentile=True,
+    )
+    progress = []
+    with pytest.raises(Cancelled):
+        detect_dem_window(
+            path,
+            Window(4, 4, 64, 48),
+            **options,
+            progress=progress.append,
+            cancelled=lambda: bool(progress),
+        )
+    assert progress == [0.25]
+    progress.clear()
+    result = detect_dem_window(
+        path, Window(4, 4, 64, 48), **options, progress=progress.append
+    )
+    assert progress == [0.25, 0.6, 1.0]
+    assert (result.elevation_min, result.elevation_max) == (60, 110)
+    assert result.thresholds.positive_gradient_count > 48
+    (((start, end), length, bearing),) = result.segments
+    assert start[0] == end[0] and start[0] in (500079, 500081)
+    assert length >= 80 and bearing == 0
+    package = tmp_path / "lines.gpkg"
+    write_candidate_lines(package, result.crs_wkt, result.segments)
+    stored_crs, stored_segments = read_candidate_lines(package)
+    assert rasterio.crs.CRS.from_wkt(stored_crs).to_epsg() == 32633
+    assert stored_segments == result.segments
+    output = tmp_path / "lines.geojson"
+    export_window_geojson(result, output)
+    collection = json.loads(output.read_text(encoding="utf-8"))
+    (feature,) = collection["features"]
+    assert feature["geometry"]["type"] == "LineString"
+    longitude, latitude = feature["geometry"]["coordinates"][0]
+    assert 14 < longitude < 16 and 48 < latitude < 51
+    assert feature["properties"]["length_m"] == length
+    assert collection["lineament_detection"]["thresholds"]["high_percentile"] == 75
+    assert collection["lineament_detection"]["window"] == [4, 4, 64, 48]
+    assert collection["lineament_detection"]["canny"]["aperture"] == 3
+    with pytest.raises(FileExistsError):
+        export_window_geojson(result, output)
+    with pytest.raises(ValueError, match="NoData"):
+        detect_dem_window(path, Window(0, 0, 72, 64), **options)
+
+
+def test_detection_descriptor_validates_default_job():
+    from uuid import uuid4
+
+    from lineament_core.application import AlgorithmRegistry, Job
+    from lineament_core.domain import ProjectRef, SourceAssetRef
+    from lineament_core.science.detection import DESCRIPTOR
+
+    registry = AlgorithmRegistry()
+    registry.register(DESCRIPTOR)
+    job = Job(
+        uuid4(),
+        ProjectRef(uuid4()),
+        DESCRIPTOR.algorithm,
+        {"source": SourceAssetRef(uuid4())},
+        {"window": [4, 4, 64, 48], "canny": {}, "hough": {}},
+        "standard",
+    )
+    parameters = registry.validate(job)
+    assert parameters["window"] == (4, 4, 64, 48)
+    assert parameters["band"] == 1 and parameters["percentile"] is False
+    assert DESCRIPTOR.output_kinds == {"vector"}
+
+
+def test_worker_publishes_and_reopens_vector(tmp_path):
+    from copy import deepcopy
+    from dataclasses import replace
+    from io import BytesIO
+    from uuid import UUID, uuid4
+
+    from lineament_core.application import Job
+    from lineament_core.lifecycle import ExitCode, JobLifecycle, JobState
+    from lineament_core.domain import ProjectRef, SourceAssetRef
+    from lineament_core.infrastructure.data.project import Project, ProjectError
+    from lineament_core.infrastructure.data.provenance import validate_provenance
+    from lineament_core.science.detection import DESCRIPTOR
+    from lineament_core.wire import encode_command
+    from lineament_core.worker import serve
+
+    path = tmp_path / "source.tif"
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=64,
+        height=48,
+        count=1,
+        dtype="uint8",
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dataset:
+        values = np.zeros((48, 64), dtype="uint8")
+        values[:, 32:] = 200
+        dataset.write(values, 1)
+    root = tmp_path / "project"
+    project = Project.create(root)
+    source = project.add_dem(path, "copy")
+    job = Job(
+        uuid4(),
+        ProjectRef(UUID(project.snapshot()["project_id"])),
+        DESCRIPTOR.algorithm,
+        {"source": SourceAssetRef(UUID(source))},
+        {
+            "window": [0, 0, 64, 48],
+            "canny": {"sigma": 1, "low": 25, "high": 75},
+            "percentile": True,
+            "hough": {
+                "rho": 1,
+                "theta": math.pi / 180,
+                "votes": 20,
+                "min_length": 40,
+                "max_gap": 1,
+            },
+        },
+        "standard",
+    )
+    project.close()
+    bad_job = replace(job, parameters={**job.parameters, "canny": {"sigma": 1}})
+    rejected = BytesIO()
+    assert (
+        serve(root, BytesIO(encode_command(bad_job)), rejected)
+        is ExitCode.INVALID_REQUEST
+    )
+    assert rejected.getvalue() == b""
+    frames = BytesIO()
+    status = serve(root, BytesIO(encode_command(job)), frames)
+    assert status is ExitCode.COMPLETED
+    lifecycle = JobLifecycle(job)
+    for line in frames.getvalue().splitlines(keepends=True):
+        lifecycle.accept_frame(line)
+    assert lifecycle.finish(status) is JobState.COMPLETED
+    (artifact,) = lifecycle.result.artifacts
+    assert artifact.kind == "vector"
+    (result,) = Project.open(root).snapshot()["results"]
+    assert result["id"] == str(artifact.id)
+    assert result["path"].endswith(".gpkg")
+    _, segments = read_candidate_lines(root / result["path"])
+    assert len(segments) == result["provenance"]["output"]["feature_count"] == 1
+
+    for field, value in (("window", [0, 0, 65, 48]), ("hough", {}), ("thresholds", {})):
+        tampered = deepcopy(result["provenance"])
+        tampered["parameters"][field] = value
+        with pytest.raises(ProjectError, match="Invalid result provenance"):
+            validate_provenance(
+                tampered, source_id=source, output_checksum=result["checksum"]
+            )
+
+    for field, value in (
+        ("band_scale", "tampered"),
+        ("format", "PNG"),
+        ("transform", []),
+        ("bands", 0),
+    ):
+        tampered = deepcopy(result["provenance"])
+        tampered["source"][field] = value
+        with pytest.raises(ProjectError, match="Invalid result provenance"):
+            validate_provenance(
+                tampered, source_id=source, output_checksum=result["checksum"]
+            )
+    for field, value in (("positive_gradient_count", 0), ("low_threshold", 0)):
+        tampered = deepcopy(result["provenance"])
+        tampered["parameters"]["thresholds"][field] = value
+        with pytest.raises(ProjectError, match="Invalid result provenance"):
+            validate_provenance(
+                tampered, source_id=source, output_checksum=result["checksum"]
+            )
+
+    def interrupt(point):
+        if point == "prepared_committed":
+            raise RuntimeError(point)
+
+    interrupted = Project.open(root, checkpoint=interrupt)
+    parameters = dict(job.parameters)
+    with pytest.raises(RuntimeError, match="prepared_committed"):
+        interrupted.register_result(
+            source_id=source, job_id=str(uuid4()), detection=parameters
+        )
+    interrupted.close()
+    recovered = Project.open(root)
+    first = recovered.snapshot()["results"]
+    assert len(first) == 2
+    assert recovered.snapshot()["results"] == first
+    for row in first:
+        assert read_candidate_lines(root / row["path"])[1] == segments
+    recovered.close()

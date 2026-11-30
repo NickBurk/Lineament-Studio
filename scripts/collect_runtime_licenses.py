@@ -7,6 +7,9 @@ NAMES = {
     "lineament-core",
     "numpy",
     "rasterio",
+    "opencv-python-headless",
+    "pyogrio",
+    "packaging",
     "pyside6",
     "pyside6-addons",
     "pyside6-essentials",
@@ -38,7 +41,13 @@ for item in distributions():
             ],
         )
     )
-assert {row["name"] for row in rows} >= {"numpy", "rasterio", "pyside6"}
+assert {row["name"] for row in rows} >= {
+    "numpy",
+    "rasterio",
+    "pyside6",
+    "opencv-python-headless",
+    "pyogrio",
+}
 print(
     json.dumps(sorted(rows, key=lambda row: row["name"]), ensure_ascii=False, indent=2)
 )

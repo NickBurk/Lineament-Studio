@@ -61,9 +61,12 @@ _TEXT = {
         "unavailable": "Controller connection required",
         "missing": "Not specified",
         "run": "Run algorithm",
+        "export": "Export GeoJSON",
         "algorithm": "Algorithm",
         "hillshade": "Hillshade",
         "slope": "Slope",
+        "canny_hough": "Canny/Hough candidate lines",
+        "detection_limit": "Detection preview requires a DEM of at most one million pixels.",
         "multidirectional_hillshade": "Multidirectional Hillshade",
         "method": "Method",
         "azimuth": "Azimuth",
@@ -110,6 +113,9 @@ _TEXT = {
         "algorithm": "Алгоритм",
         "hillshade": "Отмывка рельефа",
         "slope": "Уклон",
+        "canny_hough": "Линии-кандидаты Canny/Hough",
+        "export": "Экспорт GeoJSON",
+        "detection_limit": "Для выделения линий нужна ЦМР размером до миллиона пикселей.",
         "multidirectional_hillshade": "Многонаправленная отмывка",
         "method": "Метод",
         "azimuth": "Азимут",
@@ -147,6 +153,7 @@ class ProjectWindow(QMainWindow):
     import_requested = Signal()
     cancel_requested = Signal()
     run_requested = Signal()
+    export_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -154,6 +161,7 @@ class ProjectWindow(QMainWindow):
         self.project: ProjectRef | None = None
         self._controller_ready = False
         self._busy = False
+        self.vector_selected = False
         self._cancellable = False
         self._cancel_sent = False
         self.setWindowTitle("Lineament Studio")
@@ -166,6 +174,7 @@ class ProjectWindow(QMainWindow):
             ("new", self.new_requested),
             ("open", self.open_requested),
             ("import", self.import_requested),
+            ("export", self.export_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -190,6 +199,7 @@ class ProjectWindow(QMainWindow):
         self.algorithm = QComboBox()
         self.algorithm.addItem(self.text["hillshade"], "hillshade")
         self.algorithm.addItem(self.text["slope"], "slope")
+        self.algorithm.addItem(self.text["canny_hough"], "canny_hough")
         self.algorithm.addItem(
             self.text["multidirectional_hillshade"], "multidirectional_hillshade"
         )
@@ -264,6 +274,12 @@ class ProjectWindow(QMainWindow):
             control.setEnabled(not slope)
         self.azimuth.setEnabled(self.algorithm.currentData() == "hillshade")
         self.vertical_unit.setEnabled(slope)
+        detection = self.algorithm.currentData() == "canny_hough"
+        self.tile.setEnabled(not detection)
+        self.vertical_factor.setEnabled(not detection)
+        if detection:
+            self.altitude.setEnabled(False)
+            self.z_factor.setEnabled(False)
         self.tile.setValue(1024 if slope else 512)
 
     def show_busy(self, message: str) -> None:
@@ -343,6 +359,7 @@ class ProjectWindow(QMainWindow):
         self.actions["new"].setEnabled(ready)
         self.actions["open"].setEnabled(ready)
         self.actions["import"].setEnabled(ready and self.project is not None)
+        self.actions["export"].setEnabled(ready and self.vector_selected)
         self.actions["run"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
         )

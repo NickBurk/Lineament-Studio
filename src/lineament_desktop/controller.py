@@ -1,6 +1,7 @@
 """Qt-thread coordinator for project storage and the installed JSONL Worker."""
 
 import logging
+import math
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -13,6 +14,8 @@ from lineament_core.application import Job
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.lifecycle import JobLifecycle, JobState
+from lineament_core.science.detection import DESCRIPTOR as DETECTION_DESCRIPTOR
+from lineament_core.science.detection import export_project_detection
 from lineament_core.science.hillshade import (
     MULTIDIRECTIONAL_ID,
     MULTIDIRECTIONAL_VERSION,
@@ -71,6 +74,7 @@ class ProjectController(QObject):
         window.open_requested.connect(self._open_dialog)
         window.import_requested.connect(self._import_dialog)
         window.run_requested.connect(self._run_from_view)
+        window.export_requested.connect(self._export_dialog)
         window.cancel_requested.connect(self.cancel)
         window.set_controller_ready(True)
 
@@ -114,6 +118,8 @@ class ProjectController(QObject):
             )
             self.window.show_problem(str(result))
             return
+        if kind == "export":
+            return
         self.root = root
         self.snapshot = result
         self._render()
@@ -142,6 +148,7 @@ class ProjectController(QObject):
                     self.root / result["path"], result["provenance"]["algorithm"]
                 )
             )
+        self.window.vector_selected = False
         self.window.show_project(project, self.root.name, tuple(layers))
         self.map.set_layers(
             tuple(rasters),
@@ -161,6 +168,8 @@ class ProjectController(QObject):
                 self.map.set_opacity(index, value / 100)
 
     def _layer_selected(self, item, previous):
+        self.window.vector_selected = self._selected_vector() is not None
+        self.window._update_actions()
         if item is None:
             return
         index = self.window.layers.indexOfTopLevelItem(item)
@@ -168,6 +177,47 @@ class ProjectController(QObject):
             self.window.opacity.blockSignals(True)
             self.window.opacity.setValue(round(self.map._layers[index].opacity * 100))
             self.window.opacity.blockSignals(False)
+
+    def _selected_vector(self):
+        if self.snapshot is None:
+            return None
+        item = self.window.layers.currentItem()
+        if item is None:
+            return None
+        index = self.window.layers.indexOfTopLevelItem(item)
+        offset = index - len(self.snapshot["assets"])
+        results = self.snapshot["results"]
+        if (
+            0 <= offset < len(results)
+            and results[offset]["provenance"]["algorithm"]
+            == DETECTION_DESCRIPTOR.algorithm.id
+        ):
+            return results[offset]["id"]
+        return None
+
+    def export_selected(self, destination):
+        result_id = self._selected_vector()
+        if result_id is None or self.window._busy or self._process is not None:
+            raise ValueError(self.window.text["export"])
+        self.window.show_busy(self.window.text["export"])
+        self._operation_context = ("export", self.root)
+        self._future = self._pool.submit(
+            export_project_detection, self.root, result_id, destination
+        )
+        self._poll.start()
+
+    def _export_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["export"],
+            "",
+            "GeoJSON (*.geojson)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_selected(
+                path if path.lower().endswith(".geojson") else path + ".geojson"
+            )
 
     @staticmethod
     def _display(label, metadata):
@@ -209,6 +259,27 @@ class ProjectController(QObject):
                 z_factor=self.window.z_factor.value(),
             )
             version = MULTIDIRECTIONAL_VERSION
+        elif algorithm == DETECTION_DESCRIPTOR.algorithm.id:
+            asset = next(
+                item
+                for item in self.snapshot["assets"]
+                if item["asset_id"] == source_id
+            )
+            width, height = (asset["metadata"][key] for key in ("width", "height"))
+            if width * height > 1_000_000:
+                raise ValueError(self.window.text["detection_limit"])
+            parameters = {
+                "window": [0, 0, width, height],
+                "canny": {"sigma": 1, "low": 20, "high": 60},
+                "hough": {
+                    "rho": 1,
+                    "theta": math.pi / 180,
+                    "votes": 20,
+                    "min_length": 20,
+                    "max_gap": 2,
+                },
+            }
+            version = DETECTION_DESCRIPTOR.algorithm.version
         elif algorithm == "slope":
             declared = self.window.vertical_unit.text().strip()
             if declared:
