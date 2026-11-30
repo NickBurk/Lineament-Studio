@@ -6,6 +6,7 @@ import time
 import numpy as np
 import pytest
 import rasterio
+from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from rasterio.transform import Affine
@@ -26,8 +27,15 @@ def _until(predicate, timeout=30, diagnostic=None):
         QTest.qWait(10)
 
 
+def _close(window, controller):
+    assert window.close()
+    controller.shutdown()
+    window.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 def test_project_import_slope_close_reopen(tmp_path):
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     source = tmp_path / "высота.tif"
     with rasterio.open(
         source,
@@ -80,9 +88,7 @@ def test_project_import_slope_close_reopen(tmp_path):
     assert {
         item["provenance"]["algorithm"] for item in controller.snapshot["results"]
     } == {"hillshade", "slope", "multidirectional_hillshade"}
-    assert window.close()
-    window.deleteLater()
-    app.processEvents()
+    _close(window, controller)
     reopened = ProjectWindow("ru")
     second = ProjectController(reopened)
     second.open_project(root)
@@ -98,11 +104,11 @@ def test_project_import_slope_close_reopen(tmp_path):
     assert params["method"] == "weighted-lambertian-average"
     assert params["azimuths"] == list(range(0, 360, 45))
     assert params["tile_size"] == 3
-    assert reopened.close()
+    _close(reopened, second)
 
 
 def test_missing_worker_does_not_leave_window_busy(tmp_path):
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     root = tmp_path / "project"
     Project.create(root).close()
     window = ProjectWindow("en")
@@ -132,8 +138,7 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
     _until(lambda: not window._busy)
     assert "Worker failed to start" in window.statusBar().currentMessage()
     assert controller._process is None
-    assert window.close()
-    app.processEvents()
+    _close(window, controller)
 
 
 @pytest.mark.parametrize("algorithm", ["canny_hough", "log_hough"])
@@ -142,7 +147,7 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
 
     from PySide6.QtCore import Qt
 
-    app = QApplication.instance() or QApplication([])
+    _app = QApplication.instance() or QApplication([])
     source = tmp_path / "step.tif"
     with rasterio.open(
         source,
@@ -176,8 +181,7 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
             == 5
         )
     assert result["provenance"]["output"]["feature_count"] == 1
-    assert window.close()
-    app.processEvents()
+    _close(window, controller)
     reopened = ProjectWindow("en")
     second = ProjectController(reopened)
     second.open_project(root)
@@ -203,4 +207,4 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
     (feature,) = json.loads(destination.read_text(encoding="utf-8"))["features"]
     assert feature["geometry"]["type"] == "LineString"
     assert feature["properties"]["length_m"] >= 40
-    assert reopened.close()
+    _close(reopened, second)
