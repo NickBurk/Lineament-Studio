@@ -12,6 +12,7 @@ from lineament_core.infrastructure.gis.raster import (
     read_dem_samples,
 )
 
+from . import log as log_detector
 from .canny import (
     PercentileEvidence,
     edges,
@@ -40,7 +41,24 @@ DESCRIPTOR = AlgorithmDescriptor(
 )
 
 
-def validate_options(window, *, canny, hough, percentile=False):
+LOG_DESCRIPTOR = AlgorithmDescriptor(
+    algorithm=AlgorithmRef("log_hough", "1.0.0"),
+    input_names=DESCRIPTOR.input_names,
+    output_kinds=DESCRIPTOR.output_kinds,
+    parameters={
+        "window": DESCRIPTOR.parameters["window"],
+        "log": Parameter(ParameterType.OBJECT),
+        "hough": DESCRIPTOR.parameters["hough"],
+        "band": DESCRIPTOR.parameters["band"],
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+    scientific_spec="docs/architecture/adr/ADR-0005-LOG-ZERO-CROSSING.md",
+)
+DETECTORS = {item.algorithm.id: item for item in (DESCRIPTOR, LOG_DESCRIPTOR)}
+
+
+def validate_options(window, *, hough, canny=None, log=None, percentile=False):
     if len(window) != 4 or any(type(value) is not int for value in window):
         raise ValueError("Detection requires four integer window coordinates")
     col, row, width, height = window
@@ -49,7 +67,12 @@ def validate_options(window, *, canny, hough, percentile=False):
     if type(percentile) is not bool:
         raise ValueError("Invalid threshold mode")
     shape = height, width
-    validate_canny(shape, percentile=percentile, **canny)
+    if (canny is None) == (log is None) or (log is not None and percentile):
+        raise ValueError("Select exactly one detector with a compatible threshold mode")
+    if log is not None:
+        log_detector.validate_options(shape, **log)
+    else:
+        validate_canny(shape, percentile=percentile, **canny)
     validate_hough(shape, **hough)
 
 
@@ -65,14 +88,16 @@ class WindowDetection:
     canny: tuple
     hough: tuple
     opencv_version: str
+    log: tuple | None = None
 
 
 def detect_dem_window(
     source,
     window,
     *,
-    canny,
     hough,
+    canny=None,
+    log=None,
     percentile=False,
     band=1,
     cancelled=lambda: False,
@@ -92,7 +117,11 @@ def detect_dem_window(
         raise ValueError("Detection requires an integral raster window")
     col, row, width, height = map(int, coordinates)
     validate_options(
-        (col, row, width, height), canny=canny, hough=hough, percentile=percentile
+        (col, row, width, height),
+        canny=canny,
+        log=log,
+        hough=hough,
+        percentile=percentile,
     )
     with open_tiff(source) as dataset:
         if col + width > dataset.width or row + height > dataset.height:
@@ -122,7 +151,9 @@ def detect_dem_window(
         if span
         else np.zeros(samples.shape, dtype="uint8")
     )
-    if percentile:
+    if log is not None:
+        edge_map, evidence = log_detector.edges(grayscale, **log), None
+    elif percentile:
         edge_map, evidence = percentile_edges(grayscale, **canny)
     else:
         edge_map, evidence = edges(grayscale, **canny), None
@@ -137,7 +168,9 @@ def detect_dem_window(
     )
     check_cancelled(cancelled)
     notify(progress, 1.0)
-    canny_parameters = {"aperture": 3, "l2_gradient": True, **canny}
+    canny_parameters = (
+        {"aperture": 3, "l2_gradient": True, **canny} if canny is not None else {}
+    )
     return WindowDetection(
         crs,
         low,
@@ -149,6 +182,7 @@ def detect_dem_window(
         tuple(sorted(canny_parameters.items())),
         tuple(sorted(hough.items())),
         cv2.__version__,
+        tuple(sorted(log.items())) if log is not None else None,
     )
 
 
@@ -183,15 +217,30 @@ def export_window_geojson(result, destination):
         "type": "FeatureCollection",
         "features": features,
         "lineament_detection": {
-            "detector": "canny",
+            "detector": "log" if result.log is not None else "canny",
             "extractor": "probabilistic-hough",
             "opencv_version": result.opencv_version,
             "source_crs_wkt": result.crs_wkt,
             "band": result.band,
             "window": result.window,
-            "canny": dict(result.canny),
+            **(
+                {
+                    "log": dict(result.log),
+                    "log_method": log_detector.method_evidence(
+                        dict(result.log)["sigma"]
+                    ),
+                }
+                if result.log is not None
+                else {"canny": dict(result.canny)}
+            ),
             "hough": dict(result.hough),
-            "threshold_mode": "percentile" if result.thresholds else "absolute",
+            "threshold_mode": (
+                "response_difference"
+                if result.log is not None
+                else "percentile"
+                if result.thresholds
+                else "absolute"
+            ),
             "elevation_min": result.elevation_min,
             "elevation_max": result.elevation_max,
             "thresholds": asdict(result.thresholds) if result.thresholds else None,
@@ -217,7 +266,7 @@ def export_project_detection(root, result_id, destination):
             (item for item in project.snapshot()["results"] if item["id"] == result_id),
             None,
         )
-        if item is None or item["provenance"]["algorithm"] != DESCRIPTOR.algorithm.id:
+        if item is None or item["provenance"]["algorithm"] not in DETECTORS:
             raise ValueError("Select a published detection result")
         provenance = item["provenance"]
         options = provenance["parameters"]
@@ -232,9 +281,10 @@ def export_project_detection(root, result_id, destination):
                 segments,
                 provenance["band"],
                 tuple(options["window"]),
-                tuple(options["canny"].items()),
+                tuple(options.get("canny", {}).items()),
                 tuple(options["hough"].items()),
                 provenance["dependencies"]["opencv"],
+                tuple(options["log"].items()) if "log" in options else None,
             ),
             destination,
         )

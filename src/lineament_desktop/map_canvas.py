@@ -21,6 +21,7 @@ from rasterio.warp import transform as transform_points
 from rasterio.windows import Window
 
 from lineament_core.infrastructure.gis.vector import read_candidate_lines
+from lineament_core.science.detection import DETECTORS
 
 
 @dataclass(frozen=True)
@@ -66,7 +67,7 @@ def _render(layers, grid, rect, pixels):
         if not layer.visible:
             output.append(None)
             continue
-        if layer.kind == "canny_hough":
+        if layer.kind in DETECTORS:
             source_crs, segments = read_candidate_lines(layer.path)
             points = [point for geometry, _, _ in segments for point in geometry]
             if points:
@@ -172,7 +173,7 @@ class MapCanvas(QGraphicsView):
         self.scene().clear()
         self._items = []
         for layer in layers:
-            if layer.kind == "canny_hough":
+            if layer.kind in DETECTORS:
                 item = QGraphicsPathItem()
                 pen = QPen(Qt.GlobalColor.yellow)
                 pen.setCosmetic(True)

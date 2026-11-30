@@ -4,6 +4,7 @@ import math
 import re
 from datetime import datetime
 
+from lineament_core.science.detection import DETECTORS
 from lineament_core.science.hillshade import (
     MULTIDIRECTIONAL_ID,
     MULTIDIRECTIONAL_VERSION,
@@ -40,9 +41,10 @@ HISTORICAL_HILLSHADE_VERSIONS = frozenset(("2.0.0", "2.0.1"))
 
 
 def is_vector_result(record):
-    return (record["algorithm"], record["algorithm_version"]) == (
-        "canny_hough",
-        "1.0.0",
+    descriptor = DETECTORS.get(record["algorithm"])
+    return (
+        descriptor is not None
+        and record["algorithm_version"] == descriptor.algorithm.version
     )
 
 
@@ -51,10 +53,12 @@ def result_suffix(record):
 
 
 def executable_supported(algorithm, version):
-    return (algorithm, version) in {
+    return is_vector_result({"algorithm": algorithm, "algorithm_version": version}) or (
+        algorithm,
+        version,
+    ) in {
         ("hillshade", VERSION),
         ("slope", SLOPE_VERSION),
-        ("canny_hough", "1.0.0"),
         (MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION),
     }
 
@@ -127,6 +131,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             source, output, params = (
                 record[key] for key in ("source", "output", "parameters")
             )
+            detector_key = "log" if record["algorithm"] == "log_hough" else "canny"
             _validate_raster_metadata(source)
             if (
                 type(output) is not dict
@@ -140,9 +145,10 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                 or source["band"] > source["bands"]
                 or type(params) is not dict
                 or params.keys()
-                != {
+                != ({"log_method"} if detector_key == "log" else set())
+                | {
                     "window",
-                    "canny",
+                    detector_key,
                     "hough",
                     "percentile",
                     "thresholds",
@@ -172,9 +178,14 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             validate_options(
                 **{
                     key: params[key]
-                    for key in ("window", "canny", "hough", "percentile")
+                    for key in ("window", detector_key, "hough", "percentile")
                 }
             )
+            if detector_key == "log":
+                from lineament_core.science.log import method_evidence
+
+                if params["log_method"] != method_evidence(params["log"]["sigma"]):
+                    raise ValueError("Invalid LoG method evidence")
             col, row, width, height = params["window"]
             if (
                 type(source["width"]) is not int

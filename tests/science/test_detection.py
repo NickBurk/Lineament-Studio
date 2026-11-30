@@ -81,6 +81,22 @@ def test_projected_dem_window_step_and_nodata(tmp_path):
     with pytest.raises(ValueError, match="NoData"):
         detect_dem_window(path, Window(0, 0, 72, 64), **options)
 
+    log = detect_dem_window(
+        path,
+        Window(4, 4, 64, 48),
+        log={"sigma": 1.2, "threshold": 0.02},
+        hough={**options["hough"], "min_length": 25},
+    )
+    (((first, last), metres, orientation),) = log.segments
+    assert first[0] == last[0] and first[0] in (500079, 500081)
+    assert metres >= 50 and orientation == 0
+    log_export = tmp_path / "log-lines.geojson"
+    export_window_geojson(log, log_export)
+    evidence = json.loads(log_export.read_text(encoding="utf-8"))["lineament_detection"]
+    assert evidence["detector"] == "log"
+    assert evidence["threshold_mode"] == "response_difference"
+    assert evidence["log"] == {"sigma": 1.2, "threshold": 0.02}
+
 
 def test_detection_descriptor_validates_default_job():
     from uuid import uuid4

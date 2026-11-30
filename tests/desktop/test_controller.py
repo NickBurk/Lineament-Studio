@@ -141,7 +141,8 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
     _close(window, controller)
 
 
-def test_detection_map_visibility_export_and_reopen(tmp_path):
+@pytest.mark.parametrize("algorithm", ["canny_hough", "log_hough"])
+def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
     import json
 
     from PySide6.QtCore import Qt
@@ -169,10 +170,16 @@ def test_detection_map_visibility_export_and_reopen(tmp_path):
     _until(lambda: not window._busy)
     controller.import_dem(source, "copy")
     _until(lambda: not window._busy)
-    window.algorithm.setCurrentIndex(window.algorithm.findData("canny_hough"))
+    window.algorithm.setCurrentIndex(window.algorithm.findData(algorithm))
     controller.run_selected()
     _until(lambda: not window._busy)
     (result,) = controller.snapshot["results"]
+    assert result["provenance"]["algorithm"] == algorithm
+    if algorithm == "log_hough":
+        assert (
+            result["provenance"]["parameters"]["log_method"]["gaussian_radius_pixels"]
+            == 5
+        )
     assert result["provenance"]["output"]["feature_count"] == 1
     _close(window, controller)
     reopened = ProjectWindow("en")

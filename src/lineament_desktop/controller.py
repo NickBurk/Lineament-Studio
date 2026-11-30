@@ -14,8 +14,7 @@ from lineament_core.application import Job
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.lifecycle import JobLifecycle, JobState
-from lineament_core.science.detection import DESCRIPTOR as DETECTION_DESCRIPTOR
-from lineament_core.science.detection import export_project_detection
+from lineament_core.science.detection import DETECTORS, export_project_detection
 from lineament_core.science.hillshade import (
     MULTIDIRECTIONAL_ID,
     MULTIDIRECTIONAL_VERSION,
@@ -189,8 +188,7 @@ class ProjectController(QObject):
         results = self.snapshot["results"]
         if (
             0 <= offset < len(results)
-            and results[offset]["provenance"]["algorithm"]
-            == DETECTION_DESCRIPTOR.algorithm.id
+            and results[offset]["provenance"]["algorithm"] in DETECTORS
         ):
             return results[offset]["id"]
         return None
@@ -259,7 +257,7 @@ class ProjectController(QObject):
                 z_factor=self.window.z_factor.value(),
             )
             version = MULTIDIRECTIONAL_VERSION
-        elif algorithm == DETECTION_DESCRIPTOR.algorithm.id:
+        elif algorithm in DETECTORS:
             asset = next(
                 item
                 for item in self.snapshot["assets"]
@@ -279,7 +277,10 @@ class ProjectController(QObject):
                     "max_gap": 2,
                 },
             }
-            version = DETECTION_DESCRIPTOR.algorithm.version
+            if algorithm == "log_hough":
+                parameters.pop("canny")
+                parameters["log"] = {"sigma": 1.2, "threshold": 0.02}
+            version = DETECTORS[algorithm].algorithm.version
         elif algorithm == "slope":
             declared = self.window.vertical_unit.text().strip()
             if declared:
