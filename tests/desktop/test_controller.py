@@ -171,10 +171,16 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
     controller.import_dem(source, "copy")
     _until(lambda: not window._busy)
     window.algorithm.setCurrentIndex(window.algorithm.findData(algorithm))
+    if algorithm == "canny_hough":
+        assert window.hough_length.isEnabled()
+        window.hough_length.setValue(40)
     controller.run_selected()
     _until(lambda: not window._busy)
     (result,) = controller.snapshot["results"]
     assert result["provenance"]["algorithm"] == algorithm
+    if algorithm == "canny_hough":
+        assert result["provenance"]["algorithm_version"] == "1.1.0"
+        assert result["provenance"]["parameters"]["hough"]["min_length_m"] == 40
     if algorithm == "log_hough":
         assert (
             result["provenance"]["parameters"]["log_method"]["gaussian_radius_pixels"]

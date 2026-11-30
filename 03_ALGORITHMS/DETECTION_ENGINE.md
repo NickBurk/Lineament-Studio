@@ -116,3 +116,30 @@ length filtering, oblique geometry, invalid/masked input and negative paths.
 Verify no unregistered native dependency in the Core wheel. Existing Canny,
 LoG and LSD fixtures must pass against the candidate wheel; then verify
 Windows Rasterio/Pyogrio/OpenCV and bundled detection with one cv2 provider.
+
+### DET-005 opt-in metric Hough filtering
+
+Candidate for independent review. Existing Hough callers retain their current
+pixel-space search, vote, length and gap behavior. A separate optional
+`min_length_m` filters the extracted candidates in projected metres after
+transforming continuous endpoints. It never substitutes the native pixel
+minimum and is in addition to that search setting. Persist the metre
+threshold in the existing Hough parameter object when supplied; omitted
+thresholds preserve existing behavior and provenance. The filter is inclusive,
+finite and positive. It is independent of grid angle and unit declaration
+because length is derived with the full affine and CRS metres-per-unit.
+
+Verify two orientations and a rotated/sheared projected grid, equal threshold
+retention, a feet CRS and provenance tampering. This option does not change
+Hough vote, rho, theta or gap semantics, connect segments across tiles, or
+identify geological structures.
+
+For Canny/Hough and LoG/Hough the opt-in profile is algorithm version
+`1.1.0`. Version `1.1.0` requires a positive `min_length_m`. Version
+`1.0.0` rejects the new key, retains its original option shape and remains
+executable and readable. Worker validates the specific algorithm version
+before starting. Both profiles use Wire 1.0 and the existing vector
+publication contract. Readers that do not know the new algorithm version
+reject the result under the existing unknown-version policy. Verify a
+historical 1.0.0 result reopens without rewritten provenance. Exclude zero
+and nonfinite projected lengths before applying the inclusive metre threshold.

@@ -17,6 +17,7 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
     DETECTORS,
     DIRECT_METHODS,
+    METRIC_HOUGH_DESCRIPTORS,
     export_project_detection,
 )
 from lineament_core.science.hillshade import (
@@ -289,6 +290,12 @@ class ProjectController(QObject):
                 parameters.pop("hough")
                 parameters[algorithm] = {"min_length": 20}
             version = DETECTORS[algorithm].algorithm.version
+            if (
+                algorithm in METRIC_HOUGH_DESCRIPTORS
+                and self.window.hough_length.value() > 0
+            ):
+                parameters["hough"]["min_length_m"] = self.window.hough_length.value()
+                version = METRIC_HOUGH_DESCRIPTORS[algorithm].algorithm.version
         elif algorithm == "slope":
             declared = self.window.vertical_unit.text().strip()
             if declared:

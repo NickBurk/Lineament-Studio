@@ -765,6 +765,8 @@ class Project:
                 DIRECT_METHODS,
                 DESCRIPTOR,
                 LOG_DESCRIPTOR,
+                METRIC_HOUGH_DESCRIPTORS,
+                hough_options,
             )
 
             direct = next((key for key in DIRECT_METHODS if key in detection), None)
@@ -773,6 +775,8 @@ class Project:
                 if direct is not None
                 else (LOG_DESCRIPTOR if "log" in detection else DESCRIPTOR)
             )
+            if direct is None and hough_options(detection["hough"])[1] is not None:
+                descriptor = METRIC_HOUGH_DESCRIPTORS[descriptor.algorithm.id]
             algorithm, VERSION = descriptor.algorithm.id, descriptor.algorithm.version
         with self._access() as (_, _, project):
             if detection is not None and project["schema_version"] != SCHEMA:

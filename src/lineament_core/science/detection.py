@@ -1,6 +1,7 @@
 """DET-001 candidate pipeline for bounded projected DEM windows."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+import math
 
 from lineament_core.application import AlgorithmDescriptor, Parameter, ParameterType
 from lineament_core.domain import AlgorithmRef
@@ -91,6 +92,32 @@ DETECTORS = {
 }
 
 
+METRIC_HOUGH_DESCRIPTORS = {
+    descriptor.algorithm.id: replace(
+        descriptor, algorithm=AlgorithmRef(descriptor.algorithm.id, "1.1.0")
+    )
+    for descriptor in (DESCRIPTOR, LOG_DESCRIPTOR)
+}
+
+
+def hough_options(options):
+    native = dict(options)
+    if "min_length_m" not in native:
+        return native, None
+    length = native.pop("min_length_m")
+    if type(length) not in (float, int) or not 0 < length < math.inf:
+        raise ValueError("Hough projected minimum length must be finite and positive")
+    return native, length
+
+
+def validate_hough_version(options, version):
+    minimum = hough_options(options)[1] if options is not None else None
+    if (minimum is not None) != (version == "1.1.0"):
+        raise ValueError(
+            "Projected Hough minimum length requires algorithm version 1.1.0"
+        )
+
+
 def validate_options(
     window,
     *,
@@ -123,7 +150,7 @@ def validate_options(
         log_detector.validate_options(shape, **log)
     else:
         validate_canny(shape, percentile=percentile, **canny)
-    validate_hough(shape, **hough)
+    validate_hough(shape, **hough_options(hough)[0])
 
 
 @dataclass(frozen=True)
@@ -214,6 +241,7 @@ def detect_dem_window(
         if span
         else np.zeros(samples.shape, dtype="uint8")
     )
+    minimum_metres = None
     if lsd is not None or edlines is not None:
         check_cancelled(cancelled)
         name, options = ("lsd", lsd) if lsd is not None else ("edlines", edlines)
@@ -231,10 +259,16 @@ def detect_dem_window(
             edge_map, evidence = edges(grayscale, **canny), None
         notify(progress, 0.60)
         check_cancelled(cancelled)
-        candidates = hough_pixel_segments(edge_map, **hough)
+        native_options, minimum_metres = hough_options(hough)
+        candidates = hough_pixel_segments(edge_map, **native_options)
     check_cancelled(cancelled)
     segments = tuple(
-        projected_segments(candidates, transform, horizontal_metres_per_unit=factor)
+        projected_segments(
+            candidates,
+            transform,
+            horizontal_metres_per_unit=factor,
+            min_length_m=minimum_metres,
+        )
     )
     check_cancelled(cancelled)
     notify(progress, 1.0)
