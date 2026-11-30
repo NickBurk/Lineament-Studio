@@ -73,8 +73,11 @@ on an upstream detector's edge mask is outside this profile.
 Expose a finite positive minimum segment length in pixels. Record the OpenCV
 version and the explicit fixed LSD parameters (`scale=0.8`, `sigma_scale=0.6`,
 `quant=2`, `ang_th=22.5`, `log_eps=0`, `density_th=0.7`, `n_bins=1024`).
-Use the library's continuous image coordinates, whose origin at the outer grid
-corner is mapped by the full raster affine. Retain subpixel endpoints. Store
+OpenCV returns continuous coordinates in the pixel-center grid. Add 0.5 to
+each row and column before applying the raster affine. Retain subpixel
+endpoints. A locked OpenCV scale-1 stripe probe locates the column-24 boundary
+at x=23.5 before conversion. Verify the half-pixel conversion independently
+with known subpixel coordinates and a rotated affine. Store
 undirected segments with canonical endpoint order and deterministic sorting.
 Drop only duplicate endpoint pairs and segments shorter than the threshold.
 Do not treat line width or detector precision as a calibrated confidence, and
