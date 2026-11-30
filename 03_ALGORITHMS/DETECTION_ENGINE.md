@@ -116,3 +116,20 @@ length filtering, oblique geometry, invalid/masked input and negative paths.
 Verify no unregistered native dependency in the Core wheel. Existing Canny,
 LoG and LSD fixtures must pass against the candidate wheel; then verify
 Windows Rasterio/Pyogrio/OpenCV and bundled detection with one cv2 provider.
+
+### DET-005 opt-in metric Hough filtering
+
+Candidate for independent review. Existing Hough callers retain their current
+pixel-space search, vote, length and gap behavior. A separate optional
+`min_length_m` filters the extracted candidates in projected metres after
+transforming continuous endpoints. It never substitutes the native pixel
+minimum and is in addition to that search setting. Persist the metre
+threshold in the existing Hough parameter object when supplied; omitted
+thresholds preserve existing behavior and provenance. The filter is inclusive,
+finite and positive. It is independent of grid angle and unit declaration
+because length is derived with the full affine and CRS metres-per-unit.
+
+Verify two orientations and a rotated/sheared projected grid, equal threshold
+retention, a feet CRS and provenance tampering. This option does not change
+Hough vote, rho, theta or gap semantics, connect segments across tiles, or
+identify geological structures.
