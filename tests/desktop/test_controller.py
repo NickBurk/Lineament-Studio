@@ -84,17 +84,27 @@ def test_project_import_slope_close_reopen(tmp_path):
     window.tile.setValue(3)
     controller.run_selected()
     _until(lambda: not window._busy and len(controller.snapshot["results"]) == 3)
-    assert window.layers.topLevelItemCount() == 4
+    window.algorithm.setCurrentIndex(window.algorithm.findData("curvature_laplacian"))
+    window.tile.setValue(3)
+    controller.run_selected()
+    _until(lambda: not window._busy and len(controller.snapshot["results"]) == 4)
+    assert window.layers.topLevelItemCount() == 5
     assert {
         item["provenance"]["algorithm"] for item in controller.snapshot["results"]
-    } == {"hillshade", "slope", "multidirectional_hillshade"}
+    } == {"hillshade", "slope", "multidirectional_hillshade", "curvature_laplacian"}
     _close(window, controller)
     reopened = ProjectWindow("ru")
     second = ProjectController(reopened)
     second.open_project(root)
     _until(lambda: not reopened._busy)
-    assert reopened.layers.topLevelItemCount() == 4
-    assert len(second.snapshot["results"]) == 3
+    assert reopened.layers.topLevelItemCount() == 5
+    assert len(second.snapshot["results"]) == 4
+    (curvature,) = (
+        item["provenance"]
+        for item in second.snapshot["results"]
+        if item["provenance"]["algorithm"] == "curvature_laplacian"
+    )
+    assert curvature["parameters"]["output_unit"] == "1/m"
     (provenance,) = (
         item["provenance"]
         for item in second.snapshot["results"]

@@ -1,8 +1,21 @@
 """PRE-003 signed physical terrain Laplacian."""
 
 import math
+from dataclasses import replace
+
+from lineament_core.domain import AlgorithmRef
+
+from .slope import DESCRIPTOR as SLOPE_DESCRIPTOR
 
 VERSION = "1.0.0"
+ALGORITHM = "curvature_laplacian"
+METHOD = "centred-affine-laplacian"
+UNIT = "1/m"
+DESCRIPTOR = replace(
+    SLOPE_DESCRIPTOR,
+    algorithm=AlgorithmRef(ALGORITHM, VERSION),
+    scientific_spec="03_ALGORITHMS/DEM_PROCESSING.md",
+)
 NODATA = -float.fromhex("0x1.fffffffffffffp+1023")
 
 
@@ -77,13 +90,45 @@ def run(
         memory_bytes=memory_bytes,
         cancelled=cancelled,
         progress=progress,
-        algorithm="curvature_laplacian",
+        algorithm=ALGORITHM,
         version=VERSION,
-        method="centred-affine-laplacian",
-        unit="1/m",
+        method=METHOD,
+        unit=UNIT,
         dtype="float64",
         nodata=NODATA,
         calculate=lambda data, affine, horizontal, model: laplacian(
             data, affine, horizontal, model.vertical_metres_per_unit
         ),
     )
+
+
+def provenance(parameters, tile):
+    return {**parameters.provenance(tile), "method": METHOD, "output_unit": UNIT}
+
+
+def validate_output(path, *, cancelled=lambda: False):
+    import numpy as np
+    from rasterio.enums import MaskFlags
+
+    from lineament_core.infrastructure.execution import check_cancelled
+    from lineament_core.infrastructure.gis.raster import open_tiff, windows
+
+    with open_tiff(path) as dataset:
+        if (
+            dataset.dtypes != ("float64",)
+            or dataset.units != (UNIT,)
+            or dataset.nodata != NODATA
+            or dataset.mask_flag_enums != ([MaskFlags.per_dataset],)
+        ):
+            raise ValueError(
+                "Curvature requires signed float64 and an internal validity mask"
+            )
+        for window in windows(dataset.width, dataset.height, 1024):
+            check_cancelled(cancelled)
+            values = dataset.read(1, window=window)
+            valid = dataset.read_masks(1, window=window) != 0
+            if (
+                not np.array_equal(values == NODATA, ~valid)
+                or not np.isfinite(values[valid]).all()
+            ):
+                raise ValueError("Invalid curvature sample or mask")

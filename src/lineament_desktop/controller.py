@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, QProcess, Qt, QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from lineament_core.application import Job
+from lineament_core.science import curvature
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.lifecycle import JobLifecycle, JobState
@@ -296,11 +297,11 @@ class ProjectController(QObject):
             ):
                 parameters["hough"]["min_length_m"] = self.window.hough_length.value()
                 version = METRIC_HOUGH_DESCRIPTORS[algorithm].algorithm.version
-        elif algorithm == "slope":
+        elif algorithm in {"slope", curvature.ALGORITHM}:
             declared = self.window.vertical_unit.text().strip()
             if declared:
                 parameters["vertical_unit"] = declared
-            version = SLOPE_VERSION
+            version = SLOPE_VERSION if algorithm == "slope" else curvature.VERSION
         else:
             raise ValueError("Unknown algorithm")
         job = Job(

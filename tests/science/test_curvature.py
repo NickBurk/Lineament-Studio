@@ -79,6 +79,45 @@ def test_geotiff_keeps_signed_values_and_mask_across_tiles(tmp_path):
     np.testing.assert_array_equal(outputs[0][0], outputs[1][0])
     np.testing.assert_array_equal(outputs[0][1], outputs[1][1])
 
+    from io import BytesIO
+    from uuid import UUID, uuid4
+
+    from lineament_core.application import Job
+    from lineament_core.domain import ProjectRef, SourceAssetRef
+    from lineament_core.infrastructure.data.project import Project
+    from lineament_core.lifecycle import ExitCode, JobLifecycle, JobState
+    from lineament_core.science.curvature import DESCRIPTOR
+    from lineament_core.wire import encode_command
+    from lineament_core.worker import serve
+
+    project = Project.create(tmp_path / "work")
+    source_id = project.add_dem(source, "copy")
+    job = Job(
+        uuid4(),
+        ProjectRef(UUID(project.snapshot()["project_id"])),
+        DESCRIPTOR.algorithm,
+        {"source": SourceAssetRef(UUID(source_id))},
+        {"vertical_metres_per_unit": 1, "tile": 3},
+        "standard",
+    )
+    project.close()
+    frames = BytesIO()
+    status = serve(project.root, BytesIO(encode_command(job)), frames)
+    assert status is ExitCode.COMPLETED
+    lifecycle = JobLifecycle(job)
+    for line in frames.getvalue().splitlines(keepends=True):
+        lifecycle.accept_frame(line)
+    assert lifecycle.finish(status) is JobState.COMPLETED
+    (artifact,) = lifecycle.result.artifacts
+    assert artifact.kind == "raster"
+    reopened = Project.open(project.root)
+    (item,) = reopened.snapshot()["results"]
+    assert item["id"] == str(artifact.id)
+    assert item["provenance"]["algorithm"] == "curvature_laplacian"
+    assert item["provenance"]["output"]["dtype"] == "float64"
+    assert item["provenance"]["parameters"]["output_unit"] == "1/m"
+    reopened.close()
+
 
 def test_rejects_affine_metric_underflow():
     grid = Affine.scale(1e170, -1e170)

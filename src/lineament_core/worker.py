@@ -17,6 +17,7 @@ from .infrastructure.data.manifest import ProjectError
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
 from .lifecycle import ExitCode, JobLifecycle, JobState
+from .science import curvature
 from .science.detection import (
     DETECTORS,
     METRIC_HOUGH_DESCRIPTORS,
@@ -124,11 +125,17 @@ def _parameters(
         except (TypeError, ValueError, OverflowError):
             raise ContractError(ErrorCode.INVALID_PARAMETERS) from None
         return values, band, 512
-    if job.algorithm.id not in {"hillshade", "slope", MULTIDIRECTIONAL_ID}:
+    if job.algorithm.id not in {
+        "hillshade",
+        "slope",
+        MULTIDIRECTIONAL_ID,
+        curvature.ALGORITHM,
+    }:
         raise ContractError(ErrorCode.UNKNOWN_OPERATION)
-    if job.algorithm.id in {"slope", MULTIDIRECTIONAL_ID}:
+    if job.algorithm.id in {"slope", MULTIDIRECTIONAL_ID, curvature.ALGORITHM}:
         registry = AlgorithmRegistry()
         registry.register(SLOPE_DESCRIPTOR)
+        registry.register(curvature.DESCRIPTOR)
         registry.register(MULTIDIRECTIONAL_DESCRIPTOR)
         registry.resolve(job.algorithm)
     elif job.algorithm.version != HILLSHADE_VERSION:
@@ -141,7 +148,7 @@ def _parameters(
         else job.parameters
     )
     optional = {"band", "tile"}
-    if job.algorithm.id == "slope":
+    if job.algorithm.id in {"slope", curvature.ALGORITHM}:
         required = {"vertical_metres_per_unit"}
         optional.add("vertical_unit")
         default_tile = 1024
@@ -255,7 +262,11 @@ def serve(project_root: Path, source, target) -> ExitCode:
             source_id=str(job.inputs["source"].id),
             job_id=str(job.id),
             **(
-                {"slope": parameters}
+                {
+                    "curvature"
+                    if job.algorithm.id == curvature.ALGORITHM
+                    else "slope": parameters
+                }
                 if isinstance(parameters, SlopeParameters)
                 else {"detection": parameters}
                 if isinstance(parameters, dict)
