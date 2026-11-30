@@ -181,3 +181,14 @@ otherwise identical geometry ties and sort the contributors. Visit
 representatives in the same longest-first order used for deduplication.
 For each, minimize gap then maximum perpendicular distance among eligible
 later survivors. An overlap has zero axial gap.
+
+The first project integration is Canny/Hough 1.2.0 with required postprocessing
+options. Canny/Hough 1.0.0 and 1.1.0 remain executable and readable without
+rewriting provenance. The existing projected DEM is the source. Each
+unprocessed candidate receives a stable ordinal in normalized detector order.
+The output GeoPackage contains the processed geometry in output order.
+Provenance records raw count, filter and merge settings, and sorted source
+ordinals per output. Ordinals are local to the job, not geological or global
+segment identities. No new Wire input reference type or project schema is
+needed for this profile. Reprocessing arbitrary prior vector artifacts is a
+separate contract.
