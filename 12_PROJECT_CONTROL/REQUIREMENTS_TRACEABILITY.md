@@ -63,7 +63,7 @@ Implementation/test evidence заполняются только по факти
 | UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
 | UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
 | UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
-| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | batch integration |
+| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | partial: Desktop serial batch over project DEMs, shared algorithm options, progress, stop-on-failure and commit-safe cancellation |
 | QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | clean QGIS execution |
 | GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test |
 | EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip |
@@ -116,7 +116,7 @@ The wheel and contract results are recorded in the [Phase 1 report](../docs/PHAS
 | RANK-001 / RANK-003 | Distinct rank and geological values in test_domain_application | IN_PROGRESS. Calculation and expert assignment pending |
 | DATA-002 / DATA-009 | Explicit CRS states and units in test_domain_application | IN_PROGRESS. Dataset preflight and transformations pending |
 | PROJ-003 / PROJ-006 / PROJ-008 | Project/source UUID references in test_domain_application | NOT_STARTED at product level. Storage remains in Phase 2 |
-| BAT-001 | One-job ordering and new UUID per retry documented in API Contracts | NOT_STARTED at product level. Batch integration remains pending |
+| BAT-001 | One-job ordering and new UUID per retry documented in API Contracts | Partial development profile. One project, 2–32 DEMs, exact Worker lifecycle and durable reopen. Cross-project and persisted plan coverage pending |
 | NFR-REPRO-001 | Exact algorithm and result versions in test_wire_lifecycle | IN_PROGRESS. Persistent provenance remains pending |
 
 ## Правило завершения

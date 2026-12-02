@@ -101,6 +101,19 @@ Pass each record to `JobLifecycle.accept_frame`. On EOF call `finish(process_ret
 
 For retry use a new UUID. Cross-process duplicate protection and durable recovery remain open in OQ-24/26. [Complete successful replay](../tests/fixtures/completed.jsonl)
 
+## Desktop batch development profile
+
+The Desktop queue prepares one immutable job per DEM in project order
+using the current algorithm settings and a fresh UUID for each job. It
+runs 2–32 DEMs serially with one active Worker process. It starts the
+next job only after the previous Worker exits with internally consistent
+success. A failed job or transport stops the queue. Cancel requests
+cancellation of the current Worker when allowed. From the commit
+boundary it stops only later jobs. A project refresh after termination
+shows results durably published before the stop. Existing Wire events and
+the project publication lifecycle apply individually. Cross-project
+scheduling and persisted batch plans are outside this bounded profile.
+
 ## Compatibility
 
 | Version | Rule |
