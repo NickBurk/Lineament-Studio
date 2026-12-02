@@ -49,3 +49,8 @@ angles for mean orientation and concentration. Skip undefined orientations
 and report their count. When the normalized resultant is ≤1e-12, mean
 orientation is undefined. Validate reversal, 179°/1° wrap-around, orthogonal
 cancellation, closed geometry, duplicate vertices and projected length units.
+
+Use one vote per defined line for the doubled-angle mean/concentration.
+A closed ring includes the last-to-first turn, so total deflection does
+not depend on the chosen first vertex. Include a rotated start-vertex
+fixture. The rose length totals are reported separately.

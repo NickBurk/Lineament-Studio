@@ -44,3 +44,7 @@ G3 below. Equal scores cannot be split. Record the cohort size, rule,
 component percentiles and score. This is a geometric class within the
 selected cohort and carries no Geological Order. Check tied, tied-boundary,
 singleton and nonfinite fixtures.
+
+Use exact integer midrank and weighted-score numerators to detect ties
+and classify thirds without floating point boundary splits. Convert to
+display percentiles only after assigning the class.
