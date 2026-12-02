@@ -40,3 +40,13 @@ the same project, immutable artifact and annotation schema. Absent decisions
 remain absent. Independent snapshots with equal titles remain distinct by
 UUID. The profile does not resolve a class dictionary, production
 AnnotationSet catalog, authenticated access or Project format changes.
+
+Version 1 requires canonical UTF-8 JSON (at most 16 MiB), exact project and
+result UUIDs, checksums for both the result and the source version recorded
+at publication, and the projected result CRS. Reopen or import against the
+verified project candidate layer and reject unknown FIDs. Reject gaps in
+revisions, time reversal and geometry references inconsistent with replay.
+The exported file by itself cannot authenticate its author or prove
+integrity of its history. A newer snapshot with the same set UUID
+represents a revision of that set. Reject duplicate set UUIDs when comparing
+independent decisions.
