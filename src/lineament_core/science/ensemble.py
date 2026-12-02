@@ -226,6 +226,7 @@ def export_project_ensemble(root, source_id, destination, *, distance_m):
         source_crs = CRS.from_wkt(source["metadata"]["crs"])
         runs, evidence = [], []
         count = 0
+        coverage = None
         for result in snapshot["results"]:
             record = result["provenance"]
             family = family_ids.get(record["algorithm"])
@@ -239,14 +240,25 @@ def export_project_ensemble(root, source_id, destination, *, distance_m):
             count += record["output"]["feature_count"]
             if len(runs) == MAX_RUNS or count > MAX_SEGMENTS:
                 raise ValueError("Selected DEM exceeds the bounded ensemble profile")
+            parameters = record["parameters"]
+            scale_factor = parameters.get("scale", {}).get("factor", 1)
+            footprint = tuple(value * scale_factor for value in parameters["window"])
+            if coverage is None:
+                coverage = footprint
+            elif footprint != coverage:
+                raise ValueError(
+                    "Ensemble requires identical DEM coverage for all selected runs"
+                )
             artifact = project.root / result["path"]
+            if checksum(artifact) != result["checksum"]:
+                raise ValueError("Ensemble candidate checksum changed")
             crs, segments = read_candidate_lines(artifact)
             if (
                 CRS.from_wkt(crs) != source_crs
                 or checksum(artifact) != result["checksum"]
             ):
                 raise ValueError("Ensemble candidate CRS or checksum changed")
-            scale = str(record["parameters"].get("scale", {}).get("factor", 1))
+            scale = str(scale_factor)
             candidates = tuple(
                 Line(str(index), geometry)
                 for index, (geometry, _, _) in enumerate(segments, 1)
@@ -319,6 +331,7 @@ def export_project_ensemble(root, source_id, destination, *, distance_m):
                         "source_version_id": source["source_version_id"],
                         "source_checksum": source["checksum"],
                         "source_crs": source_crs.to_wkt(),
+                        "coverage_source_pixels": coverage,
                     },
                 },
                 allow_nan=False,

@@ -72,3 +72,9 @@ aggregated factor-one results. The exported WGS84 GeoJSON includes run IDs,
 artifact checksums and support evidence. This workflow compares completed
 results. It does not yet orchestrate the 24-run default profile or publish
 the comparison as a new project artifact.
+
+All selected runs must have identical coverage in the original DEM grid.
+Compare the stored window times its scale factor. Reject selection with
+different or trailing-cropped coverage rather than counting a run that did
+not search the same area. Record original pixel coverage in the export.
+The current cap applies after project snapshot integrity checks.
