@@ -4,6 +4,7 @@ import math
 import re
 from datetime import datetime
 
+from lineament_core.science import curvature
 from lineament_core.science.detection import (
     DETECTORS,
     DIRECT_METHODS,
@@ -70,6 +71,7 @@ def executable_supported(algorithm, version):
     ) in {
         ("hillshade", VERSION),
         ("slope", SLOPE_VERSION),
+        (curvature.ALGORITHM, curvature.VERSION),
         (MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION),
     }
 
@@ -254,8 +256,10 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             return encode(record)
         params = record["parameters"]
         is_slope = record["algorithm"] == "slope"
-        if is_slope:
-            if record["algorithm_version"] != SLOPE_VERSION:
+        is_curvature = record["algorithm"] == curvature.ALGORITHM
+        if is_slope or is_curvature:
+            version = SLOPE_VERSION if is_slope else curvature.VERSION
+            if record["algorithm_version"] != version:
                 raise ValueError("Unsupported slope version")
             if type(params) is not dict or params.keys() != {
                 "method",
@@ -266,8 +270,8 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             }:
                 raise ValueError("Incomplete slope parameters")
             if (
-                params["method"] != "horn"
-                or params["output_unit"] != "degree"
+                params["method"] != ("horn" if is_slope else curvature.METHOD)
+                or params["output_unit"] != ("degree" if is_slope else curvature.UNIT)
                 or params["mask_policy"] != "all-nine-valid-internal"
                 or type(params["tile_size"]) is not int
                 or params["tile_size"] <= 0
@@ -342,7 +346,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             "foot": 0.3048,
             "us survey foot": 1200 / 3937,
         }
-        if is_slope:
+        if is_slope or is_curvature:
             light.resolve_unit(source["vertical_unit"])
         if unit != "explicit metres-per-unit" and (
             unit not in factors
@@ -360,7 +364,15 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             output["band_scale"],
             output["band_offset"],
             output["vertical_unit"],
-        ) != (1, 1, "float32", -1.0, 1.0, 0.0, "degree" if is_slope else None):
+        ) != (
+            1,
+            1,
+            "float64" if is_curvature else "float32",
+            curvature.NODATA if is_curvature else -1.0,
+            1.0,
+            0.0,
+            "degree" if is_slope else curvature.UNIT if is_curvature else None,
+        ):
             raise ValueError("Incompatible Hillshade output metadata")
         return encode(record)
     except (ValueError, TypeError, KeyError, OverflowError) as exc:

@@ -117,6 +117,43 @@ def run(
     progress=lambda fraction: None,
 ):
     """Write a new float32 GeoTIFF and report progress in [0, 1]."""
+    _run_derivative(
+        source,
+        output,
+        parameters,
+        band=band,
+        tile=tile,
+        memory_bytes=memory_bytes,
+        cancelled=cancelled,
+        progress=progress,
+        algorithm="slope",
+        version=VERSION,
+        method="horn",
+        unit="degree",
+        dtype="float32",
+        nodata=-1.0,
+        calculate=slope_degrees,
+    )
+
+
+def _run_derivative(
+    source,
+    output,
+    parameters,
+    *,
+    band,
+    tile,
+    memory_bytes,
+    cancelled,
+    progress,
+    algorithm,
+    version,
+    method,
+    unit,
+    dtype,
+    nodata,
+    calculate,
+):
     import numpy as np
     import rasterio
     from rasterio.windows import Window
@@ -127,7 +164,7 @@ def run(
     if type(tile) is not int or tile < 1:
         raise ValueError("Tile size must be a positive integer")
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
-        staged = Path(temp) / "slope.tif"
+        staged = Path(temp) / "derivative.tif"
         with open_tiff(source) as src:
             if type(band) is not int or not 1 <= band <= src.count:
                 raise ValueError("Selected band does not exist")
@@ -155,8 +192,8 @@ def run(
                 width=src.width,
                 height=src.height,
                 count=1,
-                dtype="float32",
-                nodata=-1.0,
+                dtype=dtype,
+                nodata=nodata,
                 crs=src.crs,
                 transform=src.transform,
                 tiled=True,
@@ -170,11 +207,11 @@ def run(
                 rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True),
                 rasterio.open(staged, "w", **kwargs) as dst,
             ):
-                dst.set_band_unit(1, "degree")
+                dst.set_band_unit(1, unit)
                 dst.update_tags(
-                    algorithm="slope",
-                    algorithm_version=VERSION,
-                    method="horn",
+                    algorithm=algorithm,
+                    algorithm_version=version,
+                    method=method,
                     tile_size=tile,
                     vertical_unit=resolved_unit,
                     vertical_metres_per_unit=parameters.vertical_metres_per_unit,
@@ -207,9 +244,11 @@ def run(
                             0.0,
                         )
                     )
-                    values = slope_degrees(arr, src.transform, factor, parameters)
+                    values = calculate(arr, src.transform, factor, parameters)
                     dst.write(values, 1, window=window)
-                    dst.write_mask((values >= 0).astype("uint8") * 255, window=window)
+                    dst.write_mask(
+                        (values != nodata).astype("uint8") * 255, window=window
+                    )
                     if index < count:
                         notify(progress, index / count)
             if cancelled():

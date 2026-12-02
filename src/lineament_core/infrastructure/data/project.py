@@ -714,6 +714,7 @@ class Project:
         job_id,
         light=None,
         slope=None,
+        curvature=None,
         detection=None,
         band=1,
         tile=None,
@@ -741,22 +742,30 @@ class Project:
 
         identity(source_id)
         identity(job_id)
-        if sum(value is not None for value in (light, slope, detection)) != 1:
+        if (
+            sum(value is not None for value in (light, slope, curvature, detection))
+            != 1
+        ):
             raise ProjectError("Select exactly one algorithm parameter object")
         algorithm = "slope" if slope is not None else "hillshade"
-        parameters = slope if slope is not None else light
+        from lineament_core.science import curvature as curvature_method
+
+        derivative = slope if slope is not None else curvature
+        parameters = derivative if derivative is not None else light
         expected_type = (
             (slope_method.SlopeParameters,)
-            if slope is not None
+            if derivative is not None
             else (Illumination, MultidirectionalIllumination)
         )
         if detection is None and type(parameters) not in expected_type:
             raise ProjectError("Expected normalized algorithm parameters")
-        tile = (1024 if slope is not None else 512) if tile is None else tile
+        tile = (1024 if derivative is not None else 512) if tile is None else tile
         if type(tile) is not int or tile <= 0:
             raise ProjectError("Tile size must be a positive integer")
-        if slope is not None:
-            VERSION, run = slope_method.VERSION, slope_method.run
+        if derivative is not None:
+            selected = slope_method if slope is not None else curvature_method
+            algorithm = selected.DESCRIPTOR.algorithm.id
+            VERSION, run = selected.VERSION, selected.run
         if isinstance(light, MultidirectionalIllumination):
             algorithm, VERSION = MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION
         if detection is not None:
@@ -849,8 +858,8 @@ class Project:
                     opencv=result.opencv_version, pyogrio=pyogrio.__version__
                 )
             else:
-                if slope is not None:
-                    source["vertical_unit"] = slope.resolve_unit(
+                if derivative is not None:
+                    source["vertical_unit"] = derivative.resolve_unit(
                         source["vertical_unit"]
                     )
                 elif not source["vertical_unit"]:
@@ -867,9 +876,9 @@ class Project:
                         notify(progress, fraction) if fraction < 1 else None
                     ),
                 )
-                if slope is not None:
-                    slope_method.validate_output(output, cancelled=cancelled)
-                if slope is None:
+                if derivative is not None:
+                    selected.validate_output(output, cancelled=cancelled)
+                else:
                     with rasterio.open(output, "r+") as dataset:
                         dataset.update_tags(tile_size=tile)
                 result_metadata = raster_metadata(
@@ -878,6 +887,8 @@ class Project:
                 result_parameters = (
                     slope.provenance(tile)
                     if slope is not None
+                    else curvature_method.provenance(curvature, tile)
+                    if curvature is not None
                     else light.provenance(tile)
                     if isinstance(light, MultidirectionalIllumination)
                     else asdict(light)

@@ -65,6 +65,7 @@ _TEXT = {
         "algorithm": "Algorithm",
         "hillshade": "Hillshade",
         "slope": "Slope",
+        "curvature_laplacian": "Terrain Laplacian (1/m)",
         "canny_hough": "Canny/Hough candidate lines",
         "log_hough": "LoG/Hough candidate lines",
         "lsd": "LSD candidate lines",
@@ -118,6 +119,7 @@ _TEXT = {
         "algorithm": "Алгоритм",
         "hillshade": "Отмывка рельефа",
         "slope": "Уклон",
+        "curvature_laplacian": "Лапласиан рельефа (1/м)",
         "canny_hough": "Линии-кандидаты Canny/Hough",
         "log_hough": "Линии-кандидаты LoG/Hough",
         "lsd": "Линии-кандидаты LSD",
@@ -209,6 +211,7 @@ class ProjectWindow(QMainWindow):
         self.algorithm = QComboBox()
         self.algorithm.addItem(self.text["hillshade"], "hillshade")
         self.algorithm.addItem(self.text["slope"], "slope")
+        self.algorithm.addItem(self.text["curvature_laplacian"], "curvature_laplacian")
         self.algorithm.addItem(self.text["canny_hough"], "canny_hough")
         self.algorithm.addItem(self.text["log_hough"], "log_hough")
         self.algorithm.addItem(self.text["lsd"], "lsd")
@@ -288,11 +291,11 @@ class ProjectWindow(QMainWindow):
         self.central.setCurrentWidget(canvas)
 
     def _algorithm_changed(self) -> None:
-        slope = self.algorithm.currentData() == "slope"
+        derivative = self.algorithm.currentData() in {"slope", "curvature_laplacian"}
         for control in (self.azimuth, self.altitude, self.z_factor):
-            control.setEnabled(not slope)
+            control.setEnabled(not derivative)
         self.azimuth.setEnabled(self.algorithm.currentData() == "hillshade")
-        self.vertical_unit.setEnabled(slope)
+        self.vertical_unit.setEnabled(derivative)
         detection = self.algorithm.currentData() in {
             "canny_hough",
             "log_hough",
@@ -307,7 +310,7 @@ class ProjectWindow(QMainWindow):
         if detection:
             self.altitude.setEnabled(False)
             self.z_factor.setEnabled(False)
-        self.tile.setValue(1024 if slope else 512)
+        self.tile.setValue(1024 if derivative else 512)
 
     def show_busy(self, message: str) -> None:
         self._busy = True
