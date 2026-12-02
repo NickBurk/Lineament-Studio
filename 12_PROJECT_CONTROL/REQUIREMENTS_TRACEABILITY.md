@@ -54,9 +54,9 @@ Implementation/test evidence заполняются только по факти
 | REV-004 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-005 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-006 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| DS-001 | DATASET_BUILDER | datasets | P1 | chips/spatial split/provenance |
-| DS-002 | DATASET_BUILDER | datasets | P1 | chips/spatial split/provenance |
-| DS-003 | DATASET_BUILDER | datasets | P1 | chips/spatial split/provenance |
+| DS-001 | DATASET_BUILDER | datasets | P1 | partial: offline GeoTIFF chip/mask archive from one verified annotation set; Dataset Builder UI pending |
+| DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending |
+| DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip |
 | ML-001 | ML_ENGINE | ml | P1 | train/evaluate/version |
 | ML-002 | ML_ENGINE | ml | P1 | train/evaluate/version |
 | UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
