@@ -4,7 +4,7 @@ import math
 import re
 from datetime import datetime
 
-from lineament_core.science import curvature
+from lineament_core.science import curvature, tpi
 from lineament_core.science.detection import (
     DETECTORS,
     DIRECT_METHODS,
@@ -72,6 +72,7 @@ def executable_supported(algorithm, version):
         ("hillshade", VERSION),
         ("slope", SLOPE_VERSION),
         (curvature.ALGORITHM, curvature.VERSION),
+        (tpi.ALGORITHM, tpi.VERSION),
         (MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION),
     }
 
@@ -257,11 +258,30 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
         params = record["parameters"]
         is_slope = record["algorithm"] == "slope"
         is_curvature = record["algorithm"] == curvature.ALGORITHM
-        if is_slope or is_curvature:
-            version = SLOPE_VERSION if is_slope else curvature.VERSION
+        is_tpi = record["algorithm"] == tpi.ALGORITHM
+        signed = is_curvature or is_tpi
+        unit_name = (
+            "degree"
+            if is_slope
+            else curvature.UNIT
+            if is_curvature
+            else tpi.UNIT
+            if is_tpi
+            else None
+        )
+        if is_slope or signed:
+            version = (
+                SLOPE_VERSION
+                if is_slope
+                else curvature.VERSION
+                if is_curvature
+                else tpi.VERSION
+            )
             if record["algorithm_version"] != version:
                 raise ValueError("Unsupported slope version")
-            if type(params) is not dict or params.keys() != {
+            if type(params) is not dict or params.keys() != (
+                {"radius_m"} if is_tpi else set()
+            ) | {
                 "method",
                 "vertical_metres_per_unit",
                 "output_unit",
@@ -270,15 +290,42 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             }:
                 raise ValueError("Incomplete slope parameters")
             if (
-                params["method"] != ("horn" if is_slope else curvature.METHOD)
-                or params["output_unit"] != ("degree" if is_slope else curvature.UNIT)
-                or params["mask_policy"] != "all-nine-valid-internal"
+                params["method"]
+                != (
+                    "horn"
+                    if is_slope
+                    else curvature.METHOD
+                    if is_curvature
+                    else tpi.METHOD
+                )
+                or params["output_unit"] != unit_name
+                or params["mask_policy"]
+                != ("all-disk-valid-internal" if is_tpi else "all-nine-valid-internal")
                 or type(params["tile_size"]) is not int
                 or params["tile_size"] <= 0
                 or type(params["vertical_metres_per_unit"]) is not float
             ):
                 raise ValueError("Invalid slope parameters")
-            light = SlopeParameters(params["vertical_metres_per_unit"])
+            if is_tpi:
+                if type(params["radius_m"]) is not float:
+                    raise ValueError("Invalid TPI radius")
+                light = tpi.TPIParameters(
+                    vertical_metres_per_unit=params["vertical_metres_per_unit"],
+                    radius_m=params["radius_m"],
+                )
+                from affine import Affine
+
+                source = record["source"]
+                _validate_raster_metadata(source)
+                offsets, _ = tpi.footprint(
+                    Affine(*source["transform"]),
+                    source["horizontal_metres_per_unit"],
+                    light.radius_m,
+                )
+                if params["tile_size"] ** 2 * len(offsets) > tpi.MAX_PAIRS:
+                    raise ValueError("TPI provenance exceeds the bounded work budget")
+            else:
+                light = SlopeParameters(params["vertical_metres_per_unit"])
         elif record["algorithm"] == MULTIDIRECTIONAL_ID:
             if record["algorithm_version"] != MULTIDIRECTIONAL_VERSION:
                 raise ValueError("Unsupported multidirectional version")
@@ -346,7 +393,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             "foot": 0.3048,
             "us survey foot": 1200 / 3937,
         }
-        if is_slope or is_curvature:
+        if is_slope or signed:
             light.resolve_unit(source["vertical_unit"])
         if unit != "explicit metres-per-unit" and (
             unit not in factors
@@ -367,11 +414,11 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
         ) != (
             1,
             1,
-            "float64" if is_curvature else "float32",
-            curvature.NODATA if is_curvature else -1.0,
+            "float64" if signed else "float32",
+            curvature.NODATA if signed else -1.0,
             1.0,
             0.0,
-            "degree" if is_slope else curvature.UNIT if is_curvature else None,
+            unit_name,
         ):
             raise ValueError("Incompatible Hillshade output metadata")
         return encode(record)

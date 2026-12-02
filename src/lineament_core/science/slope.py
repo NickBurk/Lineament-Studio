@@ -153,6 +153,8 @@ def _run_derivative(
     dtype,
     nodata,
     calculate,
+    prepare=None,
+    algorithm_tags=None,
 ):
     import numpy as np
     import rasterio
@@ -183,8 +185,12 @@ def _run_derivative(
                 or src.transform.determinant == 0
             ):
                 raise ValueError("Invalid horizontal scale or transform")
+            halo_pixels = 1
+            if prepare is not None:
+                halo_pixels, calculate = prepare(src.transform, factor)
             if (
-                256 * (tile + 2) ** 2 + 16 * math.prod(src.block_shapes[band - 1])
+                256 * (tile + 2 * halo_pixels) ** 2
+                + 16 * math.prod(src.block_shapes[band - 1])
             ) > memory_bytes:
                 raise MemoryError("Slope working-set estimate exceeds budget")
             kwargs = dict(
@@ -218,15 +224,16 @@ def _run_derivative(
                     source_band_scale=band_scale,
                     source_band_offset=band_offset,
                     horizontal_metres_per_unit=factor,
+                    **(algorithm_tags or {}),
                 )
                 for index, window in enumerate(windows(src.width, src.height, tile), 1):
                     if cancelled():
                         raise Cancelled()
                     halo = Window(
-                        window.col_off - 1,
-                        window.row_off - 1,
-                        window.width + 2,
-                        window.height + 2,
+                        window.col_off - halo_pixels,
+                        window.row_off - halo_pixels,
+                        window.width + 2 * halo_pixels,
+                        window.height + 2 * halo_pixels,
                     )
                     # Clip the read, then pad outside the actual raster with NaN.
                     clipped = halo.intersection(Window(0, 0, src.width, src.height))

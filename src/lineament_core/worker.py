@@ -17,7 +17,7 @@ from .infrastructure.data.manifest import ProjectError
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
 from .lifecycle import ExitCode, JobLifecycle, JobState
-from .science import curvature
+from .science import curvature, tpi
 from .science.detection import (
     DETECTORS,
     METRIC_HOUGH_DESCRIPTORS,
@@ -130,12 +130,19 @@ def _parameters(
         "slope",
         MULTIDIRECTIONAL_ID,
         curvature.ALGORITHM,
+        tpi.ALGORITHM,
     }:
         raise ContractError(ErrorCode.UNKNOWN_OPERATION)
-    if job.algorithm.id in {"slope", MULTIDIRECTIONAL_ID, curvature.ALGORITHM}:
+    if job.algorithm.id in {
+        "slope",
+        MULTIDIRECTIONAL_ID,
+        curvature.ALGORITHM,
+        tpi.ALGORITHM,
+    }:
         registry = AlgorithmRegistry()
         registry.register(SLOPE_DESCRIPTOR)
         registry.register(curvature.DESCRIPTOR)
+        registry.register(tpi.DESCRIPTOR)
         registry.register(MULTIDIRECTIONAL_DESCRIPTOR)
         registry.resolve(job.algorithm)
     elif job.algorithm.version != HILLSHADE_VERSION:
@@ -144,11 +151,16 @@ def _parameters(
         raise ContractError(ErrorCode.INVALID_INPUTS)
     values = dict(
         registry.validate(job)
-        if job.algorithm.id in {MULTIDIRECTIONAL_ID, curvature.ALGORITHM}
+        if job.algorithm.id in {MULTIDIRECTIONAL_ID, curvature.ALGORITHM, tpi.ALGORITHM}
         else job.parameters
     )
     optional = {"band", "tile"}
-    if job.algorithm.id in {"slope", curvature.ALGORITHM}:
+    if job.algorithm.id == tpi.ALGORITHM:
+        required = {"vertical_metres_per_unit", "radius_m"}
+        optional.add("vertical_unit")
+        default_tile = tpi.DEFAULT_TILE
+        parameter_type = tpi.TPIParameters
+    elif job.algorithm.id in {"slope", curvature.ALGORITHM}:
         required = {"vertical_metres_per_unit"}
         optional.add("vertical_unit")
         default_tile = 1024
@@ -265,6 +277,8 @@ def serve(project_root: Path, source, target) -> ExitCode:
                 {
                     "curvature"
                     if job.algorithm.id == curvature.ALGORITHM
+                    else "tpi"
+                    if job.algorithm.id == tpi.ALGORITHM
                     else "slope": parameters
                 }
                 if isinstance(parameters, SlopeParameters)

@@ -65,6 +65,9 @@ _TEXT = {
         "algorithm": "Algorithm",
         "hillshade": "Hillshade",
         "slope": "Slope",
+        "tpi": "Topographic Position Index (m)",
+        "tpi_radius": "TPI radius (m)",
+        "tpi_radius_required": "Enter a positive TPI radius in metres.",
         "curvature_laplacian": "Terrain Laplacian (1/m)",
         "canny_hough": "Canny/Hough candidate lines",
         "log_hough": "LoG/Hough candidate lines",
@@ -119,6 +122,9 @@ _TEXT = {
         "algorithm": "Алгоритм",
         "hillshade": "Отмывка рельефа",
         "slope": "Уклон",
+        "tpi": "Индекс топографической позиции (м)",
+        "tpi_radius": "Радиус TPI (м)",
+        "tpi_radius_required": "Укажите положительный радиус TPI в метрах.",
         "curvature_laplacian": "Лапласиан рельефа (1/м)",
         "canny_hough": "Линии-кандидаты Canny/Hough",
         "log_hough": "Линии-кандидаты LoG/Hough",
@@ -212,6 +218,7 @@ class ProjectWindow(QMainWindow):
         self.algorithm.addItem(self.text["hillshade"], "hillshade")
         self.algorithm.addItem(self.text["slope"], "slope")
         self.algorithm.addItem(self.text["curvature_laplacian"], "curvature_laplacian")
+        self.algorithm.addItem(self.text["tpi"], "tpi")
         self.algorithm.addItem(self.text["canny_hough"], "canny_hough")
         self.algorithm.addItem(self.text["log_hough"], "log_hough")
         self.algorithm.addItem(self.text["lsd"], "lsd")
@@ -242,6 +249,10 @@ class ProjectWindow(QMainWindow):
         self.hough_length.setDecimals(3)
         self.hough_length.setSpecialValueText(self.text["hough_disabled"])
         self.hough_length.setEnabled(False)
+        self.tpi_radius = QDoubleSpinBox()
+        self.tpi_radius.setRange(0, 1e9)
+        self.tpi_radius.setDecimals(3)
+        self.tpi_radius.setEnabled(False)
         self.algorithm.currentIndexChanged.connect(self._algorithm_changed)
         for label, widget in (
             ("DEM", self.dem),
@@ -253,6 +264,7 @@ class ProjectWindow(QMainWindow):
             (self.text["vertical_unit"], self.vertical_unit),
             (self.text["tile"], self.tile),
             (self.text["hough_length"], self.hough_length),
+            (self.text["tpi_radius"], self.tpi_radius),
         ):
             options.addRow(label, widget)
         controls = QDockWidget(self.text["processing"], self)
@@ -291,7 +303,11 @@ class ProjectWindow(QMainWindow):
         self.central.setCurrentWidget(canvas)
 
     def _algorithm_changed(self) -> None:
-        derivative = self.algorithm.currentData() in {"slope", "curvature_laplacian"}
+        derivative = self.algorithm.currentData() in {
+            "slope",
+            "curvature_laplacian",
+            "tpi",
+        }
         for control in (self.azimuth, self.altitude, self.z_factor):
             control.setEnabled(not derivative)
         self.azimuth.setEnabled(self.algorithm.currentData() == "hillshade")
@@ -310,7 +326,9 @@ class ProjectWindow(QMainWindow):
         if detection:
             self.altitude.setEnabled(False)
             self.z_factor.setEnabled(False)
-        self.tile.setValue(1024 if derivative else 512)
+        use_tpi = self.algorithm.currentData() == "tpi"
+        self.tpi_radius.setEnabled(use_tpi)
+        self.tile.setValue(256 if use_tpi else 1024 if derivative else 512)
 
     def show_busy(self, message: str) -> None:
         self._busy = True
