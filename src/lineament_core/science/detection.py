@@ -17,6 +17,7 @@ from . import edlines as edlines_detector
 from . import log as log_detector
 from . import lsd as lsd_detector
 from . import postprocess as line_processing
+from .orientation import grid_bearing
 from .multiscale import aggregate_dem, scale_grid
 from .canny import (
     PercentileEvidence,
@@ -382,13 +383,10 @@ def detect_dem_window(
             (
                 line.endpoints,
                 line.length_m,
-                math.degrees(
-                    math.atan2(
-                        line.endpoints[1][0] - line.endpoints[0][0],
-                        line.endpoints[1][1] - line.endpoints[0][1],
-                    )
-                )
-                % 180,
+                grid_bearing(
+                    line.endpoints[1][0] - line.endpoints[0][0],
+                    line.endpoints[1][1] - line.endpoints[0][1],
+                ),
             )
             for line in processed
         )

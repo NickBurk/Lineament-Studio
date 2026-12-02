@@ -3,6 +3,7 @@
 import math
 from dataclasses import dataclass
 
+from .orientation import grid_bearing
 from .postprocess import _length, _point
 
 VERSION = "1.0.0"
@@ -59,7 +60,7 @@ def metrics(points, *, metres_per_unit):
     if not math.isfinite(density):
         raise ValueError("Polyline deflection exceeds supported metric range")
     a, b = vertices[0], vertices[-1]
-    angle = None if closed else math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) % 180
+    angle = None if closed else grid_bearing(b[0] - a[0], b[1] - a[1])
     chord = math.dist(a, b)
     return GeometryMetrics(
         length_m, angle, min(1.0, chord / total), deflection, density

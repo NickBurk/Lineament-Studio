@@ -56,3 +56,11 @@ def test_rank_class_boundary_and_ties_are_stable():
     assert geometric_ranks([]) == ()
     with pytest.raises(ValueError, match="Invalid geometry"):
         geometric_ranks([_sample(float("nan"))])
+
+
+def test_near_north_bearing_stays_in_half_open_range_on_reversal():
+    points = [(0, 0), (-1e-16, 1)]
+    forward = metrics(points, metres_per_unit=1)
+    backward = metrics(reversed(points), metres_per_unit=1)
+    assert forward.bearing_deg == backward.bearing_deg == 0
+    assert axial_rose([forward, backward]).bins[0][2] == 2
