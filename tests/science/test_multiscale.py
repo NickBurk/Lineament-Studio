@@ -1,0 +1,90 @@
+import numpy as np
+import pytest
+import rasterio
+from affine import Affine
+from rasterio.enums import MaskFlags
+
+from lineament_core.infrastructure.execution import Cancelled
+from lineament_core.science.curvature import NODATA
+from lineament_core.science.multiscale import aggregate_dem
+
+
+@pytest.fixture
+def dem(tmp_path):
+    transform = Affine(2, 1, 500000, 1, -3, 5500000)
+    values = np.arange(11 * 13, dtype="int16").reshape(11, 13)
+    values[3, 3] = -9999
+    path = tmp_path / "dem.tif"
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=13,
+        height=11,
+        count=1,
+        dtype="int16",
+        crs="EPSG:32633",
+        transform=transform,
+        nodata=-9999,
+    ) as dataset:
+        dataset.write(values, 1)
+        dataset.scales = (0.25,)
+        dataset.offsets = (50,)
+        dataset.set_band_unit(1, "m")
+    return path, values, transform
+
+
+@pytest.mark.parametrize("factor", [1, 2, 4])
+def test_scales_match_independent_block_oracle(dem, tmp_path, factor):
+    source, raw, transform = dem
+    reference = []
+    for row in range(raw.shape[0] // factor):
+        values = []
+        for col in range(raw.shape[1] // factor):
+            block = raw[
+                row * factor : (row + 1) * factor, col * factor : (col + 1) * factor
+            ]
+            values.append(
+                NODATA
+                if -9999 in block
+                else sum(float(value) * 0.25 + 50 for value in block.flat) / block.size
+            )
+        reference.append(values)
+    observed = []
+    for tile in (2, 16):
+        path = tmp_path / f"scale-{tile}.tif"
+        aggregate_dem(source, path, factor=factor, tile=tile)
+        with rasterio.open(path) as output:
+            assert output.transform == transform @ Affine.scale(factor)
+            assert output.crs.to_epsg() == 32633
+            assert output.dtypes == ("float64",)
+            assert output.scales == (1,) and output.offsets == (0,)
+            assert output.units == ("m",)
+            assert output.mask_flag_enums == ([MaskFlags.per_dataset],)
+            assert output.files == [str(path)]
+            assert output.tags()["trailing_rows"] == str(raw.shape[0] % factor)
+            assert output.tags()["trailing_columns"] == str(raw.shape[1] % factor)
+            values = output.read(1)
+            np.testing.assert_array_equal(values == NODATA, output.read_masks(1) == 0)
+            np.testing.assert_array_equal(values, reference)
+            observed.append(values)
+    np.testing.assert_array_equal(*observed)
+
+
+def test_scale_cancel_and_incomplete_grid_leave_no_output(dem, tmp_path):
+    source, _, _ = dem
+    path = tmp_path / "scale.tif"
+    progress = []
+    with pytest.raises(Cancelled):
+        aggregate_dem(
+            source,
+            path,
+            factor=2,
+            tile=2,
+            progress=progress.append,
+            cancelled=lambda: bool(progress),
+        )
+    assert 0 < progress[0] < 1 and not path.exists()
+    with pytest.raises(ValueError, match="complete source block"):
+        aggregate_dem(source, path, factor=16)
+    assert not path.exists()

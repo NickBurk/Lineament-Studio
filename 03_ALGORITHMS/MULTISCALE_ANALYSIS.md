@@ -37,3 +37,7 @@ explicitly. Test a rotated affine, 1× identity after calibration, block
 oracles at factors 2 and 4, insufficient support, trailing crop, cancellation,
 and identical output for different processing tiles. Multi-scale matching,
 persistence and field validation remain separate from this grid profile.
+
+Read windows aligned to the global factor grid. Output calibration is identity
+(scale 1, offset 0). Averaging divides samples by block area before summation.
+Nonfinite valid results and NoData sentinel collisions are rejected.
