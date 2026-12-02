@@ -56,3 +56,9 @@ without a geological confidence interpretation. Report raw counts and
 membership alongside ratios. Validate overlap, modulo angles, different
 units, deterministic chains, ambiguity, same-run duplicates and failure
 denominators with synthetic fixtures.
+
+Each accepted member must also be within the axial tolerance of every
+existing member. Thus the maximum pairwise angular spread is bounded even
+when members lie on opposite sides of the representative. Family and scale
+denominators are the numbers of distinct eligible family and scale IDs.
+Return no clusters or ratios when there are no eligible runs.
