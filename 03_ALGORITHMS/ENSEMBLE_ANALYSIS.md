@@ -26,3 +26,33 @@
 
 ## Ресурсы
 Последовательная обработка — default. Параллельность ограничивается Resource Manager. Промежуточные результаты очищаются только по выбранному режиму хранения.
+
+## ENS-002 bounded representative matching profile
+
+Candidate for independent scientific review. Matching consumes projected,
+already aligned two-point candidates with stable segment, run, scale and
+detector-family IDs. Comparison distance is explicit metres. The caller
+converts pixel-based presets from the source grid before invocation.
+Defaults for angle and overlap are 15 degrees and 50 percent respectively.
+Overlap is the intersection of intervals projected onto the representative
+axis divided by the shorter projected interval length. Require positive
+overlap. Compare axial orientation modulo 180 degrees and the maximum
+candidate endpoint perpendicular distance to the original representative
+axis. Tolerances are inclusive.
+
+Process longest-first with stable run/segment IDs as ties. Compare each
+candidate directly to retained representatives. One candidate per run
+per cluster. Keep the representative unchanged. No transitive matching
+between members. If multiple representatives qualify, select maximum
+overlap, then minimum perpendicular offset, then minimum angle, then
+representative order, and report ambiguity. Cap runs and lines.
+
+Only applicable completed runs contribute to the denominator. Empty
+completed runs count as zero detection support. Failed, cancelled and
+inapplicable runs are excluded. Stability is matched/eligible runs.
+Detector agreement counts distinct families and scale persistence counts
+distinct scales against eligible denominators. They are support measures
+without a geological confidence interpretation. Report raw counts and
+membership alongside ratios. Validate overlap, modulo angles, different
+units, deterministic chains, ambiguity, same-run duplicates and failure
+denominators with synthetic fixtures.
