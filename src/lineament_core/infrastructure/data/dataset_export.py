@@ -5,6 +5,7 @@ from math import hypot
 from collections import defaultdict
 from hashlib import sha256
 from pathlib import Path
+from stat import S_ISREG
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_STORED, ZipFile
 
@@ -12,7 +13,7 @@ from lineament_core.review import ReviewStatus
 from lineament_core.science.dataset_chips import plan_chips
 
 from ..execution import check_cancelled, copy_stream, digest_file, notify
-from ..gis.raster import require_self_contained
+from ..gis.raster import open_tiff, read_dem_samples, require_self_contained
 from ..gis.vector import read_candidate_lines
 from .manifest import encode, internal
 from .review_snapshot import encode_review_snapshot, import_review_snapshot
@@ -87,7 +88,7 @@ def _write_chip(dataset, band, chip, labels, output):
 
     window = Window(chip.column, chip.row, chip.size, chip.size)
     transform = dataset.window_transform(window)
-    data = dataset.read(band, window=window, masked=True)
+    data = read_dem_samples(dataset, band, window)
     mask = ~np.ma.getmaskarray(data) & np.isfinite(data.data)
     hits = np.zeros(data.shape, dtype="uint8")
     painted = []
@@ -157,7 +158,6 @@ def export_dataset(
     progress=lambda _: None,
 ):
     """Write a new GeoTIFF chip/mask archive. Cancellation leaves no published output."""
-    import rasterio
     from rasterio.crs import CRS
 
     check_cancelled(cancelled)
@@ -176,8 +176,17 @@ def export_dataset(
         or digest_file(vector_path, cancelled) != ref.result_checksum
     ):
         raise ValueError("Candidate layer changed during dataset export")
-    source_path, state = project.source(result["source_id"])
-    if state != "available" or source_path.stat().st_size > _MAX_SOURCE_BYTES:
+    asset = next(
+        row for row in snapshot["assets"] if row["asset_id"] == result["source_id"]
+    )
+    if (
+        asset["source_version_id"] != record["source_version_id"]
+        or asset["checksum"] != ref.source_checksum
+    ):
+        raise ValueError("Current DEM differs from the publication's source version")
+    source_path = project._asset_path(asset)
+    info = source_path.stat()
+    if not S_ISREG(info.st_mode) or info.st_size > _MAX_SOURCE_BYTES:
         raise ValueError("Dataset export requires an available DEM of at most 1 GiB")
     destination = Path(destination)
     band = record["band"]
@@ -205,6 +214,7 @@ def export_dataset(
             "2": "explicitly_rejected",
             "255": "invalid",
         },
+        "annotations": {},
         "samples": [],
     }
     with TemporaryDirectory(dir=destination.parent) as temp:
@@ -212,11 +222,17 @@ def export_dataset(
         dem = folder / "source.tif"
         require_self_contained(source_path)
         with source_path.open("rb") as source, dem.open("xb") as target:
-            copy_stream(source, target, cancelled)
+            opened = os.fstat(source.fileno())
+            if not S_ISREG(opened.st_mode) or opened.st_size > _MAX_SOURCE_BYTES:
+                raise ValueError(
+                    "Dataset export requires an available DEM of at most 1 GiB"
+                )
+            copy_stream(source, target, cancelled, max_bytes=_MAX_SOURCE_BYTES)
+        require_self_contained(source_path)
         if digest_file(dem, cancelled) != ref.source_checksum:
             raise ValueError("DEM differs from the publication's source version")
         staged = folder / "dataset.zip"
-        with rasterio.open(dem) as dataset, ZipFile(staged, "x", ZIP_STORED) as archive:
+        with open_tiff(dem) as dataset, ZipFile(staged, "x", ZIP_STORED) as archive:
             if dataset.crs != CRS.from_wkt(crs) or not 1 <= band <= dataset.count:
                 raise ValueError(
                     "DEM CRS or band differs from the candidate publication"
@@ -237,7 +253,11 @@ def export_dataset(
             for index, chip in enumerate(plan):
                 check_cancelled(cancelled)
                 sample = _write_chip(dataset, band, chip, groups[chip.split], folder)
-                painted += len(sample["annotations"])
+                evidence = sample.pop("annotations")
+                painted += len(evidence)
+                sample["annotation_ids"] = [item["annotation_id"] for item in evidence]
+                for item in evidence:
+                    manifest["annotations"][item["annotation_id"]] = item
                 if painted > _MAX_MANIFEST_ANNOTATIONS:
                     raise ValueError("Dataset export exceeds the bounded manifest size")
                 name = f"{chip.split}/{chip.row}-{chip.column}"
@@ -249,7 +269,10 @@ def export_dataset(
                     archive.write(artifact, f"{name}/{filename}")
                 manifest["samples"].append(sample)
                 notify(progress, (index + 1) / (len(plan) + 1))
-            archive.writestr("manifest.json", encode(manifest))
+            raw = encode(manifest)
+            if len(raw) > 32 * 1024**2:
+                raise ValueError("Dataset export exceeds the bounded manifest size")
+            archive.writestr("manifest.json", raw)
         check_cancelled(cancelled)
         os.link(staged, destination)
         notify(progress, 1.0)

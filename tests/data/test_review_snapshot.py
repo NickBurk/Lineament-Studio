@@ -215,9 +215,11 @@ def test_dataset_export_keeps_review_labels_and_spatial_split(publication, tmp_p
             if sample["split"] != "train":
                 assert codes == {0}
             if 1 in codes:
-                assert sample["annotations"] == [
-                    {
-                        "annotation_id": str(review.annotation_id(1)),
+                annotation_id = str(review.annotation_id(1))
+                assert sample["annotation_ids"] == [annotation_id]
+                assert manifest["annotations"] == {
+                    annotation_id: {
+                        "annotation_id": annotation_id,
                         "candidate_id": 1,
                         "revision": 1,
                         "geometry_version": 1,
@@ -225,7 +227,7 @@ def test_dataset_export_keeps_review_labels_and_spatial_split(publication, tmp_p
                         "feature_type": None,
                         "mask_value": 1,
                     }
-                ]
+                }
         assert seen == {0, 1}
 
 
@@ -260,19 +262,23 @@ def test_dataset_mask_keeps_explicit_negative_invalid_and_conflict_separate(tmp_
     path = tmp_path / "dem.tif"
     values = np.ones((8, 8), dtype="int16")
     values[2, 2] = -9999
-    with rasterio.open(
-        path,
-        "w",
-        driver="GTiff",
-        width=8,
-        height=8,
-        count=1,
-        dtype="int16",
-        crs="EPSG:32633",
-        nodata=-9999,
-        transform=transform,
-    ) as dst:
+    with (
+        rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True),
+        rasterio.open(
+            path,
+            "w",
+            driver="GTiff",
+            width=8,
+            height=8,
+            count=1,
+            dtype="int16",
+            crs="EPSG:32633",
+            nodata=-9999,
+            transform=transform,
+        ) as dst,
+    ):
         dst.write(values, 1)
+        dst.write_mask(np.ones_like(values, dtype="uint8") * 255)
     labels = [
         (
             (0.5, 2.5, 7.5, 2.5),
@@ -305,3 +311,14 @@ def test_dataset_mask_keeps_explicit_negative_invalid_and_conflict_separate(tmp_
             0,
             0,
         )
+
+
+def test_bounded_copy_stops_a_source_which_exceeds_its_budget():
+    from io import BytesIO
+
+    from lineament_core.infrastructure.execution import copy_stream
+
+    with BytesIO(b"abcdefgh") as source, BytesIO() as sink:
+        with pytest.raises(ValueError, match="maximum copy size"):
+            copy_stream(source, sink, lambda: False, max_bytes=7)
+        assert not sink.getvalue()
