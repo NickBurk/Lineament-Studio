@@ -356,3 +356,14 @@ def test_worker_publishes_and_reopens_vector(tmp_path):
     assert matched["properties"]["detector_agreement"] == 1
     assert matched["properties"]["stability"] == 0.75
     assert len(ensemble["lineament_ensemble"]["runs"]) == 4
+
+    partial = replace(
+        job, id=uuid4(), parameters={**job.parameters, "window": [0, 0, 16, 48]}
+    )
+    assert (
+        serve(root, BytesIO(encode_command(partial)), BytesIO()) is ExitCode.COMPLETED
+    )
+    incompatible = tmp_path / "incompatible-ensemble.geojson"
+    with pytest.raises(ValueError, match="identical DEM coverage"):
+        export_project_ensemble(root, source, incompatible, distance_m=2)
+    assert not incompatible.exists()
