@@ -30,3 +30,22 @@ Intersection; Convergence; Junction Cluster; Potential Structural Node. Геом
 ## Известные структуры
 Импортированные геологические разломы хранятся отдельно от автоматически обнаруженных кандидатов
 и визуально различаются.
+
+## Bounded geometry and axial statistics profile
+
+Candidate for independent review. Compute projected polyline length from
+consecutive vertices and convert it to metres. Straightness is chord length
+divided by polyline length. Use grid-north chord bearing modulo 180 degrees;
+closed lines have zero straightness and undefined chord orientation. Ignore
+consecutive repeated vertices. Reject fewer than two distinct vertices and
+nonfinite or zero metric length. Curvature evidence in this profile is
+cumulative absolute deflection between adjacent legs in degrees and that
+deflection per metre. It does not claim differential curvature or geological
+interpretation.
+
+Rose bins are equal-width, left-inclusive in [0°,180°). Report counts
+and total geometric lengths per bin as different measures. Use doubled
+angles for mean orientation and concentration. Skip undefined orientations
+and report their count. When the normalized resultant is ≤1e-12, mean
+orientation is undefined. Validate reversal, 179°/1° wrap-around, orthogonal
+cancellation, closed geometry, duplicate vertices and projected length units.

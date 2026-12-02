@@ -33,3 +33,14 @@ $$
 
 ## Geological Order
 Назначается экспертом или импортируется. Метаданные: scheme, assigned_by, evidence_source, expert_confidence (optional), notes, assigned_at. Автоматическое назначение порядка только по длине, стабильности или LSM запрещено.
+
+### Tie-aware bounded geometric cohort profile
+
+Candidate for independent review. Use the existing 0.7/0.3 weights. Compute
+each input percentile as the mean zero-based position of exact ties divided
+by `n-1`; use 0.5 for a singleton. Assign classes by the same tie-aware
+percentile of the resulting scores: G1 at or above 2/3, G2 at or above 1/3,
+G3 below. Equal scores cannot be split. Record the cohort size, rule,
+component percentiles and score. This is a geometric class within the
+selected cohort and carries no Geological Order. Check tied, tied-boundary,
+singleton and nonfinite fixtures.
