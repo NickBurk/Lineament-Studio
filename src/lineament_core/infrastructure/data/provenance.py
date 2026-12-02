@@ -10,6 +10,7 @@ from lineament_core.science.detection import (
     DIRECT_METHODS,
     METRIC_HOUGH_DESCRIPTORS,
     POST_DESCRIPTOR,
+    SCALE_DESCRIPTOR,
 )
 from lineament_core.science.postprocess import MAX_SEGMENTS
 from lineament_core.science.hillshade import (
@@ -52,6 +53,8 @@ def is_vector_result(record):
         return False
     if record["algorithm_version"] == POST_DESCRIPTOR.algorithm.version:
         return record["algorithm"] == POST_DESCRIPTOR.algorithm.id
+    if record["algorithm_version"] == SCALE_DESCRIPTOR.algorithm.version:
+        return record["algorithm"] == SCALE_DESCRIPTOR.algorithm.id
     descriptors = (
         METRIC_HOUGH_DESCRIPTORS
         if record["algorithm_version"] == "1.1.0"
@@ -156,6 +159,11 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             post_keys = (
                 {"postprocess", "raw_count", "lineage"} if has_postprocess else set()
             )
+            has_scale = (
+                record["algorithm_version"] == SCALE_DESCRIPTOR.algorithm.version
+            )
+            if has_scale:
+                post_keys.add("scale")
             detector_key = {
                 "log_hough": "log",
                 **{key: key for key in DIRECT_METHODS},
@@ -206,6 +214,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                 validate_hough_version,
                 validate_options,
                 validate_post_version,
+                validate_scale_version,
             )
 
             options = {
@@ -256,6 +265,24 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             validate_post_version(
                 options.get("postprocess"), record["algorithm_version"]
             )
+            max_width, max_height = source["width"], source["height"]
+            if has_scale:
+                from affine import Affine
+                from lineament_core.science.multiscale import scale_grid
+
+                if type(params["scale"]) is not dict:
+                    raise ValueError("Invalid scale evidence")
+                factor = params["scale"]["factor"]
+                expected = scale_grid(
+                    max_width, max_height, Affine(*source["transform"]), factor
+                )
+                if params["scale"] != expected:
+                    raise ValueError("Scale evidence disagrees with source")
+                max_width, max_height = expected["width"], expected["height"]
+                options["scale_factor"] = factor
+            validate_scale_version(
+                options.get("scale_factor"), record["algorithm_version"]
+            )
             validate_options(**options)
             if detector_key == "log":
                 from lineament_core.science.log import method_evidence
@@ -266,8 +293,8 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             if (
                 type(source["width"]) is not int
                 or type(source["height"]) is not int
-                or col + width > source["width"]
-                or row + height > source["height"]
+                or col + width > max_width
+                or row + height > max_height
                 or datetime.fromisoformat(record["created_at"])
                 .utcoffset()
                 .total_seconds()

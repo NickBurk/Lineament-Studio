@@ -22,9 +22,11 @@ from .science.detection import (
     DETECTORS,
     METRIC_HOUGH_DESCRIPTORS,
     POST_DESCRIPTOR,
+    SCALE_DESCRIPTOR,
     validate_hough_version,
     validate_options,
     validate_post_version,
+    validate_scale_version,
 )
 from .science.hillshade import VERSION as HILLSHADE_VERSION
 from .science.hillshade import (
@@ -119,6 +121,7 @@ def _parameters(
             registry.register(metric)
         if job.algorithm.id == POST_DESCRIPTOR.algorithm.id:
             registry.register(POST_DESCRIPTOR)
+            registry.register(SCALE_DESCRIPTOR)
         values = dict(registry.validate(job))
         band = values.pop("band")
         if band < 1:
@@ -126,6 +129,7 @@ def _parameters(
         try:
             validate_hough_version(values.get("hough"), job.algorithm.version)
             validate_post_version(values.get("postprocess"), job.algorithm.version)
+            validate_scale_version(values.get("scale_factor"), job.algorithm.version)
             validate_options(**values)
         except (TypeError, ValueError, OverflowError):
             raise ContractError(ErrorCode.INVALID_PARAMETERS) from None

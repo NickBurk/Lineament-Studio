@@ -87,6 +87,8 @@ _TEXT = {
         "hough_length": "Hough minimum length (m)",
         "hough_disabled": "Off",
         "refine_lines": "Refine Canny candidates (development profile)",
+        "scale_factor": "Block scale",
+        "scale_conflict": "Turn off refinement and metre filtering before selecting a block scale.",
         "processing": "Processing",
         "opacity": "Layer opacity",
         "copy_question": "Copy DEM into the project?",
@@ -147,6 +149,8 @@ _TEXT = {
         "hough_length": "Минимальная длина Hough (м)",
         "hough_disabled": "Выкл.",
         "refine_lines": "Уточнять линии Canny (профиль разработки)",
+        "scale_factor": "Масштаб агрегации",
+        "scale_conflict": "Отключите уточнение линий и порог в метрах перед выбором масштаба.",
         "processing": "Обработка",
         "opacity": "Прозрачность слоя",
         "copy_question": "Скопировать DEM в проект?",
@@ -255,6 +259,10 @@ class ProjectWindow(QMainWindow):
         self.hough_length.setDecimals(3)
         self.hough_length.setSpecialValueText(self.text["hough_disabled"])
         self.hough_length.setEnabled(False)
+        self.scale_factor = QSpinBox()
+        self.scale_factor.setRange(0, 16)
+        self.scale_factor.setSpecialValueText(self.text["hough_disabled"])
+        self.scale_factor.setEnabled(False)
         self.refine_lines = QCheckBox()
         self.refine_lines.setEnabled(False)
         self.tpi_radius = QDoubleSpinBox()
@@ -273,6 +281,7 @@ class ProjectWindow(QMainWindow):
             (self.text["tile"], self.tile),
             (self.text["hough_length"], self.hough_length),
             (self.text["refine_lines"], self.refine_lines),
+            (self.text["scale_factor"], self.scale_factor),
             (self.text["tpi_radius"], self.tpi_radius),
         ):
             options.addRow(label, widget)
@@ -312,6 +321,7 @@ class ProjectWindow(QMainWindow):
         self.central.setCurrentWidget(canvas)
 
     def _algorithm_changed(self) -> None:
+        self.scale_factor.setEnabled(self.algorithm.currentData() == "canny_hough")
         self.refine_lines.setEnabled(self.algorithm.currentData() == "canny_hough")
         derivative = self.algorithm.currentData() in {
             "slope",

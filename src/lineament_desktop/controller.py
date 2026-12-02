@@ -20,6 +20,7 @@ from lineament_core.science.detection import (
     DIRECT_METHODS,
     METRIC_HOUGH_DESCRIPTORS,
     POST_DESCRIPTOR,
+    SCALE_DESCRIPTOR,
     export_project_detection,
 )
 from lineament_core.science.hillshade import (
@@ -271,7 +272,19 @@ class ProjectController(QObject):
                 if item["asset_id"] == source_id
             )
             width, height = (asset["metadata"][key] for key in ("width", "height"))
-            if width * height > 1_000_000:
+            factor = (
+                self.window.scale_factor.value()
+                if algorithm == SCALE_DESCRIPTOR.algorithm.id
+                else 0
+            )
+            if factor and (
+                self.window.refine_lines.isChecked()
+                or self.window.hough_length.value() > 0
+            ):
+                raise ValueError(self.window.text["scale_conflict"])
+            if factor:
+                width, height = width // factor, height // factor
+            if not width or not height or width * height > 1_000_000:
                 raise ValueError(self.window.text["detection_limit"])
             parameters = {
                 "window": [0, 0, width, height],
@@ -292,7 +305,10 @@ class ProjectController(QObject):
                 parameters.pop("hough")
                 parameters[algorithm] = {"min_length": 20}
             version = DETECTORS[algorithm].algorithm.version
-            if (
+            if factor:
+                parameters["scale_factor"] = factor
+                version = SCALE_DESCRIPTOR.algorithm.version
+            elif (
                 algorithm == POST_DESCRIPTOR.algorithm.id
                 and self.window.refine_lines.isChecked()
             ):
