@@ -88,3 +88,17 @@ def test_scale_cancel_and_incomplete_grid_leave_no_output(dem, tmp_path):
     with pytest.raises(ValueError, match="complete source block"):
         aggregate_dem(source, path, factor=16)
     assert not path.exists()
+
+
+def test_selected_region_keeps_global_block_alignment(dem, tmp_path):
+    from rasterio.windows import Window
+
+    source, raw, transform = dem
+    path = tmp_path / "region.tif"
+    aggregate_dem(source, path, factor=2, region=Window(2, 1, 3, 2), tile=1)
+    with rasterio.open(path) as output:
+        assert output.transform == transform @ Affine.scale(2) @ Affine.translation(
+            2, 1
+        )
+        assert (output.width, output.height) == (3, 2)
+        assert output.read(1)[0, 0] == np.mean(raw[2:4, 4:6] * 0.25 + 50)

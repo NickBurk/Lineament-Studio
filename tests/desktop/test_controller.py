@@ -184,7 +184,8 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "algorithm", ["canny_hough", "log_hough", "lsd", "edlines", "canny_refined"]
+    "algorithm",
+    ["canny_hough", "log_hough", "lsd", "edlines", "canny_refined", "canny_scale"],
 )
 def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
     import json
@@ -215,13 +216,17 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
     controller.import_dem(source, "copy")
     _until(lambda: not window._busy)
     refine = algorithm == "canny_refined"
-    if refine:
+    scaled = algorithm == "canny_scale"
+    if refine or scaled:
         algorithm = "canny_hough"
     window.algorithm.setCurrentIndex(window.algorithm.findData(algorithm))
     if refine:
         assert window.refine_lines.isEnabled()
         window.refine_lines.setChecked(True)
-    if algorithm == "canny_hough":
+    if scaled:
+        assert window.scale_factor.isEnabled()
+        window.scale_factor.setValue(2)
+    elif algorithm == "canny_hough":
         assert window.hough_length.isEnabled()
         window.hough_length.setValue(40)
     controller.run_selected()
@@ -233,6 +238,9 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
         assert result["provenance"]["parameters"]["lineage"] == [
             {"fid": 1, "contributors": [1]}
         ]
+    elif scaled:
+        assert result["provenance"]["algorithm_version"] == "1.3.0"
+        assert result["provenance"]["parameters"]["scale"]["width"] == 32
     elif algorithm == "canny_hough":
         assert result["provenance"]["algorithm_version"] == "1.1.0"
         assert result["provenance"]["parameters"]["hough"]["min_length_m"] == 40
@@ -269,9 +277,12 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
     destination = tmp_path / "lines.geojson"
     second.export_selected(destination)
     _until(lambda: not reopened._busy)
-    (feature,) = json.loads(destination.read_text(encoding="utf-8"))["features"]
+    collection = json.loads(destination.read_text(encoding="utf-8"))
+    (feature,) = collection["features"]
     assert feature["geometry"]["type"] == "LineString"
     assert feature["properties"]["length_m"] >= 40
     if refine:
         assert feature["properties"]["contributors"] == [1]
+    if scaled:
+        assert collection["lineament_detection"]["scale"]["factor"] == 2
     _close(reopened, second)

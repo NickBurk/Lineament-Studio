@@ -812,6 +812,7 @@ class Project:
                 LOG_DESCRIPTOR,
                 METRIC_HOUGH_DESCRIPTORS,
                 POST_DESCRIPTOR,
+                SCALE_DESCRIPTOR,
                 hough_options,
             )
 
@@ -825,6 +826,8 @@ class Project:
                 descriptor = METRIC_HOUGH_DESCRIPTORS[descriptor.algorithm.id]
             if "postprocess" in detection:
                 descriptor = POST_DESCRIPTOR
+            if "scale_factor" in detection:
+                descriptor = SCALE_DESCRIPTOR
             algorithm, VERSION = descriptor.algorithm.id, descriptor.algorithm.version
         with self._access() as (_, _, project):
             if detection is not None and project["schema_version"] != SCHEMA:
@@ -893,6 +896,8 @@ class Project:
                     elevation_min=result.elevation_min,
                     elevation_max=result.elevation_max,
                 )
+                if result.scale is not None:
+                    result_parameters["scale"] = result.scale
                 if result.postprocess is not None:
                     result_parameters.update(
                         postprocess=dict(result.postprocess),

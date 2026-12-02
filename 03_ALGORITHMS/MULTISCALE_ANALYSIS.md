@@ -41,3 +41,12 @@ persistence and field validation remain separate from this grid profile.
 Read windows aligned to the global factor grid. Output calibration is identity
 (scale 1, offset 0). Averaging divides samples by block area before summation.
 Nonfinite valid results and NoData sentinel collisions are rejected.
+
+The initial candidate detection profile uses Canny/Hough 1.3.0 with required
+`scale_factor` and native Hough pixel parameters. Earlier profiles do not
+accept this key. The region is expressed in cells of the globally aligned,
+cropped scale grid. Only that region is aggregated. Worker provenance retains
+the original DEM asset/hash, scale method and factor, full scaled grid,
+trailing crop and effective affine. The projected vector and GeoJSON retain
+their existing CRS roles. Selecting and running factors separately produces
+individual candidate layers. Matching and persistence are a separate step.

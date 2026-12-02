@@ -17,6 +17,7 @@ from . import edlines as edlines_detector
 from . import log as log_detector
 from . import lsd as lsd_detector
 from . import postprocess as line_processing
+from .multiscale import aggregate_dem, scale_grid
 from .canny import (
     PercentileEvidence,
     edges,
@@ -111,6 +112,21 @@ POST_DESCRIPTOR = replace(
 )
 
 
+SCALE_DESCRIPTOR = replace(
+    DESCRIPTOR,
+    algorithm=AlgorithmRef(DESCRIPTOR.algorithm.id, "1.3.0"),
+    parameters={
+        **DESCRIPTOR.parameters,
+        "scale_factor": Parameter(ParameterType.INTEGER),
+    },
+)
+
+
+def validate_scale_version(factor, version):
+    if (factor is not None) != (version == SCALE_DESCRIPTOR.algorithm.version):
+        raise ValueError("Block scale requires Canny/Hough algorithm version 1.3.0")
+
+
 def validate_post_version(options, version):
     if (options is not None) != (version == POST_DESCRIPTOR.algorithm.version):
         raise ValueError("Postprocessing requires Canny/Hough algorithm version 1.2.0")
@@ -144,6 +160,7 @@ def validate_options(
     edlines=None,
     percentile=False,
     postprocess=None,
+    scale_factor=None,
 ):
     if len(window) != 4 or any(type(value) is not int for value in window):
         raise ValueError("Detection requires four integer window coordinates")
@@ -157,6 +174,14 @@ def validate_options(
         canny is None and percentile
     ):
         raise ValueError("Select exactly one detector with a compatible threshold mode")
+    if scale_factor is not None and (
+        type(scale_factor) is not int
+        or not 1 <= scale_factor <= 16
+        or canny is None
+        or postprocess is not None
+        or "min_length_m" in hough
+    ):
+        raise ValueError("Invalid scale factor or detector combination")
     if postprocess is not None:
         if canny is None or "min_length_m" in hough:
             raise ValueError(
@@ -194,6 +219,7 @@ class WindowDetection:
     postprocess: tuple | None = None
     raw_count: int | None = None
     contributors: tuple = ()
+    scale: dict | None = None
 
     def lineage(self):
         return [
@@ -221,6 +247,7 @@ def detect_dem_window(
     percentile=False,
     band=1,
     postprocess=None,
+    scale_factor=None,
     cancelled=lambda: False,
     progress=lambda fraction: None,
 ):
@@ -246,7 +273,38 @@ def detect_dem_window(
         hough=hough,
         percentile=percentile,
         postprocess=postprocess,
+        scale_factor=scale_factor,
     )
+    if scale_factor is not None:
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from rasterio.windows import Window
+
+        with open_tiff(source) as dataset:
+            scale = scale_grid(
+                dataset.width, dataset.height, dataset.transform, scale_factor
+            )
+        with TemporaryDirectory() as folder:
+            scaled = Path(folder) / "scale.tif"
+            aggregate_dem(
+                source,
+                scaled,
+                factor=scale_factor,
+                region=window,
+                band=band,
+                cancelled=cancelled,
+                progress=lambda fraction: notify(progress, 0.4 * fraction),
+            )
+            result = detect_dem_window(
+                scaled,
+                Window(0, 0, width, height),
+                canny=canny,
+                hough=hough,
+                percentile=percentile,
+                cancelled=cancelled,
+                progress=lambda fraction: notify(progress, 0.4 + 0.6 * fraction),
+            )
+        return replace(result, band=band, window=(col, row, width, height), scale=scale)
     with open_tiff(source) as dataset:
         if col + width > dataset.width or row + height > dataset.height:
             raise ValueError("Detection window extends outside raster")
@@ -426,6 +484,8 @@ def export_window_geojson(result, destination):
                 else "absolute"
             ),
         }
+    if result.scale is not None:
+        method["scale"] = result.scale
     if result.postprocess is not None:
         method.update(postprocess=dict(result.postprocess), raw_count=result.raw_count)
     collection = {
@@ -490,6 +550,7 @@ def export_project_detection(root, result_id, destination):
                 tuple(
                     tuple(item["contributors"]) for item in options.get("lineage", ())
                 ),
+                scale=options.get("scale"),
             ),
             destination,
         )

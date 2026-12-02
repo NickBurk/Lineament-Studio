@@ -19,11 +19,29 @@ from .curvature import NODATA
 VERSION = "1.0.0"
 
 
+def scale_grid(width, height, transform, factor):
+    from affine import Affine
+
+    if type(factor) is not int or not 1 <= factor <= 16:
+        raise ValueError("Scale factor must be an integer from 1 to 16")
+    return dict(
+        factor=factor,
+        method="calibrated-block-mean",
+        support="all-valid",
+        width=width // factor,
+        height=height // factor,
+        trailing_columns=width % factor,
+        trailing_rows=height % factor,
+        transform=list((transform @ Affine.scale(factor))[:6]),
+    )
+
+
 def aggregate_dem(
     source,
     output,
     *,
     factor,
+    region=None,
     band=1,
     tile=128,
     memory_bytes=256 * 1024**2,
@@ -57,6 +75,23 @@ def aggregate_dem(
             if min(width, height) < 1:
                 raise ValueError("Scale factor leaves no complete source block")
             affine = dataset.transform @ Affine.scale(factor)
+            column, row = 0, 0
+            if region is not None:
+                values = (region.col_off, region.row_off, region.width, region.height)
+                if any(
+                    not math.isfinite(value) or int(value) != value for value in values
+                ):
+                    raise ValueError("Scale region must use integral grid coordinates")
+                column, row, cols, rows = map(int, values)
+                if (
+                    min(column, row) < 0
+                    or min(cols, rows) < 1
+                    or column + cols > width
+                    or row + rows > height
+                ):
+                    raise ValueError("Scale region extends outside the complete grid")
+                width, height = cols, rows
+                affine = affine @ Affine.translation(column, row)
             if not all(map(math.isfinite, affine[:6])) or not (
                 math.isfinite(affine.determinant) and affine.determinant != 0
             ):
@@ -109,8 +144,8 @@ def aggregate_dem(
                 for index, window in enumerate(windows(width, height, tile), 1):
                     check_cancelled(cancelled)
                     source_window = Window(
-                        window.col_off * factor,
-                        window.row_off * factor,
+                        (window.col_off + column) * factor,
+                        (window.row_off + row) * factor,
                         window.width * factor,
                         window.height * factor,
                     )
