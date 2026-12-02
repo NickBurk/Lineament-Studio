@@ -21,8 +21,10 @@ from .science import curvature, lrm, tpi
 from .science.detection import (
     DETECTORS,
     METRIC_HOUGH_DESCRIPTORS,
+    POST_DESCRIPTOR,
     validate_hough_version,
     validate_options,
+    validate_post_version,
 )
 from .science.hillshade import VERSION as HILLSHADE_VERSION
 from .science.hillshade import (
@@ -115,12 +117,15 @@ def _parameters(
         metric = METRIC_HOUGH_DESCRIPTORS.get(job.algorithm.id)
         if metric is not None:
             registry.register(metric)
+        if job.algorithm.id == POST_DESCRIPTOR.algorithm.id:
+            registry.register(POST_DESCRIPTOR)
         values = dict(registry.validate(job))
         band = values.pop("band")
         if band < 1:
             raise ContractError(ErrorCode.INVALID_PARAMETERS)
         try:
             validate_hough_version(values.get("hough"), job.algorithm.version)
+            validate_post_version(values.get("postprocess"), job.algorithm.version)
             validate_options(**values)
         except (TypeError, ValueError, OverflowError):
             raise ContractError(ErrorCode.INVALID_PARAMETERS) from None

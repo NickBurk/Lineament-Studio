@@ -811,6 +811,7 @@ class Project:
                 DESCRIPTOR,
                 LOG_DESCRIPTOR,
                 METRIC_HOUGH_DESCRIPTORS,
+                POST_DESCRIPTOR,
                 hough_options,
             )
 
@@ -822,6 +823,8 @@ class Project:
             )
             if direct is None and hough_options(detection["hough"])[1] is not None:
                 descriptor = METRIC_HOUGH_DESCRIPTORS[descriptor.algorithm.id]
+            if "postprocess" in detection:
+                descriptor = POST_DESCRIPTOR
             algorithm, VERSION = descriptor.algorithm.id, descriptor.algorithm.version
         with self._access() as (_, _, project):
             if detection is not None and project["schema_version"] != SCHEMA:
@@ -890,6 +893,12 @@ class Project:
                     elevation_min=result.elevation_min,
                     elevation_max=result.elevation_max,
                 )
+                if result.postprocess is not None:
+                    result_parameters.update(
+                        postprocess=dict(result.postprocess),
+                        raw_count=result.raw_count,
+                        lineage=result.lineage(),
+                    )
                 extra_dependencies = dict(
                     opencv=result.opencv_version, pyogrio=pyogrio.__version__
                 )

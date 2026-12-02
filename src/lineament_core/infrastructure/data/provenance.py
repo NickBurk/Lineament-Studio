@@ -9,7 +9,9 @@ from lineament_core.science.detection import (
     DETECTORS,
     DIRECT_METHODS,
     METRIC_HOUGH_DESCRIPTORS,
+    POST_DESCRIPTOR,
 )
+from lineament_core.science.postprocess import MAX_SEGMENTS
 from lineament_core.science.hillshade import (
     MULTIDIRECTIONAL_ID,
     MULTIDIRECTIONAL_VERSION,
@@ -48,6 +50,8 @@ HISTORICAL_HILLSHADE_VERSIONS = frozenset(("2.0.0", "2.0.1"))
 def is_vector_result(record):
     if type(record["algorithm"]) is not str:
         return False
+    if record["algorithm_version"] == POST_DESCRIPTOR.algorithm.version:
+        return record["algorithm"] == POST_DESCRIPTOR.algorithm.id
     descriptors = (
         METRIC_HOUGH_DESCRIPTORS
         if record["algorithm_version"] == "1.1.0"
@@ -146,6 +150,12 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             source, output, params = (
                 record[key] for key in ("source", "output", "parameters")
             )
+            has_postprocess = (
+                record["algorithm_version"] == POST_DESCRIPTOR.algorithm.version
+            )
+            post_keys = (
+                {"postprocess", "raw_count", "lineage"} if has_postprocess else set()
+            )
             detector_key = {
                 "log_hough": "log",
                 **{key: key for key in DIRECT_METHODS},
@@ -163,7 +173,8 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                 or source["band"] > source["bands"]
                 or type(params) is not dict
                 or params.keys()
-                != ({f"{detector_key}_method"} if detector_key != "canny" else set())
+                != post_keys
+                | ({f"{detector_key}_method"} if detector_key != "canny" else set())
                 | {
                     "window",
                     detector_key,
@@ -194,6 +205,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             from lineament_core.science.detection import (
                 validate_hough_version,
                 validate_options,
+                validate_post_version,
             )
 
             options = {
@@ -209,6 +221,41 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             else:
                 options["hough"] = params["hough"]
             validate_hough_version(options.get("hough"), record["algorithm_version"])
+            if has_postprocess:
+                options["postprocess"] = params["postprocess"]
+                raw_count, lineage = params["raw_count"], params["lineage"]
+                if (
+                    type(raw_count) is not int
+                    or not 0 <= raw_count <= MAX_SEGMENTS
+                    or type(lineage) is not list
+                    or len(lineage) != output["feature_count"]
+                ):
+                    raise ValueError("Invalid postprocessing lineage")
+                used = set()
+                for fid, item in enumerate(lineage, 1):
+                    if (
+                        type(item) is not dict
+                        or item.keys() != {"fid", "contributors"}
+                        or type(item["fid"]) is not int
+                        or item["fid"] != fid
+                    ):
+                        raise ValueError("Invalid postprocessing feature identity")
+                    group = item["contributors"]
+                    if (
+                        type(group) is not list
+                        or not group
+                        or any(
+                            type(value) is not int or not 1 <= value <= raw_count
+                            for value in group
+                        )
+                        or group != sorted(set(group))
+                        or used.intersection(group)
+                    ):
+                        raise ValueError("Invalid postprocessing contributors")
+                    used.update(group)
+            validate_post_version(
+                options.get("postprocess"), record["algorithm_version"]
+            )
             validate_options(**options)
             if detector_key == "log":
                 from lineament_core.science.log import method_evidence

@@ -68,11 +68,17 @@ def read_candidate_lines(source):
             raise ValueError("Candidate GeoPackage has SQLite sidecars")
     if read_info(source, layer=_LAYER)["driver"] != "GPKG":
         raise ValueError("Expected a GeoPackage candidate layer")
-    meta, _, geometry, (lengths, bearings) = read(
-        source, layer=_LAYER, columns=list(_FIELDS), max_features=_MAX_FEATURES + 1
+    meta, fids, geometry, (lengths, bearings) = read(
+        source,
+        layer=_LAYER,
+        columns=list(_FIELDS),
+        max_features=_MAX_FEATURES + 1,
+        return_fids=True,
     )
     if len(geometry) > _MAX_FEATURES:
         raise ValueError("Expected a bounded GeoPackage candidate layer")
+    if fids.tolist() != list(range(1, len(geometry) + 1)):
+        raise ValueError("Candidate GeoPackage FIDs are not in publication order")
     crs = CRS.from_user_input(meta["crs"])
     if not crs.is_projected or meta["geometry_type"] != "LineString":
         raise ValueError("Unexpected candidate line CRS or geometry type")

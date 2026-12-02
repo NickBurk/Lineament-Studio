@@ -298,3 +298,49 @@ def test_worker_publishes_and_reopens_vector(tmp_path):
             tampered, source_id=source, output_checksum=metric["output_checksum"]
         )
     project.close()
+
+    from lineament_core.science.detection import export_project_detection
+
+    options = {
+        **job.parameters,
+        "postprocess": {
+            "minimum_length_m": 20,
+            "duplicate_tolerance_m": 0.15,
+            "merge_gap_m": 0.2,
+            "perpendicular_tolerance_m": 0.1,
+            "axial_tolerance_deg": 8,
+        },
+    }
+    post_job = replace(
+        job,
+        id=uuid4(),
+        parameters=options,
+        algorithm=AlgorithmRef("canny_hough", "1.2.0"),
+    )
+    assert (
+        serve(root, BytesIO(encode_command(post_job)), BytesIO()) is ExitCode.COMPLETED
+    )
+    reopened = Project.open(root)
+    (post,) = (
+        item
+        for item in reopened.snapshot()["results"]
+        if item["job_id"] == str(post_job.id)
+    )
+    reopened.close()
+    proof = post["provenance"]["parameters"]
+    assert proof["raw_count"] == 1
+    assert proof["lineage"] == [{"fid": 1, "contributors": [1]}]
+    destination = tmp_path / "refined.geojson"
+    export_project_detection(root, post["id"], destination)
+    (feature,) = json.loads(destination.read_text(encoding="utf-8"))["features"]
+    assert feature["id"] == 1 and feature["properties"]["contributors"] == [1]
+    for invalid in (
+        [{"fid": 2, "contributors": [1]}],
+        [{"fid": 1, "contributors": [1, 1]}],
+    ):
+        tampered = deepcopy(post["provenance"])
+        tampered["parameters"]["lineage"] = invalid
+        with pytest.raises(ProjectError, match="Invalid result provenance"):
+            validate_provenance(
+                tampered, source_id=source, output_checksum=post["checksum"]
+            )

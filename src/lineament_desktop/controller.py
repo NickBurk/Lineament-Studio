@@ -19,6 +19,7 @@ from lineament_core.science.detection import (
     DETECTORS,
     DIRECT_METHODS,
     METRIC_HOUGH_DESCRIPTORS,
+    POST_DESCRIPTOR,
     export_project_detection,
 )
 from lineament_core.science.hillshade import (
@@ -292,6 +293,18 @@ class ProjectController(QObject):
                 parameters[algorithm] = {"min_length": 20}
             version = DETECTORS[algorithm].algorithm.version
             if (
+                algorithm == POST_DESCRIPTOR.algorithm.id
+                and self.window.refine_lines.isChecked()
+            ):
+                parameters["postprocess"] = {
+                    "minimum_length_m": self.window.hough_length.value(),
+                    "duplicate_tolerance_m": 0.15,
+                    "merge_gap_m": 0.2,
+                    "perpendicular_tolerance_m": 0.1,
+                    "axial_tolerance_deg": 8,
+                }
+                version = POST_DESCRIPTOR.algorithm.version
+            elif (
                 algorithm in METRIC_HOUGH_DESCRIPTORS
                 and self.window.hough_length.value() > 0
             ):

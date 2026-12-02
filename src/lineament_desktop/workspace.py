@@ -11,6 +11,7 @@ from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
 from PySide6.QtWidgets import (
     QDockWidget,
     QComboBox,
+    QCheckBox,
     QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
@@ -85,6 +86,7 @@ _TEXT = {
         "tile": "Tile",
         "hough_length": "Hough minimum length (m)",
         "hough_disabled": "Off",
+        "refine_lines": "Refine Canny candidates (development profile)",
         "processing": "Processing",
         "opacity": "Layer opacity",
         "copy_question": "Copy DEM into the project?",
@@ -144,6 +146,7 @@ _TEXT = {
         "tile": "Размер блока",
         "hough_length": "Минимальная длина Hough (м)",
         "hough_disabled": "Выкл.",
+        "refine_lines": "Уточнять линии Canny (профиль разработки)",
         "processing": "Обработка",
         "opacity": "Прозрачность слоя",
         "copy_question": "Скопировать DEM в проект?",
@@ -252,6 +255,8 @@ class ProjectWindow(QMainWindow):
         self.hough_length.setDecimals(3)
         self.hough_length.setSpecialValueText(self.text["hough_disabled"])
         self.hough_length.setEnabled(False)
+        self.refine_lines = QCheckBox()
+        self.refine_lines.setEnabled(False)
         self.tpi_radius = QDoubleSpinBox()
         self.tpi_radius.setRange(0, 1e9)
         self.tpi_radius.setDecimals(3)
@@ -267,6 +272,7 @@ class ProjectWindow(QMainWindow):
             (self.text["vertical_unit"], self.vertical_unit),
             (self.text["tile"], self.tile),
             (self.text["hough_length"], self.hough_length),
+            (self.text["refine_lines"], self.refine_lines),
             (self.text["tpi_radius"], self.tpi_radius),
         ):
             options.addRow(label, widget)
@@ -306,6 +312,7 @@ class ProjectWindow(QMainWindow):
         self.central.setCurrentWidget(canvas)
 
     def _algorithm_changed(self) -> None:
+        self.refine_lines.setEnabled(self.algorithm.currentData() == "canny_hough")
         derivative = self.algorithm.currentData() in {
             "slope",
             "curvature_laplacian",
