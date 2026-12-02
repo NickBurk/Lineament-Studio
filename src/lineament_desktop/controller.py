@@ -11,7 +11,7 @@ from PySide6.QtCore import QObject, QProcess, Qt, QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from lineament_core.application import Job
-from lineament_core.science import curvature, tpi
+from lineament_core.science import curvature, lrm, tpi
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.lifecycle import JobLifecycle, JobState
@@ -297,17 +297,17 @@ class ProjectController(QObject):
             ):
                 parameters["hough"]["min_length_m"] = self.window.hough_length.value()
                 version = METRIC_HOUGH_DESCRIPTORS[algorithm].algorithm.version
-        elif algorithm in {"slope", curvature.ALGORITHM, tpi.ALGORITHM}:
+        elif algorithm in {"slope", curvature.ALGORITHM, tpi.ALGORITHM, lrm.ALGORITHM}:
             declared = self.window.vertical_unit.text().strip()
             if declared:
                 parameters["vertical_unit"] = declared
             version = SLOPE_VERSION if algorithm == "slope" else curvature.VERSION
-            if algorithm == tpi.ALGORITHM:
+            if algorithm in {tpi.ALGORITHM, lrm.ALGORITHM}:
                 radius = self.window.tpi_radius.value()
                 if radius <= 0:
                     raise ValueError(self.window.text["tpi_radius_required"])
                 parameters["radius_m"] = radius
-                version = tpi.VERSION
+                version = tpi.VERSION if algorithm == tpi.ALGORITHM else lrm.VERSION
         else:
             raise ValueError("Unknown algorithm")
         job = Job(

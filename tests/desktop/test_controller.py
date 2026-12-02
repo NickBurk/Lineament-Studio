@@ -95,7 +95,12 @@ def test_project_import_slope_close_reopen(tmp_path):
     window.tile.setValue(3)
     controller.run_selected()
     _until(lambda: not window._busy and len(controller.snapshot["results"]) == 5)
-    assert window.layers.topLevelItemCount() == 6
+    window.algorithm.setCurrentIndex(window.algorithm.findData("local_relief"))
+    window.tpi_radius.setValue(5)
+    window.tile.setValue(3)
+    controller.run_selected()
+    _until(lambda: not window._busy and len(controller.snapshot["results"]) == 6)
+    assert window.layers.topLevelItemCount() == 7
     assert {
         item["provenance"]["algorithm"] for item in controller.snapshot["results"]
     } == {
@@ -104,14 +109,22 @@ def test_project_import_slope_close_reopen(tmp_path):
         "multidirectional_hillshade",
         "curvature_laplacian",
         "tpi",
+        "local_relief",
     }
     _close(window, controller)
     reopened = ProjectWindow("ru")
     second = ProjectController(reopened)
     second.open_project(root)
     _until(lambda: not reopened._busy)
-    assert reopened.layers.topLevelItemCount() == 6
-    assert len(second.snapshot["results"]) == 5
+    assert reopened.layers.topLevelItemCount() == 7
+    assert len(second.snapshot["results"]) == 6
+    (relief,) = (
+        item["provenance"]
+        for item in second.snapshot["results"]
+        if item["provenance"]["algorithm"] == "local_relief"
+    )
+    assert relief["parameters"]["fit_order"] == 2
+    assert relief["parameters"]["radius_m"] == 5
     (tpi,) = (
         item["provenance"]
         for item in second.snapshot["results"]

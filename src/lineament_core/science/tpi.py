@@ -78,7 +78,7 @@ def footprint(transform, horizontal_metres_per_unit, radius_m):
     return offsets, max(max(abs(row), abs(col)) for row, col in offsets)
 
 
-def _window(data, offsets, halo, vertical_metres_per_unit):
+def _window(data, offsets, halo, vertical_metres_per_unit, *, weights=None):
     import numpy as np
 
     rows, cols = data.shape
@@ -93,12 +93,17 @@ def _window(data, offsets, halo, vertical_metres_per_unit):
     valid = np.isfinite(center)
     mean = np.zeros(center.shape, dtype=np.float64)
     with np.errstate(over="ignore", invalid="ignore"):
-        for dy, dx in offsets:
+        for index, (dy, dx) in enumerate(offsets):
             neighbor = samples[
                 halo + dy : halo + dy + rows, halo + dx : halo + dx + cols
             ]
             valid &= np.isfinite(neighbor)
-            mean += (center - neighbor) / len(offsets)
+            difference = center - neighbor
+            mean += (
+                difference / len(offsets)
+                if weights is None
+                else difference * weights[index]
+            )
         mean *= vertical_metres_per_unit
     if not np.isfinite(mean[valid]).all() or (mean[valid] == NODATA).any():
         raise ValueError("TPI exceeds the supported numeric range")

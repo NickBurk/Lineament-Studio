@@ -66,8 +66,9 @@ _TEXT = {
         "hillshade": "Hillshade",
         "slope": "Slope",
         "tpi": "Topographic Position Index (m)",
-        "tpi_radius": "TPI radius (m)",
-        "tpi_radius_required": "Enter a positive TPI radius in metres.",
+        "local_relief": "Local quadratic relief (m)",
+        "tpi_radius": "Neighbourhood radius (m)",
+        "tpi_radius_required": "Enter a positive radius in metres for TPI or local relief.",
         "curvature_laplacian": "Terrain Laplacian (1/m)",
         "canny_hough": "Canny/Hough candidate lines",
         "log_hough": "LoG/Hough candidate lines",
@@ -123,8 +124,9 @@ _TEXT = {
         "hillshade": "Отмывка рельефа",
         "slope": "Уклон",
         "tpi": "Индекс топографической позиции (м)",
-        "tpi_radius": "Радиус TPI (м)",
-        "tpi_radius_required": "Укажите положительный радиус TPI в метрах.",
+        "local_relief": "Локальный квадратичный рельеф (м)",
+        "tpi_radius": "Радиус окрестности (м)",
+        "tpi_radius_required": "Укажите положительный радиус для TPI или локального рельефа в метрах.",
         "curvature_laplacian": "Лапласиан рельефа (1/м)",
         "canny_hough": "Линии-кандидаты Canny/Hough",
         "log_hough": "Линии-кандидаты LoG/Hough",
@@ -219,6 +221,7 @@ class ProjectWindow(QMainWindow):
         self.algorithm.addItem(self.text["slope"], "slope")
         self.algorithm.addItem(self.text["curvature_laplacian"], "curvature_laplacian")
         self.algorithm.addItem(self.text["tpi"], "tpi")
+        self.algorithm.addItem(self.text["local_relief"], "local_relief")
         self.algorithm.addItem(self.text["canny_hough"], "canny_hough")
         self.algorithm.addItem(self.text["log_hough"], "log_hough")
         self.algorithm.addItem(self.text["lsd"], "lsd")
@@ -326,7 +329,7 @@ class ProjectWindow(QMainWindow):
         if detection:
             self.altitude.setEnabled(False)
             self.z_factor.setEnabled(False)
-        use_tpi = self.algorithm.currentData() == "tpi"
+        use_tpi = self.algorithm.currentData() in {"tpi", "local_relief"}
         self.tpi_radius.setEnabled(use_tpi)
         self.tile.setValue(256 if use_tpi else 1024 if derivative else 512)
 

@@ -4,7 +4,7 @@ import math
 import re
 from datetime import datetime
 
-from lineament_core.science import curvature, tpi
+from lineament_core.science import curvature, lrm, tpi
 from lineament_core.science.detection import (
     DETECTORS,
     DIRECT_METHODS,
@@ -73,6 +73,7 @@ def executable_supported(algorithm, version):
         ("slope", SLOPE_VERSION),
         (curvature.ALGORITHM, curvature.VERSION),
         (tpi.ALGORITHM, tpi.VERSION),
+        (lrm.ALGORITHM, lrm.VERSION),
         (MULTIDIRECTIONAL_ID, MULTIDIRECTIONAL_VERSION),
     }
 
@@ -259,14 +260,17 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
         is_slope = record["algorithm"] == "slope"
         is_curvature = record["algorithm"] == curvature.ALGORITHM
         is_tpi = record["algorithm"] == tpi.ALGORITHM
-        signed = is_curvature or is_tpi
+        is_lrm = record["algorithm"] == lrm.ALGORITHM
+        disk = is_tpi or is_lrm
+        disk_method = lrm if is_lrm else tpi
+        signed = is_curvature or disk
         unit_name = (
             "degree"
             if is_slope
             else curvature.UNIT
             if is_curvature
-            else tpi.UNIT
-            if is_tpi
+            else disk_method.UNIT
+            if disk
             else None
         )
         if is_slope or signed:
@@ -275,12 +279,16 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                 if is_slope
                 else curvature.VERSION
                 if is_curvature
-                else tpi.VERSION
+                else disk_method.VERSION
             )
             if record["algorithm_version"] != version:
                 raise ValueError("Unsupported slope version")
             if type(params) is not dict or params.keys() != (
-                {"radius_m"} if is_tpi else set()
+                {"radius_m", "fit_order", "rank_ratio"}
+                if is_lrm
+                else {"radius_m"}
+                if is_tpi
+                else set()
             ) | {
                 "method",
                 "vertical_metres_per_unit",
@@ -296,19 +304,19 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                     if is_slope
                     else curvature.METHOD
                     if is_curvature
-                    else tpi.METHOD
+                    else disk_method.METHOD
                 )
                 or params["output_unit"] != unit_name
                 or params["mask_policy"]
-                != ("all-disk-valid-internal" if is_tpi else "all-nine-valid-internal")
+                != ("all-disk-valid-internal" if disk else "all-nine-valid-internal")
                 or type(params["tile_size"]) is not int
                 or params["tile_size"] <= 0
                 or type(params["vertical_metres_per_unit"]) is not float
             ):
                 raise ValueError("Invalid slope parameters")
-            if is_tpi:
+            if disk:
                 if type(params["radius_m"]) is not float:
-                    raise ValueError("Invalid TPI radius")
+                    raise ValueError("Invalid derivative radius")
                 light = tpi.TPIParameters(
                     vertical_metres_per_unit=params["vertical_metres_per_unit"],
                     radius_m=params["radius_m"],
@@ -317,13 +325,25 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
 
                 source = record["source"]
                 _validate_raster_metadata(source)
-                offsets, _ = tpi.footprint(
+                geometry = (
                     Affine(*source["transform"]),
                     source["horizontal_metres_per_unit"],
                     light.radius_m,
                 )
+                if is_lrm:
+                    if (
+                        type(params["fit_order"]) is not int
+                        or params["fit_order"] != 2
+                        or params["rank_ratio"] != lrm.RANK_RATIO
+                    ):
+                        raise ValueError("Invalid LRM fit settings")
+                    offsets, _, _ = lrm.support(*geometry)
+                else:
+                    offsets, _ = tpi.footprint(*geometry)
                 if params["tile_size"] ** 2 * len(offsets) > tpi.MAX_PAIRS:
-                    raise ValueError("TPI provenance exceeds the bounded work budget")
+                    raise ValueError(
+                        "Derivative provenance exceeds the bounded work budget"
+                    )
             else:
                 light = SlopeParameters(params["vertical_metres_per_unit"])
         elif record["algorithm"] == MULTIDIRECTIONAL_ID:
