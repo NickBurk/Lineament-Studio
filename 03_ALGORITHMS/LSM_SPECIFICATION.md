@@ -52,3 +52,28 @@ $$
 
 ## Обязательные тесты
 Диапазон 0–100; NoData; отключение группы и перенормировка; воспроизводимость; чувствительность к разрешению; двойной учёт зависимых детекторов; синтетические линии.
+
+## Bounded component-combination development profile
+
+Candidate for independent scientific review. An input grid supplies one or
+more explicitly enabled normalized components I/D/S/M. Each component
+retains a separate valid-data mask. A missing or zero-weight component
+is disabled across the whole run. Renormalize weights across enabled
+components. A pixel with missing or nonfinite samples in any enabled
+component has NoData. Reject finite samples outside [0,1] and any enabled
+weight that is negative, nonfinite or unknown. The default weight list is
+the documented equal set. Use float64 accumulation and float32 output.
+Disagreement for this bounded profile is the enabled range scaled to 0–100,
+zero when one component is enabled. It is not a probability.
+Keep the active component set and normalized weights in provenance.
+
+Line-based evidence uses the specified Gaussian distance kernel with an
+explicit physical sigma and cutoff. Samples beyond the cutoff contribute
+zero, not NoData. Evaluate pixel-center distances to finite segments in a
+projected CRS using the full affine horizontal scale, and use the maximum
+within each eligible family/scale group to avoid duplicate reinforcement.
+Denominators are the distinct selected eligible groups, including those
+with empty completed detections. Preserve DEM validity. Test range,
+equal/unequal weight math, omission, mismatched and partial validity,
+resolution/rotation, cutoff, finite segments and duplicate family evidence.
+OQ-06/OQ-07 remain open for scientific calibration.
