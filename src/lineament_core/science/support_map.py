@@ -182,3 +182,125 @@ def line_component(
             np.maximum(target, evidence, out=target)
         score += strongest / len(gathered)
     return np.ma.array(np.clip(score, 0, 1), mask=~valid)
+
+
+def export_project_support(root, source_id, destination, *, sigma_m, cutoff_m):
+    """Export a support archive for one comparable set of completed detections."""
+    import json
+    import os
+    import tempfile
+    import zipfile
+    from pathlib import Path
+
+    import numpy as np
+    import rasterio
+    from affine import Affine
+    from rasterio.windows import Window
+
+    from lineament_core.infrastructure.data.manifest import checksum
+    from lineament_core.infrastructure.gis.raster import open_tiff, read_dem_samples
+
+    from .ensemble import read_detection_runs
+
+    source, source_path, crs, runs, evidence, coverage, band = read_detection_runs(
+        root, source_id
+    )
+    col, row, width, height = coverage
+    if width * height > MAX_PIXELS:
+        raise ValueError(
+            "Support map exceeds the bounded one-million-pixel source window"
+        )
+    if checksum(source_path) != source["checksum"]:
+        raise ValueError("Support map source checksum changed")
+    with open_tiff(source_path) as dataset:
+        if dataset.crs != crs:
+            raise ValueError("Support map source CRS changed")
+        samples = read_dem_samples(dataset, band, Window(*coverage))
+        transform = dataset.transform @ Affine.translation(col, row)
+        valid = ~np.ma.getmaskarray(samples) & np.isfinite(samples.data)
+    if checksum(source_path) != source["checksum"]:
+        raise ValueError("Support map source checksum changed during read")
+    factor = crs.linear_units_factor[1]
+    result_components = {}
+    for label, attribute in (("D", "family"), ("S", "scale")):
+        groups = (
+            (getattr(item, attribute), (line.endpoints for line in item.candidates))
+            for item in runs
+        )
+        result_components[label] = Component(
+            line_component(
+                valid, transform, factor, groups, sigma_m=sigma_m, cutoff_m=cutoff_m
+            ),
+            transform,
+            crs,
+        )
+    result = combine(result_components)
+    layers = {
+        "LSM_DEM.tif": result.score,
+        "LSM_DISAGREEMENT.tif": result.disagreement,
+        **{
+            f"LSM_{label}.tif": item.samples * 100
+            for label, item in result_components.items()
+        },
+    }
+
+    destination = Path(destination)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        folder = Path(temp)
+        for filename, values in layers.items():
+            path = folder / filename
+            with (
+                rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True),
+                rasterio.open(
+                    path,
+                    "w",
+                    driver="GTiff",
+                    width=width,
+                    height=height,
+                    count=1,
+                    dtype="float32",
+                    crs=crs,
+                    transform=transform,
+                    nodata=-1,
+                    tiled=True,
+                    blockxsize=256,
+                    blockysize=256,
+                    compress="deflate",
+                ) as output,
+            ):
+                output.write(values.astype("float32").filled(-1), 1)
+                output.write_mask(~np.ma.getmaskarray(values))
+                output.update_tags(
+                    profile="bounded-line-support", profile_version=VERSION
+                )
+        valid_scores = result.score.compressed()
+        metadata = {
+            "version": VERSION,
+            "profile": "bounded-line-support",
+            "source_asset_id": source_id,
+            "source_version_id": source["source_version_id"],
+            "source_checksum": source["checksum"],
+            "coverage_source_pixels": coverage,
+            "band": band,
+            "sigma_m": sigma_m,
+            "cutoff_m": cutoff_m,
+            "weights": result.weights,
+            "disabled_components": ["I", "M"],
+            "runs": evidence,
+            "statistics": {
+                "count": int(valid_scores.size),
+                "minimum": float(valid_scores.min()) if valid_scores.size else None,
+                "maximum": float(valid_scores.max()) if valid_scores.size else None,
+                "mean": float(valid_scores.mean(dtype="float64"))
+                if valid_scores.size
+                else None,
+            },
+        }
+        staged = folder / "support.zip"
+        with zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for name in layers:
+                archive.write(folder / name, name)
+            archive.writestr(
+                "metadata.json", json.dumps(metadata, allow_nan=False, indent=2)
+            )
+        os.link(staged, destination)

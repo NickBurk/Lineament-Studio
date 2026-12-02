@@ -194,16 +194,9 @@ def match_runs(
     )
 
 
-def export_project_ensemble(root, source_id, destination, *, distance_m):
-    """Compare completed detections for one current DEM and export the comparison."""
-    import json
-    import os
-    import tempfile
-    from pathlib import Path
-
-    import rasterio
+def read_detection_runs(root, source_id):
+    """Read comparable completed detections from the current DEM version."""
     from rasterio.crs import CRS
-    from rasterio.warp import transform
 
     from lineament_core.infrastructure.data.manifest import checksum
     from lineament_core.infrastructure.data.project import Project
@@ -227,6 +220,8 @@ def export_project_ensemble(root, source_id, destination, *, distance_m):
         runs, evidence = [], []
         count = 0
         coverage = None
+        band = None
+        source_path = project._asset_path(source)
         for result in snapshot["results"]:
             record = result["provenance"]
             family = family_ids.get(record["algorithm"])
@@ -245,9 +240,10 @@ def export_project_ensemble(root, source_id, destination, *, distance_m):
             footprint = tuple(value * scale_factor for value in parameters["window"])
             if coverage is None:
                 coverage = footprint
-            elif footprint != coverage:
+                band = record["band"]
+            elif footprint != coverage or band != record["band"]:
                 raise ValueError(
-                    "Ensemble requires identical DEM coverage for all selected runs"
+                    "Ensemble requires identical DEM coverage and band for all selected runs"
                 )
             artifact = project.root / result["path"]
             if checksum(artifact) != result["checksum"]:
@@ -279,6 +275,22 @@ def export_project_ensemble(root, source_id, destination, *, distance_m):
         project.close()
     if not runs:
         raise ValueError("Select a DEM with completed detections")
+    return source, source_path, source_crs, runs, evidence, coverage, band
+
+
+def export_project_ensemble(root, source_id, destination, *, distance_m):
+    """Compare completed detections for one current DEM and export the comparison."""
+    import json
+    import os
+    import tempfile
+    from pathlib import Path
+
+    import rasterio
+    from rasterio.warp import transform
+
+    source, _, source_crs, runs, evidence, coverage, band = read_detection_runs(
+        root, source_id
+    )
     matches = match_runs(
         runs,
         metres_per_unit=source_crs.linear_units_factor[1],
@@ -332,6 +344,7 @@ def export_project_ensemble(root, source_id, destination, *, distance_m):
                         "source_checksum": source["checksum"],
                         "source_crs": source_crs.to_wkt(),
                         "coverage_source_pixels": coverage,
+                        "band": band,
                     },
                 },
                 allow_nan=False,

@@ -85,3 +85,11 @@ contributes a zero surface. Do not mix group keys from different components.
 Any enabled component must have exactly the same shape, affine and CRS.
 Reject unknown, negative or nonfinite weights even when the corresponding
 component is absent or disabled.
+
+The initial project export uses the shared Ensemble input loader and only
+components D and S, because this workflow has no directional or normalized
+morphometric evidence. Select one current DEM version, band and common
+coverage. The ZIP contains `LSM_DEM.tif`, `LSM_DISAGREEMENT.tif`, normalized
+component TIFFs in 0–100 units, and metadata with run and radius evidence.
+Explicit sigma and cutoff are in metres. The source window is at most one
+million source-grid cells. This profile does not satisfy full LSM acceptance.
