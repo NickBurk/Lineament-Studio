@@ -62,3 +62,13 @@ existing member. Thus the maximum pairwise angular spread is bounded even
 when members lie on opposite sides of the representative. Family and scale
 denominators are the numbers of distinct eligible family and scale IDs.
 Return no clusters or ratios when there are no eligible runs.
+
+The initial project workflow exports an ensemble comparison of published
+detections for the selected DEM and its current source version. Failed
+or cancelled jobs have no selected artifact and are not included. Candidate
+families are Canny/Hough, LoG/Hough, LSD and EDLines, with all versions of a
+method sharing the same family. Scale 1× includes unscaled and explicitly
+aggregated factor-one results. The exported WGS84 GeoJSON includes run IDs,
+artifact checksums and support evidence. This workflow compares completed
+results. It does not yet orchestrate the 24-run default profile or publish
+the comparison as a new project artifact.

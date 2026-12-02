@@ -79,3 +79,12 @@ def test_rejects_bad_threshold_and_insufficient_overlap():
     assert len(match_runs(runs, metres_per_unit=0.3048, distance_m=1)) == 2
     with pytest.raises(ValueError, match="thresholds"):
         match_runs(runs, metres_per_unit=0, distance_m=1)
+
+
+def test_perpendicular_distance_uses_metres_on_feet_grid():
+    runs = [
+        Run("a", "Canny", "1x", "completed", (_line("a", length=12),)),
+        Run("b", "LSD", "1x", "completed", (_line("b", origin=(0, 3)),)),
+    ]
+    assert len(match_runs(runs, metres_per_unit=0.3048, distance_m=0.9)) == 2
+    assert len(match_runs(runs, metres_per_unit=0.3048, distance_m=1)) == 1

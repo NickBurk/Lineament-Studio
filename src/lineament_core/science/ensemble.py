@@ -192,3 +192,137 @@ def match_runs(
             representatives, groups, ambiguity, strict=True
         )
     )
+
+
+def export_project_ensemble(root, source_id, destination, *, distance_m):
+    """Compare completed detections for one current DEM and export the comparison."""
+    import json
+    import os
+    import tempfile
+    from pathlib import Path
+
+    import rasterio
+    from rasterio.crs import CRS
+    from rasterio.warp import transform
+
+    from lineament_core.infrastructure.data.manifest import checksum
+    from lineament_core.infrastructure.data.project import Project
+    from lineament_core.infrastructure.gis.vector import read_candidate_lines
+
+    family_ids = {
+        "canny_hough": "canny",
+        "log_hough": "log",
+        "lsd": "lsd",
+        "edlines": "edlines",
+    }
+    project = Project.open(root)
+    try:
+        snapshot = project.snapshot()
+        source = next(
+            (item for item in snapshot["assets"] if item["asset_id"] == source_id), None
+        )
+        if source is None:
+            raise ValueError("Select a DEM with completed detections")
+        source_crs = CRS.from_wkt(source["metadata"]["crs"])
+        runs, evidence = [], []
+        count = 0
+        for result in snapshot["results"]:
+            record = result["provenance"]
+            family = family_ids.get(record["algorithm"])
+            if (
+                family is None
+                or result["source_id"] != source_id
+                or record["source_version_id"] != source["source_version_id"]
+                or record["source_checksum"] != source["checksum"]
+            ):
+                continue
+            count += record["output"]["feature_count"]
+            if len(runs) == MAX_RUNS or count > MAX_SEGMENTS:
+                raise ValueError("Selected DEM exceeds the bounded ensemble profile")
+            artifact = project.root / result["path"]
+            crs, segments = read_candidate_lines(artifact)
+            if (
+                CRS.from_wkt(crs) != source_crs
+                or checksum(artifact) != result["checksum"]
+            ):
+                raise ValueError("Ensemble candidate CRS or checksum changed")
+            scale = str(record["parameters"].get("scale", {}).get("factor", 1))
+            candidates = tuple(
+                Line(str(index), geometry)
+                for index, (geometry, _, _) in enumerate(segments, 1)
+            )
+            runs.append(Run(result["id"], family, scale, "completed", candidates))
+            evidence.append(
+                {
+                    "id": result["id"],
+                    "job_id": result["job_id"],
+                    "family": family,
+                    "scale": scale,
+                    "algorithm": record["algorithm"],
+                    "algorithm_version": record["algorithm_version"],
+                    "checksum": result["checksum"],
+                }
+            )
+    finally:
+        project.close()
+    if not runs:
+        raise ValueError("Select a DEM with completed detections")
+    matches = match_runs(
+        runs,
+        metres_per_unit=source_crs.linear_units_factor[1],
+        distance_m=distance_m,
+    )
+    features = []
+    with rasterio.Env(PROJ_NETWORK="OFF"):
+        for feature_id, match in enumerate(matches, 1):
+            x, y = zip(*match.representative, strict=True)
+            lon, lat = transform(source_crs, "EPSG:4326", x, y)
+            features.append(
+                {
+                    "type": "Feature",
+                    "id": feature_id,
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": list(zip(lon, lat, strict=True)),
+                    },
+                    "properties": {
+                        "members": match.members,
+                        "stability": match.stability,
+                        "detector_agreement": match.detector_agreement,
+                        "scale_persistence": match.scale_persistence,
+                        "run_support": match.run_support,
+                        "run_count": match.run_count,
+                        "family_support": match.family_support,
+                        "family_count": match.family_count,
+                        "scale_support": match.scale_support,
+                        "scale_count": match.scale_count,
+                        "ambiguous_count": match.ambiguous_count,
+                    },
+                }
+            )
+    destination = Path(destination)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as folder:
+        staged = Path(folder) / "ensemble.geojson"
+        staged.write_text(
+            json.dumps(
+                {
+                    "type": "FeatureCollection",
+                    "features": features,
+                    "lineament_ensemble": {
+                        "version": VERSION,
+                        "mode": "single" if len(runs) == 1 else "ensemble",
+                        "angular_tolerance_deg": 15,
+                        "minimum_overlap": 0.5,
+                        "distance_m": distance_m,
+                        "runs": evidence,
+                        "source_asset_id": source_id,
+                        "source_version_id": source["source_version_id"],
+                        "source_checksum": source["checksum"],
+                        "source_crs": source_crs.to_wkt(),
+                    },
+                },
+                allow_nan=False,
+            ),
+            encoding="utf-8",
+        )
+        os.link(staged, destination)
