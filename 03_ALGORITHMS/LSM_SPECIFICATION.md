@@ -77,3 +77,11 @@ with empty completed detections. Preserve DEM validity. Test range,
 equal/unequal weight math, omission, mismatched and partial validity,
 resolution/rotation, cutoff, finite segments and duplicate family evidence.
 OQ-06/OQ-07 remain open for scientific calibration.
+
+Compute I by direction, D by detector family, and S by scale. Each component
+uses a maximum over the lines in each eligible group, then the arithmetic
+mean across the groups for that component. A completed empty group
+contributes a zero surface. Do not mix group keys from different components.
+Any enabled component must have exactly the same shape, affine and CRS.
+Reject unknown, negative or nonfinite weights even when the corresponding
+component is absent or disabled.
