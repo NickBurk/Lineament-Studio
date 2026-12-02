@@ -308,4 +308,13 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
             assert "LSM_DEM.tif" in archive.namelist()
             assert metadata["coverage_source_pixels"] == [0, 0, 64, 48]
             assert metadata["weights"] == {"D": 0.5, "S": 0.5}
+        assert reopened.actions["statistics"].isEnabled()
+        statistics = tmp_path / "geometry.zip"
+        second.export_statistics(statistics)
+        _until(lambda: not reopened._busy)
+        with ZipFile(statistics) as archive:
+            report = json.loads(archive.read("statistics.json"))
+            assert report["count"] == 1
+            assert report["rose"]["mean_bearing_deg"] == 0
+            assert b"G2" in archive.read("line-geometry.csv")
     _close(reopened, second)

@@ -383,6 +383,21 @@ def test_worker_publishes_and_reopens_vector(tmp_path):
                 assert values[:, 0].max() == 0
                 assert score.nodata == -1
 
+    from csv import DictReader
+    from io import StringIO
+    from lineament_core.science.statistics import export_project_statistics
+
+    geometry = tmp_path / "geometry.zip"
+    export_project_statistics(root, source, geometry)
+    with ZipFile(geometry) as archive:
+        report = json.loads(archive.read("statistics.json"))
+        assert report["count"] == 3 and report["rose"]["mean_bearing_deg"] == 0
+        assert report["rank_weights"] == {"length": 0.7, "straightness": 0.3}
+        rows = list(DictReader(StringIO(archive.read("line-geometry.csv").decode())))
+        assert [row["geometric_class"] for row in rows] == ["G2", "G2", "G2"]
+        assert all(float(row["straightness"]) == 1 for row in rows)
+        assert all(float(row["length_m"]) >= 80 for row in rows)
+
     partial = replace(
         job, id=uuid4(), parameters={**job.parameters, "window": [0, 0, 16, 48]}
     )

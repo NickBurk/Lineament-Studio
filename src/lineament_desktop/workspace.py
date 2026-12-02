@@ -65,6 +65,7 @@ _TEXT = {
         "export": "Export GeoJSON",
         "ensemble": "Export ensemble",
         "support": "Export support maps",
+        "statistics": "Export line statistics",
         "support_sigma": "Support sigma (m)",
         "support_cutoff": "Support cutoff (m)",
         "support_required": "Enter a positive support sigma and cutoff in metres.",
@@ -145,6 +146,7 @@ _TEXT = {
         "export": "Экспорт GeoJSON",
         "ensemble": "Экспорт ансамбля",
         "support": "Экспорт карт поддержки",
+        "statistics": "Экспорт статистики линий",
         "support_sigma": "Сигма поддержки (м)",
         "support_cutoff": "Отсечка поддержки (м)",
         "support_required": "Укажите положительные сигму и отсечку поддержки в метрах.",
@@ -195,6 +197,7 @@ class ProjectWindow(QMainWindow):
     export_requested = Signal()
     ensemble_requested = Signal()
     support_requested = Signal()
+    statistics_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -219,6 +222,7 @@ class ProjectWindow(QMainWindow):
             ("export", self.export_requested),
             ("ensemble", self.ensemble_requested),
             ("support", self.support_requested),
+            ("statistics", self.statistics_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -458,6 +462,7 @@ class ProjectWindow(QMainWindow):
         self.actions["export"].setEnabled(ready and self.vector_selected)
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
         self.actions["support"].setEnabled(ready and self.ensemble_available)
+        self.actions["statistics"].setEnabled(ready and self.ensemble_available)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
         self.ensemble_distance.setEnabled(ready and self.ensemble_available)

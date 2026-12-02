@@ -54,3 +54,10 @@ Use one vote per defined line for the doubled-angle mean/concentration.
 A closed ring includes the last-to-first turn, so total deflection does
 not depend on the chosen first vertex. Include a rotated start-vertex
 fixture. The rose length totals are reported separately.
+
+The project statistics archive uses all completed compatible detection
+segments from one selected current DEM, shared coverage and band. It
+preserves run and source evidence and reports per-segment geometry/rank
+as CSV and rose-bin counts, lengths and axial summary as JSON. This cohort
+includes repeated detections. Density, potential nodes and visual rose
+rendering remain separate requirements.
