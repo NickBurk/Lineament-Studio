@@ -102,3 +102,27 @@ def test_selected_region_keeps_global_block_alignment(dem, tmp_path):
         )
         assert (output.width, output.height) == (3, 2)
         assert output.read(1)[0, 0] == np.mean(raw[2:4, 4:6] * 0.25 + 50)
+
+
+def test_maximum_factor_works_at_default_tile_budget(tmp_path):
+    source = tmp_path / "large-grid.tif"
+    transform = Affine(2, 0, 500000, 0, -2, 5500000)
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=2048,
+        height=2048,
+        count=1,
+        dtype="uint8",
+        crs="EPSG:32633",
+        transform=transform,
+        tiled=True,
+    ) as dataset:
+        dataset.write(np.full((2048, 2048), 20, dtype="uint8"), 1)
+    output = tmp_path / "scale16.tif"
+    aggregate_dem(source, output, factor=16)
+    with rasterio.open(output) as dataset:
+        assert (dataset.height, dataset.width) == (128, 128)
+        assert dataset.transform == transform @ Affine.scale(16)
+        np.testing.assert_array_equal(dataset.read(1), np.full((128, 128), 20))

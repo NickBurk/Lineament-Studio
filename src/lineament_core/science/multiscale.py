@@ -43,7 +43,7 @@ def aggregate_dem(
     factor,
     region=None,
     band=1,
-    tile=128,
+    tile=64,
     memory_bytes=256 * 1024**2,
     cancelled=lambda: False,
     progress=lambda fraction: None,
