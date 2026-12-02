@@ -1,0 +1,194 @@
+"""ENS-002 bounded original-representative matching of projected lines."""
+
+import math
+from dataclasses import dataclass
+
+from lineament_core.infrastructure.execution import check_cancelled
+
+from .postprocess import Line, _length, _point
+
+VERSION = "1.0.0"
+MAX_RUNS = 256
+MAX_SEGMENTS = 2000
+
+
+@dataclass(frozen=True)
+class Run:
+    id: str
+    family: str
+    scale: str
+    state: str
+    candidates: tuple[Line, ...] = ()
+
+
+@dataclass(frozen=True)
+class Match:
+    representative: tuple[tuple[float, float], tuple[float, float]]
+    members: tuple[tuple[str, str], ...]
+    run_support: int
+    run_count: int
+    family_support: int
+    family_count: int
+    scale_support: int
+    scale_count: int
+    ambiguous_count: int
+
+    @property
+    def stability(self):
+        return self.run_support / self.run_count
+
+    @property
+    def detector_agreement(self):
+        return self.family_support / self.family_count
+
+    @property
+    def scale_persistence(self):
+        return self.scale_support / self.scale_count
+
+
+@dataclass(frozen=True)
+class _Candidate:
+    run: Run
+    line_id: str
+    geometry: tuple
+    length: float
+    angle: float
+
+
+def _distance_angle(a, b):
+    delta = abs(a - b)
+    return min(delta, math.pi - delta)
+
+
+def _score(representative, other, distance, overlap, angle_limit):
+    angle = _distance_angle(representative.angle, other.angle)
+    if angle > angle_limit:
+        return None
+    a, b = representative.geometry
+    length = representative.length
+    dx, dy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+    translated = [(x - a[0], y - a[1]) for x, y in other.geometry]
+    offset = max(abs(x * dy - y * dx) for x, y in translated)
+    if not math.isfinite(offset) or offset > distance:
+        return None
+    lo, hi = sorted(x * dx + y * dy for x, y in translated)
+    if not all(map(math.isfinite, (lo, hi))):
+        return None
+    shorter = min(length, hi - lo)
+    common = min(length, hi) - max(0, lo)
+    if shorter <= 0 or common <= 0 or common / shorter < overlap:
+        return None
+    return -common / shorter, offset, angle
+
+
+def match_runs(
+    runs,
+    *,
+    metres_per_unit,
+    distance_m,
+    angular_tolerance_deg=15,
+    minimum_overlap=0.5,
+    cancelled=lambda: False,
+):
+    """Match complete runs only, retaining the representative geometry."""
+    for value in (metres_per_unit, distance_m, angular_tolerance_deg, minimum_overlap):
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError("Ensemble thresholds must be finite numbers")
+    if not (
+        metres_per_unit > 0
+        and distance_m >= 0
+        and 0 <= angular_tolerance_deg < 90
+        and 0 < minimum_overlap <= 1
+    ):
+        raise ValueError("Invalid ensemble matching thresholds")
+    distance = distance_m / metres_per_unit
+    if not math.isfinite(distance):
+        raise ValueError("Ensemble distance exceeds the projected coordinate range")
+    angle_limit = math.radians(angular_tolerance_deg)
+    seen, families, scales = set(), set(), set()
+    eligible = 0
+    candidates = []
+    for run in runs:
+        check_cancelled(cancelled)
+        if len(seen) == MAX_RUNS:
+            raise ValueError("Ensemble run count exceeds the supported profile")
+        if (
+            any(
+                type(value) is not str or not value
+                for value in (run.id, run.family, run.scale)
+            )
+            or run.id in seen
+            or run.state not in ("completed", "failed", "cancelled", "inapplicable")
+        ):
+            raise ValueError("Invalid or duplicate ensemble run identity")
+        seen.add(run.id)
+        if run.state != "completed":
+            continue
+        eligible += 1
+        families.add(run.family)
+        scales.add(run.scale)
+        segment_ids = set()
+        for candidate in run.candidates:
+            if len(candidates) == MAX_SEGMENTS:
+                raise ValueError(
+                    "Ensemble candidate count exceeds the supported profile"
+                )
+            if (
+                type(candidate.id) is not str
+                or not candidate.id
+                or candidate.id in segment_ids
+            ):
+                raise ValueError(
+                    "Invalid or duplicate segment identity in an ensemble run"
+                )
+            segment_ids.add(candidate.id)
+            a, b = sorted(map(_point, candidate.endpoints))
+            length = _length(a, b)
+            angle = math.atan2(b[1] - a[1], b[0] - a[0]) % math.pi
+            candidates.append(_Candidate(run, candidate.id, (a, b), length, angle))
+    candidates.sort(key=lambda item: (-item.length, item.run.id, item.line_id))
+    representatives = []
+    groups = []
+    groups_runs = []
+    ambiguity = []
+    for candidate in candidates:
+        check_cancelled(cancelled)
+        matches = []
+        for index, representative in enumerate(representatives):
+            if candidate.run.id in groups_runs[index]:
+                continue
+            score = _score(
+                representative, candidate, distance, minimum_overlap, angle_limit
+            )
+            if score is not None and all(
+                _distance_angle(member.angle, candidate.angle) <= angle_limit
+                for member in groups[index]
+            ):
+                matches.append((*score, index))
+        if not matches:
+            representatives.append(candidate)
+            groups.append([candidate])
+            groups_runs.append({candidate.run.id})
+            ambiguity.append(0)
+            continue
+        index = min(matches)[-1]
+        groups[index].append(candidate)
+        groups_runs[index].add(candidate.run.id)
+        ambiguity[index] += len(matches) > 1
+
+    return tuple(
+        Match(
+            representative.geometry,
+            tuple(sorted((member.run.id, member.line_id) for member in group)),
+            len(group),
+            eligible,
+            len({member.run.family for member in group}),
+            len(families),
+            len({member.run.scale for member in group}),
+            len(scales),
+            count,
+        )
+        for representative, group, count in zip(
+            representatives, groups, ambiguity, strict=True
+        )
+    )
