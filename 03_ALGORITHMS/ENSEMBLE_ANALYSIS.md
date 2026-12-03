@@ -85,7 +85,11 @@ Candidate for independent scientific review. An explicit user action
 selects a current projected DEM with known vertical units, a metric
 matching tolerance, and an external output. Before execution show the
 24 runs, 8 azimuths, factors 1/2/4, one 45° altitude, the bounded source
-footprint, and conservative working memory/temporary disk estimates.
+footprint, conservative working memory/temporary disk estimates, and
+an explicit unavailable time estimate until representative runtime
+measurements are available. An actual-duration observation is retained
+as execution evidence. Full ENS-001 acceptance still requires a
+pre-execution duration estimate.
 Progress and cancellation use the registered Worker.
 
 Take one bounded verified source snapshot. Start at the original grid
@@ -96,7 +100,11 @@ mean for each scale, then use Horn and fixed [0,1] to byte conversion
 with the reviewed directional Canny/Hough kernel. To enforce identical
 searched area, remove a four-source-pixel collar from each side. The
 first Horn cell and extra inset are 1+3, 1+1 and 1+0 cells at factors
-1, 2 and 4 respectively. Project candidates into the original CRS
+1, 2 and 4 respectively. Crop the Horn intensity before Canny/Hough
+and threshold collection to this same half-open footprint in original
+grid coordinates. Check the exact minimum 96-cell footprint, a source
+with nondivisible edges, common searched coverage and shifted pixel
+centre projection. Project candidates into the original CRS
 with exact composed affines. Keep Canny settings identical in scale
 pixels to the reviewed bounded I profile. This is one detector family.
 
