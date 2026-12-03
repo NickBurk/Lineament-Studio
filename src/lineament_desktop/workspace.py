@@ -34,6 +34,16 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "geology_order": "Geological order",
+        "geology_keep": "Keep current",
+        "geology_assign": "Assign explicitly",
+        "geology_clear": "Clear assignment",
+        "geology_label": "Order label",
+        "geology_scheme": "Classification scheme",
+        "geology_evidence": "Evidence source",
+        "geology_confidence": "Expert confidence",
+        "geology_notes": "Geological notes",
+        "geology_required": "Enter an order label, classification scheme and evidence source.",
         "review_snapshot": "Save expert decision",
         "review_previous": "Open review snapshot",
         "review_title": "New set title",
@@ -120,6 +130,16 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "geology_order": "Геологический порядок",
+        "geology_keep": "Сохранить текущий",
+        "geology_assign": "Назначить явно",
+        "geology_clear": "Снять назначение",
+        "geology_label": "Метка порядка",
+        "geology_scheme": "Схема классификации",
+        "geology_evidence": "Источник свидетельств",
+        "geology_confidence": "Уверенность эксперта",
+        "geology_notes": "Геологические заметки",
+        "geology_required": "Укажите метку порядка, схему классификации и источник свидетельств.",
         "review_snapshot": "Сохранить экспертное решение",
         "review_previous": "Открыть снимок разметки",
         "review_title": "Название нового набора",

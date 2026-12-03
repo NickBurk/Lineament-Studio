@@ -47,7 +47,7 @@ Implementation/test evidence заполняются только по факти
 | STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
 | RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation |
 | RANK-002 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
-| RANK-003 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
+| RANK-003 | RANKING_SYSTEM | ranking | P1 | partial: attributed separate Geological Order in CCR-008 detached spike; production schema and catalog approval pending |
 | REV-001 | INDEPENDENT_ANNOTATION | review | P1 | partial: detached snapshots with immutable revisions, project/result binding, import and comparison. Desktop can record detached decisions; in-project catalog and full Review Studio pending. |
 | REV-002 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-003 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |

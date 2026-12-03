@@ -50,3 +50,16 @@ The exported file by itself cannot authenticate its author or prove
 integrity of its history. A newer snapshot with the same set UUID
 represents a revision of that set. Reject duplicate set UUIDs when comparing
 independent decisions.
+
+### Proposed Geological Order exchange extension
+
+CCR-008 evaluates detached schema 2. Each decision holds its explicit
+action `keep`, `assign` or `clear` and the resulting geological
+assignment. The assigning UUID must match the set's expert. Assignment
+time equals the decision time. Keep preserves the entire prior
+assignment. Clear requires a prior assignment and the snapshot stays at
+version 2 after clearing. A source change or author mismatch rejects the
+snapshot. Plain review snapshots and their canonical version 1 encoding
+remain supported. Compare snapshots of the same schema; the training
+archive fingerprints either schema without treating Geological Order as a
+label. This spike does not approve any in-project schema change.

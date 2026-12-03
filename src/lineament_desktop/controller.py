@@ -19,6 +19,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     EXCHANGES,
     REVIEW_EXPORT,
 )
+from lineament_core.review import GeologicalAction
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
     DETECTORS,
@@ -303,6 +304,12 @@ class ProjectController(QObject):
             "reviewer_id": entry.reviewer_id,
             "notes": entry.notes,
             "field_check": entry.field_check,
+            "geology_mode": entry.geology_mode.value,
+            "geology_label": entry.geology_label,
+            "geology_scheme": entry.geology_scheme,
+            "geology_evidence": entry.geology_evidence,
+            "geology_confidence": entry.geology_confidence,
+            "geology_notes": entry.geology_notes,
         }
         self._run_exchange(REVIEW_EXPORT.algorithm, params, destination, entry.previous)
 
@@ -333,6 +340,11 @@ class ProjectController(QObject):
     def _review_dialog(self):
         entry = review_entry(self.window)
         if entry is None:
+            return
+        if entry.geology_mode is GeologicalAction.ASSIGN and not all(
+            (entry.geology_label, entry.geology_scheme, entry.geology_evidence)
+        ):
+            self.window.show_problem(self.window.text["geology_required"])
             return
         if entry.previous is None and not entry.title:
             self.window.show_problem(self.window.text["review_title_required"])

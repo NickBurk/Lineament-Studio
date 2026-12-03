@@ -13,7 +13,12 @@ from uuid import UUID
 from .application import AlgorithmRegistry, Job
 from .diagnostics import ContractError, ErrorCode
 from .domain import ArtifactRef, JobResult
-from .infrastructure.data.exchange_jobs import DATASET_EXPORT, EXCHANGES
+from .infrastructure.data.exchange_jobs import (
+    DATASET_EXPORT,
+    EXCHANGES,
+    REVIEW_EXPORT,
+    REVIEW_EXPORT_V1,
+)
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
@@ -230,6 +235,8 @@ def serve(
                 review_snapshot = external(str(review_snapshot))
             registry = AlgorithmRegistry()
             registry.register(exchange)
+            if exchange is REVIEW_EXPORT:
+                registry.register(REVIEW_EXPORT_V1)
             parameters = dict(registry.validate(job))
         project = Project.open(project_root)
         try:
@@ -353,6 +360,7 @@ def serve(
                 project,
                 destination=exchange_target,
                 previous=review_snapshot,
+                max_format=1 if job.algorithm == REVIEW_EXPORT_V1.algorithm else 2,
                 **parameters,
                 cancelled=cancelled,
                 on_commit_started=before_commit,

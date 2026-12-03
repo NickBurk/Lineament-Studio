@@ -13,7 +13,7 @@ from rasterio.transform import Affine
 
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.infrastructure.data.review_snapshot import import_review_snapshot
-from lineament_core.review import ReviewStatus
+from lineament_core.review import GeologicalAction, ReviewStatus
 from lineament_desktop import controller as presentation
 from lineament_desktop.controller import ProjectController
 from lineament_desktop.review_dialog import ReviewEntry
@@ -92,7 +92,20 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
                 True,
                 None,
             ),
-            ReviewEntry(1, "", "", ReviewStatus.ACCEPTED, "checked", False, initial),
+            ReviewEntry(
+                1,
+                "",
+                "",
+                ReviewStatus.ACCEPTED,
+                "checked",
+                False,
+                initial,
+                GeologicalAction.ASSIGN,
+                "II",
+                "Field set",
+                "Field book B7",
+                4,
+            ),
         )
     )
     destinations = iter((initial, updated, archive))
@@ -120,6 +133,9 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             review = import_review_snapshot(project, updated)
             assert str(review.source.result_id) == result
             assert review.reviewer_id == reviewer
+            assert review.format_version == 2
+            assert review.decisions[-1].geological_order.order.label == "II"
+            assert review.decisions[-1].geological_order.assigned_by == reviewer
             assert [item.status for item in review.decisions] == [
                 ReviewStatus.UNCERTAIN,
                 ReviewStatus.ACCEPTED,
@@ -134,6 +150,7 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         with ZipFile(archive) as bundle:
             manifest = json.loads(bundle.read("manifest.json"))
             assert manifest["annotation_set_revision"] == 2
+            assert manifest["annotation_schema_version"] == 2
             assert {item["status"] for item in manifest["annotations"].values()} == {
                 "accepted"
             }

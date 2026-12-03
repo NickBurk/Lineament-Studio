@@ -375,3 +375,98 @@ def test_dataset_worker_acknowledges_cancel_without_publication(publication, tmp
         is ExitCode.INVALID_REQUEST
     )
     assert not rejected.getvalue() and not invalid_target.exists()
+
+
+def test_geological_assignment_preserves_v1_then_replays_v2_and_explicit_clear(
+    publication, tmp_path
+):
+    from lineament_core.infrastructure.data.manifest import encode
+    from lineament_core.infrastructure.data.review_snapshot import (
+        encode_review_snapshot,
+        record_review_snapshot,
+    )
+
+    project, initial, _ = publication
+    normal = ReviewDecision(1, ReviewStatus.ACCEPTED, 1, 0, NOW)
+    old = replace(initial, decisions=(normal,))
+    source = old.source
+    expected = encode(
+        {
+            "schema_version": 1,
+            "id": str(old.id),
+            "reviewer_id": str(old.reviewer_id),
+            "title": old.title,
+            "created_at": NOW.isoformat(),
+            "source": {
+                "project_id": str(source.project_id),
+                "result_id": str(source.result_id),
+                "result_checksum": source.result_checksum,
+                "source_checksum": source.source_checksum,
+                "projected_crs": source.projected_crs,
+            },
+            "decisions": [
+                {
+                    "candidate_id": 1,
+                    "status": "accepted",
+                    "revision": 1,
+                    "geometry_version": 0,
+                    "recorded_at": NOW.isoformat(),
+                    "notes": "",
+                    "feature_type": None,
+                    "expert_confidence": None,
+                    "needs_field_check": False,
+                    "geometry": None,
+                    "geometry_reason": None,
+                }
+            ],
+        }
+    )
+    one, two, three, four = (tmp_path / f"version-{i}.json" for i in range(1, 5))
+    export_review_snapshot(project, old, one)
+    assert one.read_bytes() == expected
+    assert encode_review_snapshot(import_review_snapshot(project, one)) == expected
+    arguments = (project, str(source.result_id), 1, "accepted")
+    record_review_snapshot(
+        *arguments,
+        two,
+        previous=one,
+        geology_mode="assign",
+        geology_label="Second order",
+        geology_scheme="Regional field map",
+        geology_evidence="Field notebook A-27",
+        geology_confidence=4,
+    )
+    record_review_snapshot(*arguments, three, previous=two, notes="Geometry checked")
+    record_review_snapshot(*arguments, four, previous=three, geology_mode="clear")
+    updated = import_review_snapshot(project, three)
+    assignment = updated.decisions[1].geological_order
+    assert (assignment.order.label, assignment.assigned_by, assignment.confidence) == (
+        "Second order",
+        old.reviewer_id,
+        4,
+    )
+    assert updated.decisions[2].geological_order == assignment
+    assert (
+        updated.decisions[2].geological_order.assigned_at
+        == updated.decisions[1].recorded_at
+    )
+    cleared = import_review_snapshot(project, four)
+    assert (
+        cleared.format_version == 2 and cleared.decisions[-1].geological_order is None
+    )
+    assert cleared.decisions[-1].geological_action.value == "clear"
+    assert one.read_bytes() == expected
+    with pytest.raises(ValueError, match="operation version"):
+        record_review_snapshot(
+            *arguments, tmp_path / "legacy-reject.json", previous=two, max_format=1
+        )
+    with pytest.raises(ValueError, match="previous geological"):
+        record_review_snapshot(
+            *arguments, tmp_path / "rejected.json", previous=four, geology_mode="clear"
+        )
+    tampered = json.loads(three.read_bytes())
+    tampered["decisions"][1]["geological_order"]["assigned_by"] = str(uuid4())
+    path = tmp_path / "tampered.json"
+    path.write_bytes(encode(tampered))
+    with pytest.raises(ValueError, match="Invalid detached"):
+        import_review_snapshot(project, path)
