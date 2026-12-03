@@ -8,7 +8,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4
 
-from lineament_core.review import ReviewDecision, ReviewSet, ReviewSource, ReviewStatus
+from lineament_core.domain import GeologicalOrder
+from lineament_core.review import (
+    GeologicalAction,
+    GeologicalAssignment,
+    ReviewDecision,
+    ReviewSet,
+    ReviewSource,
+    ReviewStatus,
+)
 
 from ..execution import check_cancelled
 from ..gis.vector import read_candidate_lines
@@ -50,10 +58,10 @@ def _verify_binding(project: Project, review: ReviewSet) -> None:
 
 
 def encode_review_snapshot(review: ReviewSet) -> bytes:
-    """Serialize a validated review history to canonical v1 JSON."""
+    """Serialize a validated review history using its canonical version."""
     data = asdict(review)
     data.update(
-        schema_version=1,
+        schema_version=data.pop("format_version"),
         id=str(review.id),
         reviewer_id=str(review.reviewer_id),
         created_at=review.created_at.isoformat(),
@@ -62,6 +70,12 @@ def encode_review_snapshot(review: ReviewSet) -> bytes:
     data["source"]["result_id"] = str(review.source.result_id)
     for row in data["decisions"]:
         row["recorded_at"] = row["recorded_at"].isoformat()
+        if review.format_version == 1:
+            del row["geological_action"]
+            del row["geological_order"]
+        elif (order := row["geological_order"]) is not None:
+            order["assigned_by"] = str(order["assigned_by"])
+            order["assigned_at"] = order["assigned_at"].isoformat()
     raw = encode(data)
     if len(raw) > MAX_SNAPSHOT_BYTES:
         raise ValueError("Review snapshot exceeds 16 MiB")
@@ -69,15 +83,23 @@ def encode_review_snapshot(review: ReviewSet) -> bytes:
 
 
 def _decode(raw: bytes) -> ReviewSet:
-    def decision(row):
-        if type(row) is not dict or row.keys() != {
-            field.name for field in fields(ReviewDecision)
-        }:
+    def decision(row, version):
+        expected = {field.name for field in fields(ReviewDecision)}
+        if version == 1:
+            expected -= {"geological_action", "geological_order"}
+        if type(row) is not dict or row.keys() != expected:
             raise ValueError("Unexpected decision fields")
         row["status"] = ReviewStatus(row["status"])
         row["recorded_at"] = datetime.fromisoformat(row["recorded_at"])
         if row["geometry"] is not None:
             row["geometry"] = tuple(tuple(point) for point in row["geometry"])
+        if version == 2:
+            row["geological_action"] = GeologicalAction(row["geological_action"])
+            if (order := row["geological_order"]) is not None:
+                order["order"] = GeologicalOrder(**order["order"])
+                order["assigned_by"] = UUID(order["assigned_by"])
+                order["assigned_at"] = datetime.fromisoformat(order["assigned_at"])
+                row["geological_order"] = GeologicalAssignment(**order)
         return ReviewDecision(**row)
 
     try:
@@ -87,9 +109,10 @@ def _decode(raw: bytes) -> ReviewSet:
         if (
             type(data) is not dict
             or type(data.get("schema_version")) is not int
-            or data.pop("schema_version") != 1
+            or data["schema_version"] not in (1, 2)
         ):
             raise ValueError("Unknown review snapshot version")
+        version = data.pop("schema_version")
         source = data["source"]
         source["project_id"] = UUID(source["project_id"])
         source["result_id"] = UUID(source["result_id"])
@@ -99,8 +122,8 @@ def _decode(raw: bytes) -> ReviewSet:
         data["created_at"] = datetime.fromisoformat(data["created_at"])
         if type(data["decisions"]) is not list:
             raise ValueError("Expected a decision history")
-        data["decisions"] = tuple(decision(row) for row in data["decisions"])
-        review = ReviewSet(**data)
+        data["decisions"] = tuple(decision(row, version) for row in data["decisions"])
+        review = ReviewSet(format_version=version, **data)
         if encode_review_snapshot(review) != raw:
             raise ValueError("Review snapshot is not canonical")
         return review
@@ -150,6 +173,13 @@ def record_review_snapshot(
     reviewer_id="",
     notes="",
     field_check=False,
+    geology_mode="keep",
+    geology_label="",
+    geology_scheme="",
+    geology_evidence="",
+    geology_confidence=0,
+    geology_notes="",
+    max_format=2,
     cancelled=lambda: False,
     on_commit_started=lambda: None,
 ):
@@ -171,23 +201,58 @@ def record_review_snapshot(
         review = import_review_snapshot(project, previous)
         if str(review.source.result_id) != result_id:
             raise ValueError("Select the candidate layer bound to this review snapshot")
-    geometry_version = next(
+    if review.format_version > max_format:
+        raise ValueError("This operation version does not support the snapshot schema")
+    current = next(
         (
-            item.geometry_version
+            item
             for item in reversed(review.decisions)
             if item.candidate_id == candidate_id
         ),
-        0,
+        None,
     )
+    mode = GeologicalAction(geology_mode)
+    values = (
+        geology_label,
+        geology_scheme,
+        geology_evidence,
+        geology_confidence,
+        geology_notes,
+    )
+    if mode is not GeologicalAction.ASSIGN and any(values):
+        raise ValueError(
+            "Geological assignment fields require an explicit assign action"
+        )
+    if mode is GeologicalAction.ASSIGN:
+        if max_format < 2:
+            raise ValueError("This operation version does not support Geological Order")
+        order = GeologicalAssignment(
+            GeologicalOrder(geology_label),
+            geology_scheme,
+            review.reviewer_id,
+            geology_evidence,
+            now,
+            None if geology_confidence == 0 else geology_confidence,
+            geology_notes,
+        )
+    else:
+        order = (
+            current.geological_order
+            if mode is GeologicalAction.KEEP and current
+            else None
+        )
     decision = ReviewDecision(
         candidate_id,
         ReviewStatus(status),
         len(review.decisions) + 1,
-        geometry_version,
+        current.geometry_version if current else 0,
         now,
         notes=notes,
         needs_field_check=field_check,
+        geological_action=mode,
+        geological_order=order,
     )
+    version = 2 if mode is GeologicalAction.ASSIGN else review.format_version
 
     def before_publication():
         check_cancelled(cancelled)
@@ -195,7 +260,9 @@ def record_review_snapshot(
 
     export_review_snapshot(
         project,
-        replace(review, decisions=(*review.decisions, decision)),
+        replace(
+            review, decisions=(*review.decisions, decision), format_version=version
+        ),
         destination,
         on_commit_started=before_publication,
     )

@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 
-from lineament_core.review import ReviewStatus
+from lineament_core.review import GeologicalAction, ReviewStatus
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +27,12 @@ class ReviewEntry:
     notes: str
     field_check: bool
     previous: Path | None
+    geology_mode: GeologicalAction = GeologicalAction.KEEP
+    geology_label: str = ""
+    geology_scheme: str = ""
+    geology_evidence: str = ""
+    geology_confidence: int = 0
+    geology_notes: str = ""
 
 
 def _buttons(dialog):
@@ -75,6 +81,23 @@ def review_entry(window):
     notes = QLineEdit()
     notes.setMaxLength(2000)
     field = QCheckBox(text["review_field"])
+    geology = QComboBox()
+    for item in GeologicalAction:
+        geology.addItem(text[f"geology_{item.value}"], item.value)
+    label, scheme, evidence, geology_notes = (QLineEdit() for _ in range(4))
+    confidence = QSpinBox()
+    confidence.setRange(0, 5)
+    confidence.setSpecialValueText(text["missing"])
+    geology_fields = (label, scheme, evidence, confidence, geology_notes)
+    for control in (label, scheme, evidence, geology_notes):
+        control.setMaxLength(1000)
+
+    def toggle_geology():
+        for control in geology_fields:
+            control.setEnabled(geology.currentData() == GeologicalAction.ASSIGN.value)
+
+    geology.currentIndexChanged.connect(toggle_geology)
+    toggle_geology()
     form.addRow(load)
     form.addRow(text["review_title"], title)
     form.addRow(text["review_author"], reviewer)
@@ -82,8 +105,27 @@ def review_entry(window):
     form.addRow(text["review_status"], status)
     form.addRow(text["review_notes"], notes)
     form.addRow(field)
+    form.addRow(text["geology_order"], geology)
+    for key, control in zip(
+        ("label", "scheme", "evidence", "confidence", "notes"),
+        geology_fields,
+        strict=True,
+    ):
+        form.addRow(text[f"geology_{key}"], control)
     form.addRow(_buttons(dialog))
     if dialog.exec() == QDialog.DialogCode.Accepted:
+        mode = GeologicalAction(geology.currentData())
+        details = (
+            (
+                label.text().strip(),
+                scheme.text().strip(),
+                evidence.text().strip(),
+                confidence.value(),
+                geology_notes.text(),
+            )
+            if mode is GeologicalAction.ASSIGN
+            else ("", "", "", 0, "")
+        )
         return ReviewEntry(
             fid.value(),
             title.text().strip(),
@@ -92,6 +134,8 @@ def review_entry(window):
             notes.text(),
             field.isChecked(),
             previous,
+            mode,
+            *details,
         )
     return None
 

@@ -7,7 +7,7 @@ from math import isfinite
 from re import fullmatch
 from uuid import UUID, uuid5
 
-from .domain import require_id, require_label
+from .domain import GeologicalOrder, require_id, require_label
 
 MAX_REVISIONS = 50_000
 MAX_VERTICES = 4_096
@@ -37,6 +37,41 @@ class ReviewSource:
                 raise ValueError("Invalid source or result checksum")
 
 
+class GeologicalAction(StrEnum):
+    KEEP = "keep"
+    ASSIGN = "assign"
+    CLEAR = "clear"
+
+
+@dataclass(frozen=True, slots=True)
+class GeologicalAssignment:
+    """A human-attributed order, independent of geometry and candidate status."""
+
+    order: GeologicalOrder
+    scheme: str
+    assigned_by: UUID
+    evidence_source: str
+    assigned_at: datetime
+    confidence: int | None = None
+    notes: str = ""
+
+    def __post_init__(self):
+        require_id(self.assigned_by)
+        require_label(self.scheme)
+        require_label(self.evidence_source)
+        if (
+            not isinstance(self.order, GeologicalOrder)
+            or not isinstance(self.assigned_at, datetime)
+            or self.assigned_at.utcoffset() != timedelta()
+            or type(self.notes) is not str
+        ):
+            raise ValueError("Invalid geological assignment or UTC time")
+        if self.confidence is not None and (
+            type(self.confidence) is not int or not 1 <= self.confidence <= 5
+        ):
+            raise ValueError("Geological confidence must be an integer from 1 to 5")
+
+
 @dataclass(frozen=True, slots=True)
 class ReviewDecision:
     candidate_id: int
@@ -50,6 +85,8 @@ class ReviewDecision:
     needs_field_check: bool = False
     geometry: tuple[tuple[float, float], ...] | None = None
     geometry_reason: str | None = None
+    geological_action: GeologicalAction = GeologicalAction.KEEP
+    geological_order: GeologicalAssignment | None = None
 
     def __post_init__(self):
         for value in (self.candidate_id, self.revision, self.geometry_version):
@@ -63,6 +100,9 @@ class ReviewDecision:
             or self.recorded_at.utcoffset() != timedelta(0)
             or type(self.notes) is not str
             or type(self.needs_field_check) is not bool
+            or not isinstance(self.geological_action, GeologicalAction)
+            or self.geological_order is not None
+            and not isinstance(self.geological_order, GeologicalAssignment)
         ):
             raise ValueError("Invalid decision status, notes, field check or UTC time")
         if self.feature_type is not None:
@@ -104,6 +144,7 @@ class ReviewSet:
     source: ReviewSource
     created_at: datetime
     decisions: tuple[ReviewDecision, ...] = ()
+    format_version: int = 1
 
     def __post_init__(self):
         require_id(self.id)
@@ -115,10 +156,14 @@ class ReviewSet:
             or self.created_at.utcoffset() != timedelta(0)
             or type(self.decisions) is not tuple
             or len(self.decisions) > MAX_REVISIONS
+            or type(self.format_version) is not int
+            or self.format_version not in (1, 2)
         ):
             raise ValueError("Invalid source, creation time or history")
         previous_time = self.created_at
         geometry_versions: dict[int, int] = {}
+        assignments: dict[int, GeologicalAssignment] = {}
+        assigned = False
         for expected, decision in enumerate(self.decisions, 1):
             if not isinstance(decision, ReviewDecision):
                 raise ValueError("Expected an immutable decision")
@@ -135,6 +180,32 @@ class ReviewSet:
                 raise ValueError("Decision history fails revision or geometry replay")
             geometry_versions[decision.candidate_id] = expected_geometry
             previous_time = decision.recorded_at
+            action, order = decision.geological_action, decision.geological_order
+            previous = assignments.get(decision.candidate_id)
+            if action is GeologicalAction.KEEP:
+                if order != previous:
+                    raise ValueError(
+                        "Ordinary revisions must preserve geological attribution"
+                    )
+            elif action is GeologicalAction.ASSIGN:
+                if (
+                    order is None
+                    or order.assigned_by != self.reviewer_id
+                    or order.assigned_at != decision.recorded_at
+                ):
+                    raise ValueError(
+                        "Geological assignment must match the expert and revision time"
+                    )
+                assigned = True
+                assignments[decision.candidate_id] = order
+            else:
+                if previous is None or order is not None:
+                    raise ValueError(
+                        "Explicit clearing requires a previous geological assignment"
+                    )
+                del assignments[decision.candidate_id]
+        if assigned != (self.format_version == 2):
+            raise ValueError("Review schema version and geological history disagree")
 
     def annotation_id(self, candidate_id: int) -> UUID:
         return uuid5(self.id, str(candidate_id))
@@ -144,6 +215,8 @@ def compare_reviews(*sets: ReviewSet) -> dict[int, tuple[ReviewDecision | None, 
     """Return each candidate's latest reviews in caller order, retaining absences."""
     if len(sets) < 2 or len({item.id for item in sets}) != len(sets):
         raise ValueError("Select distinct review sets")
+    if any(item.format_version != sets[0].format_version for item in sets):
+        raise ValueError("Review sets have different annotation schemas")
     if any(item.source != sets[0].source for item in sets):
         raise ValueError("Review sets refer to different candidate publications")
     latest = [
