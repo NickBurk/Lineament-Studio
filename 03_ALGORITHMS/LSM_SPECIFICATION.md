@@ -102,7 +102,8 @@ physical units, band and common footprint, at most 1,000,000 cells. For I
 and M use only the one-pixel interior of this footprint and mark its border
 NoData. Require an all-valid DEM footprint for the current Canny profile.
 Resolve the vertical unit through the same declaration and conversion check
-as Slope. Apply band scale and offset once before derivatives.
+as Slope. Apply band scale once before derivatives. Record the constant band offset
+but omit it from derivative arithmetic, where it cancels mathematically.
 
 For I render the eight PRE-002 azimuths separately with the existing Horn
 Lambertian kernel, using altitude 45° and z-factor 1. Convert each bounded
@@ -120,8 +121,19 @@ For M use the mean of two separately normalized terms. Transform Horn slope
 degrees to sin(slope), a dimensionless first-order term bounded in [0,1].
 Normalize the absolute physical terrain Laplacian in inverse metres by its
 95th percentile, with NumPy's linear quantile over the valid footprint.
-Clip to [0,1]. A zero percentile means the Laplacian term contributes zero
-everywhere, including sparse spikes, and must be recorded explicitly.
+Clip to [0,1]. Subtract the representational error bound before finding
+the percentile. For valid raw sample magnitude max `R`, use
+`max(eps_source*R, tiny_source)` for floating samples and zero for exact
+integer samples. Scale this by the band scale and add `4*eps64*max(1,R*scale)`
+as the calibrated Float64 arithmetic bound. Convert the sum to metres,
+then multiply by `4*(G00+G11)+2*abs(G01)` from the absolute stencil
+coefficients of the affine Hessian, where `G=A^-1 A^-T` and A is the
+physical horizontal affine. Use `max(abs(laplacian)-bound,0)` as the
+quantile input and normalized numerator. A nonpositive effective
+percentile means the Laplacian term contributes zero everywhere,
+including sparse spikes, and must be recorded explicitly. Record the
+source dtype, bound, raw percentile and effective percentile. Reject
+nonfinite representational bounds.
 This second-order term keeps sign separately in the established terrain
 product. Equal internal weights are a reproducible development choice.
 The slope term can be uniform on an inclined plane and the M group is
@@ -136,7 +148,9 @@ the 1.1 metadata version. Assert exact masks and grid transforms, scalar
 M tolerance `≤ 1e-6` in normalized units on synthetic surfaces, and compare
 directional support against a scalar finite-segment oracle with fixed
 generated line evidence. Test zero surface, pitched plane, nonzero
-quadratic curvature, rotated affine, separate feet/metres conversion,
-duplicate/empty directional cases, all four outputs and legacy archive.
+quadratic curvature, a rotated affine plane with float32 elevation,
+inexact band scale and nonzero offset, separate feet/metres conversion,
+duplicate/empty directional cases, an actual render-to-segment alignment
+fixture for the shifted affine, all four outputs and legacy archive.
 One-off NumPy/OpenCV platform tolerance and OQ-06/OQ-07 scientific
 calibration remain separate evidence.
