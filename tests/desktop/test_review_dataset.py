@@ -137,6 +137,22 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             assert {item["status"] for item in manifest["annotations"].values()} == {
                 "accepted"
             }
+        tuning = tmp_path / "tuning.json"
+        shown = []
+        monkeypatch.setattr(
+            presentation.QFileDialog, "getSaveFileName", lambda *args: (str(tuning), "")
+        )
+        monkeypatch.setattr(
+            presentation,
+            "show_tuning_preview",
+            lambda owner, path: shown.append((owner, path)),
+        )
+        assert window.actions["tuning_preview"].isEnabled()
+        window.actions["tuning_preview"].trigger()
+        _wait(window)
+        assert shown == [(window, str(tuning))]
+        assert json.loads(tuning.read_bytes())["approval"] is None
+        assert len(controller.snapshot["results"]) == 1
         controller.shutdown()
         assert window.close()
         reopened = ProjectWindow("ru")

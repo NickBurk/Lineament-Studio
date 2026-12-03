@@ -34,6 +34,12 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "tuning_advisory": "Same DEM window. Results are advisory.",
+        "tuning_sensitive": "Sensitive",
+        "tuning_balanced": "Balanced",
+        "tuning_conservative": "Conservative",
+        "tuning_metrics": "{count} lines · {length:.1f} m · {density:.1f} m/km²",
+        "tuning_preview": "Export parameter preview",
         "review_snapshot": "Save expert decision",
         "review_previous": "Open review snapshot",
         "review_title": "New set title",
@@ -120,6 +126,12 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "tuning_advisory": "Одно окно DEM. Результаты для сравнения.",
+        "tuning_sensitive": "Чувствительный",
+        "tuning_balanced": "Сбалансированный",
+        "tuning_conservative": "Консервативный",
+        "tuning_metrics": "{count} линий · {length:.1f} м · {density:.1f} м/км²",
+        "tuning_preview": "Экспорт предпросмотра параметров",
         "review_snapshot": "Сохранить экспертное решение",
         "review_previous": "Открыть снимок разметки",
         "review_title": "Название нового набора",
@@ -234,6 +246,7 @@ class ProjectWindow(QMainWindow):
     statistics_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    tuning_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -261,6 +274,7 @@ class ProjectWindow(QMainWindow):
             ("statistics", self.statistics_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("tuning_preview", self.tuning_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -503,6 +517,9 @@ class ProjectWindow(QMainWindow):
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["tuning_preview"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
         self.ensemble_distance.setEnabled(ready and self.ensemble_available)
