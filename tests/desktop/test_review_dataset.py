@@ -1,6 +1,7 @@
 """Exercise user-facing review and dataset export over a published GeoPackage."""
 
 import json
+from dataclasses import replace
 from uuid import uuid4
 from zipfile import ZipFile
 
@@ -11,8 +12,12 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from rasterio.transform import Affine
 
+from lineament_core.infrastructure.data.consensus import Adjudication
 from lineament_core.infrastructure.data.project import Project
-from lineament_core.infrastructure.data.review_snapshot import import_review_snapshot
+from lineament_core.infrastructure.data.review_snapshot import (
+    export_review_snapshot,
+    import_review_snapshot,
+)
 from lineament_core.review import ReviewStatus
 from lineament_desktop import controller as presentation
 from lineament_desktop.controller import ProjectController
@@ -154,6 +159,50 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             second.shutdown()
             reopened.close()
             reopened.deleteLater()
+        # The Desktop action launches the comparison and confirmation Workers.
+        peer_path = tmp_path / "peer.json"
+        project = Project.open(root)
+        try:
+            peer = replace(
+                review,
+                id=uuid4(),
+                reviewer_id=uuid4(),
+                decisions=(replace(review.decisions[0], status=ReviewStatus.REJECTED),),
+            )
+            export_review_snapshot(project, peer, peer_path)
+        finally:
+            project.close()
+        consensus = tmp_path / "consensus.json"
+        adjudicator = uuid4()
+        monkeypatch.setattr(
+            presentation.QFileDialog,
+            "getOpenFileNames",
+            lambda *args: ([str(updated), str(peer_path)], ""),
+        )
+        monkeypatch.setattr(
+            presentation.QFileDialog,
+            "getSaveFileName",
+            lambda *args: (str(consensus), ""),
+        )
+        monkeypatch.setattr(
+            presentation.QMessageBox,
+            "question",
+            lambda *args: presentation.QMessageBox.StandardButton.Yes,
+        )
+
+        def choose(_, displayed, paths):
+            assert paths == (updated, peer_path)
+            assert displayed["rows"][0]["disputed"]
+            return adjudicator, {1: Adjudication(peer.id, "Independent field evidence")}
+
+        monkeypatch.setattr(presentation, "consensus_choices", choose)
+        assert window.actions["consensus_preview"].isEnabled()
+        window.actions["consensus_preview"].trigger()
+        _wait(window)
+        assert window.statusBar().currentMessage() == "Файл сохранён"
+        summary = json.loads(consensus.read_bytes())
+        assert summary["decisions"][0]["decision"]["status"] == "rejected"
+        assert summary["confirmation"]["adjudicator_id"] == str(adjudicator)
         assert app is QApplication.instance()
     finally:
         controller.shutdown()

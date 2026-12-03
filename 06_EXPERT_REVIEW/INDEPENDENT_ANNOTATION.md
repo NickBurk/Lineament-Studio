@@ -79,3 +79,10 @@ and reject overwriting any destination. An agreement is an expert
 agreement within selected evidence and never a confirmed geological
 feature. Production catalog and cross-artifact geometry matching remain
 separate requirements.
+
+Open an existing project and choose **Compare expert snapshots**. Review
+the alternatives, enter a known adjudicator UUID and resolve each
+disputed row or explicitly leave it unresolved. The Desktop displays
+the draft and requests confirmation before the second Worker publishes
+the result. The preview and publication both use the established local
+Worker protocol and respect its 64 KiB command ceiling.
