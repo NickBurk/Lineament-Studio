@@ -45,3 +45,27 @@ Independent review of this contract precedes implementation.
   CRS and checksum mismatches, feature limits, offline transform and Desktop
   map/export/reopen. Confirm Rasterio, Pyogrio and OpenCV in the Windows frozen
   bundle without broad dependency upgrades.
+
+## CCR-007 — versioned expert annotation catalog
+
+Status: proposed. Requirements REV-001–006, RANK-003, DS-003; sources:
+Independent Annotation, Review Studio, Data Model, ADR-0003 and OQ-35.
+Manifest 2.0/catalog 3 currently lacks annotation sets and revision metadata.
+Do not store expert state in detection provenance or overwrite detector results.
+Proposed production extension: keep immutable annotation set revisions, with
+catalog ownership of set UUID, current revision and checksum. Use the existing
+Project lock and publication/recovery mechanism. Determine the catalog/schema
+compatibility gate before integrating. A separate mutable sidecar catalog
+would duplicate recovery and is rejected as a production design.
+
+Independent development profile: detached canonical JSON snapshots with
+explicit version, UUID ownership, source project/result/hash, feature ID,
+reviewer attribution and append-only decision history. Import writes an
+independent artifact and never replaces an existing path or matches by name.
+Use the four documented statuses, an independent Needs Field Check flag and
+optional confidence 1–5. Geometry edits preserve the original source and
+carry version, author, timestamp and reason. Missing labels stay absent.
+Comparison reports status agreement separately from geometry; consensus
+requires explicit confirmed decisions and a separate derived set. Geological
+Order and class dictionary choices remain under their existing requirements
+and OQ-35. Detached exports do not authorize a new Project format.
