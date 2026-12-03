@@ -3,6 +3,8 @@
 import math
 from dataclasses import dataclass
 
+from .orientation import grid_bearing
+
 
 @dataclass(frozen=True)
 class PercentileEvidence:
@@ -142,7 +144,7 @@ def projected_segments(
         yield (
             ((x1, y1), (x2, y2)),
             length,
-            math.degrees(math.atan2(dx, dy)) % 180,
+            grid_bearing(dx, dy),
         )
 
 

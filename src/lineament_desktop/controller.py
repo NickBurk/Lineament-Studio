@@ -3,6 +3,7 @@
 import logging
 import math
 import sys
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -14,6 +15,11 @@ from lineament_core.application import Job
 from lineament_core.science import curvature, lrm, tpi
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
+from lineament_core.infrastructure.data.exchange_jobs import (
+    DATASET_EXPORT,
+    EXCHANGES,
+    REVIEW_EXPORT,
+)
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
     DETECTORS,
@@ -23,6 +29,7 @@ from lineament_core.science.detection import (
     SCALE_DESCRIPTOR,
     export_project_detection,
 )
+from lineament_core.science.statistics import export_project_statistics
 from lineament_core.science.support_map import export_project_support
 from lineament_core.science.ensemble import export_project_ensemble
 from lineament_core.science.hillshade import (
@@ -34,7 +41,10 @@ from lineament_core.science.slope import VERSION as SLOPE_VERSION
 from lineament_core.wire import Cancel, encode_command
 
 from .map_canvas import MapCanvas, RasterLayer
+from .review_dialog import ReviewEntry, chip_settings, review_entry
 from .workspace import LayerDisplay, ProjectWindow
+
+MAX_BATCH_SOURCES = 32
 
 
 def _project_operation(kind, root, source=None, mode=None):
@@ -60,6 +70,7 @@ class ProjectController(QObject):
         self.snapshot: dict | None = None
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="project-io")
         self._future = None
+        self._closing = False
         self._operation_context = None
         self._poll = QTimer(self)
         self._poll.setInterval(20)
@@ -67,6 +78,10 @@ class ProjectController(QObject):
         self._process: QProcess | None = None
         self._lifecycle: JobLifecycle | None = None
         self._job: Job | None = None
+        self._batch_pending: deque[Job] = deque()
+        self._batch_total = 0
+        self._batch_completed = 0
+        self._batch_stop = False
         self._buffer = bytearray()
         self._worker_command = worker_command or (
             sys.executable,
@@ -83,9 +98,13 @@ class ProjectController(QObject):
         window.open_requested.connect(self._open_dialog)
         window.import_requested.connect(self._import_dialog)
         window.run_requested.connect(self._run_from_view)
+        window.batch_requested.connect(self._batch_from_view)
         window.export_requested.connect(self._export_dialog)
         window.ensemble_requested.connect(self._ensemble_dialog)
         window.support_requested.connect(self._support_dialog)
+        window.statistics_requested.connect(self._statistics_dialog)
+        window.review_requested.connect(self._review_dialog)
+        window.dataset_requested.connect(self._dataset_dialog)
         window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
         window.set_controller_ready(True)
@@ -130,7 +149,7 @@ class ProjectController(QObject):
             )
             self.window.show_problem(str(result))
             return
-        if kind in {"export", "ensemble", "support"}:
+        if kind in {"export", "ensemble", "support", "statistics"}:
             return
         self.root = root
         self.snapshot = result
@@ -252,6 +271,115 @@ class ProjectController(QObject):
                 path if path.lower().endswith(".zip") else path + ".zip"
             )
 
+    def export_statistics(self, destination):
+        if (
+            not self.window.ensemble_available
+            or self.window._busy
+            or self._process is not None
+        ):
+            raise ValueError(self.window.text["statistics"])
+        self.window.show_busy(self.window.text["statistics"])
+        self._operation_context = ("statistics", self.root)
+        self._future = self._pool.submit(
+            export_project_statistics,
+            self.root,
+            self.window.dem.currentData(),
+            destination,
+        )
+        self._poll.start()
+
+    def _statistics_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["statistics"],
+            "",
+            "ZIP (*.zip)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_statistics(
+                path if path.lower().endswith(".zip") else path + ".zip"
+            )
+
+    def save_review(self, entry: ReviewEntry, destination):
+        result_id = self._selected_vector()
+        if result_id is None or self.window._busy or self._process is not None:
+            raise ValueError(self.window.text["review_snapshot"])
+        params = {
+            "result_id": result_id,
+            "candidate_id": entry.candidate_id,
+            "status": entry.status.value,
+            "title": entry.title,
+            "reviewer_id": entry.reviewer_id,
+            "notes": entry.notes,
+            "field_check": entry.field_check,
+        }
+        self._run_exchange(REVIEW_EXPORT.algorithm, params, destination, entry.previous)
+
+    def export_review_dataset(self, review, destination, *, size=256, stride=128):
+        if self.root is None or self.window._busy or self._process is not None:
+            raise ValueError(self.window.text["dataset_export"])
+        self._run_exchange(
+            DATASET_EXPORT.algorithm,
+            {"size": size, "stride": stride},
+            destination,
+            review,
+        )
+
+    def _run_exchange(self, algorithm, parameters, destination, review):
+        job = Job(
+            uuid4(),
+            ProjectRef(UUID(self.snapshot["project_id"])),
+            algorithm,
+            {},
+            parameters,
+            "standard",
+        )
+        flags = ["--exchange-target", str(Path(destination).absolute())]
+        if review is not None:
+            flags.extend(("--review-snapshot", str(Path(review).absolute())))
+        self._start_job(job, exchange_args=flags)
+
+    def _review_dialog(self):
+        entry = review_entry(self.window)
+        if entry is None:
+            return
+        if entry.previous is None and not entry.title:
+            self.window.show_problem(self.window.text["review_title_required"])
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["review_snapshot"],
+            "",
+            "JSON (*.json)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.save_review(
+                entry, path if path.lower().endswith(".json") else path + ".json"
+            )
+
+    def _dataset_dialog(self):
+        source, _ = QFileDialog.getOpenFileName(
+            self.window, self.window.text["review_previous"], "", "JSON (*.json)"
+        )
+        if not source or (settings := chip_settings(self.window)) is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["dataset_export"],
+            "",
+            "ZIP (*.zip)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_review_dataset(
+                source,
+                path if path.lower().endswith(".zip") else path + ".zip",
+                size=settings[0],
+                stride=settings[1],
+            )
+
     def _layer_changed(self, item, column):
         index = self.window.layers.indexOfTopLevelItem(item)
         if index >= 0 and index < len(self.map._layers):
@@ -326,7 +454,7 @@ class ProjectController(QObject):
             metadata.get("dtype"),
         )
 
-    def run_selected(self) -> None:
+    def _require_idle_project(self) -> None:
         if (
             self.root is None
             or self.snapshot is None
@@ -334,9 +462,30 @@ class ProjectController(QObject):
             or self.window._busy
         ):
             raise RuntimeError("No idle project")
+
+    def run_selected(self) -> None:
+        self._require_idle_project()
         source_id = self.window.dem.currentData()
         if source_id is None:
             raise ValueError("Select a DEM")
+        self._start_job(self._configured_job(source_id))
+
+    def run_batch(self) -> None:
+        """Run the selected method on all DEMs serially with frozen settings."""
+        self._require_idle_project()
+        assets = self.snapshot["assets"]
+        if not 2 <= len(assets) <= MAX_BATCH_SOURCES:
+            raise ValueError(
+                self.window.text["batch_limit"].format(limit=MAX_BATCH_SOURCES)
+            )
+        jobs = deque(self._configured_job(asset["asset_id"]) for asset in assets)
+        self._batch_total = len(jobs)
+        self._batch_completed = 0
+        self._batch_stop = False
+        self._batch_pending = jobs
+        self._start_job(self._batch_pending.popleft())
+
+    def _configured_job(self, source_id: str) -> Job:
         algorithm = self.window.algorithm.currentData()
         parameters = {
             "vertical_metres_per_unit": self.window.vertical_factor.value(),
@@ -429,7 +578,7 @@ class ProjectController(QObject):
                 version = tpi.VERSION if algorithm == tpi.ALGORITHM else lrm.VERSION
         else:
             raise ValueError("Unknown algorithm")
-        job = Job(
+        return Job(
             uuid4(),
             ProjectRef(UUID(self.snapshot["project_id"])),
             AlgorithmRef(algorithm, version),
@@ -437,6 +586,8 @@ class ProjectController(QObject):
             parameters,
             "standard",
         )
+
+    def _start_job(self, job: Job, *, exchange_args=()) -> None:
         self._lifecycle = JobLifecycle(job)
         self._job = job
         self._buffer.clear()
@@ -448,8 +599,12 @@ class ProjectController(QObject):
         process.finished.connect(self._process_finished)
         program, *args = self._worker_command
         process.setProgram(str(program))
-        process.setArguments([*map(str, args), str(self.root)])
-        self.window.show_busy(self.window.text["starting_worker"])
+        process.setArguments([*map(str, args), str(self.root), *exchange_args])
+        self.window.show_busy(
+            self.window.text["starting_worker"],
+            batch=self._batch_position(),
+            can_cancel=bool(self._batch_pending),
+        )
         process.start()
 
     def _run_from_view(self):
@@ -457,6 +612,32 @@ class ProjectController(QObject):
             self.run_selected()
         except (RuntimeError, ValueError) as exc:
             self.window.show_problem(str(exc))
+
+    def _batch_from_view(self):
+        try:
+            self.run_batch()
+        except (RuntimeError, ValueError) as exc:
+            self.window.show_problem(str(exc))
+
+    def _batch_position(self):
+        if self._batch_total:
+            return self._batch_total - len(self._batch_pending), self._batch_total
+        return None
+
+    def _finish_batch(self, state, detail=""):
+        summary = self.window.text[state].format(
+            done=self._batch_completed,
+            total=self._batch_total,
+        )
+        self._batch_pending.clear()
+        self._batch_total = 0
+        self._batch_stop = False
+        self.window.finish_busy()
+        if not self._closing:
+            self._start("open", self.root)
+        self.window.statusBar().showMessage(
+            f"{summary} — {detail}" if detail else summary
+        )
 
     def _read_events(self):
         self._buffer.extend(self._process.readAllStandardOutput().data())
@@ -466,7 +647,11 @@ class ProjectController(QObject):
             del self._buffer[:boundary]
             try:
                 self._lifecycle.accept_frame(frame)
-                self.window.show_job(self._lifecycle)
+                self.window.show_job(
+                    self._lifecycle,
+                    batch=self._batch_position(),
+                    can_stop_queue=bool(self._batch_pending) and not self._batch_stop,
+                )
                 if self._lifecycle.state in (
                     JobState.COMPLETED,
                     JobState.CANCELLED,
@@ -479,7 +664,13 @@ class ProjectController(QObject):
                 return
 
     def cancel(self):
-        if self._process is not None and self._lifecycle is not None:
+        if self._batch_total:
+            self._batch_stop = True
+        if (
+            self._process is not None
+            and self._lifecycle is not None
+            and self._lifecycle.state is JobState.RUNNING
+        ):
             self._process.write(encode_command(Cancel(self._job.id)))
 
     def _process_error(self, error):
@@ -487,9 +678,11 @@ class ProjectController(QObject):
         if error == QProcess.ProcessError.FailedToStart:
             self._process.deleteLater()
             self._process = None
-            self.window.show_transport_failure(
-                self.window.text["worker_failed_start"], process_exited=True
-            )
+            message = self.window.text["worker_failed_start"]
+            if self._batch_total:
+                self._finish_batch("batch_failed", message)
+            else:
+                self.window.show_transport_failure(message, process_exited=True)
         else:
             self.window.show_problem(f"Worker process error: {error}")
 
@@ -505,11 +698,32 @@ class ProjectController(QObject):
             if self._buffer:
                 raise ValueError("Incomplete Worker frame")
             self._lifecycle.finish(returncode)
+            if self._batch_total:
+                if self._lifecycle.result is not None:
+                    self._batch_completed += 1
+                    if self._batch_pending and not self._batch_stop:
+                        self._start_job(self._batch_pending.popleft())
+                        return
+                if self._lifecycle.state is JobState.FAILED:
+                    self._finish_batch("batch_failed")
+                elif self._batch_stop or self._lifecycle.state is JobState.CANCELLED:
+                    self._finish_batch("batch_stopped")
+                else:
+                    self._finish_batch("batch_completed")
+                return
             self.window.show_job(self._lifecycle, process_exited=True)
-            if self._lifecycle.result is not None:
-                self._start("open", self.root)
+            if self._lifecycle.result is not None and not self._closing:
+                if self._job.algorithm.id in EXCHANGES:
+                    self.window.statusBar().showMessage(
+                        self.window.text["artifact_saved"]
+                    )
+                else:
+                    self._start("open", self.root)
         except Exception as exc:
-            self.window.show_transport_failure(str(exc), process_exited=True)
+            if self._batch_total:
+                self._finish_batch("batch_failed", str(exc))
+            else:
+                self.window.show_transport_failure(str(exc), process_exited=True)
 
     def _new_dialog(self):
         path = QFileDialog.getSaveFileName(
@@ -548,6 +762,8 @@ class ProjectController(QObject):
 
     def shutdown(self) -> None:
         """Reap the Worker and finish outstanding project IO before application exit."""
+        self._closing = True
+        self._batch_stop = True
         self._poll.stop()
         if self._process is not None:
             if (
