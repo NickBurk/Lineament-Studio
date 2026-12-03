@@ -79,6 +79,12 @@ _TEXT = {
         "unavailable": "Controller connection required",
         "missing": "Not specified",
         "run": "Run algorithm",
+        "batch": "Run on all project DEMs",
+        "batch_position": "Batch {index}/{total}",
+        "batch_limit": "Select a project with 2–{limit} DEMs.",
+        "batch_completed": "Batch completed ({done}/{total})",
+        "batch_stopped": "Batch stopped ({done}/{total})",
+        "batch_failed": "Batch failed ({done}/{total})",
         "export": "Export GeoJSON",
         "ensemble": "Export ensemble",
         "support": "Export support maps",
@@ -165,6 +171,12 @@ _TEXT = {
         "unavailable": "Требуется подключение контроллера",
         "missing": "Не указано",
         "run": "Запустить алгоритм",
+        "batch": "Запустить для всех DEM проекта",
+        "batch_position": "Пакет {index}/{total}",
+        "batch_limit": "Откройте проект с 2–{limit} DEM.",
+        "batch_completed": "Пакет завершён ({done}/{total})",
+        "batch_stopped": "Пакет остановлен ({done}/{total})",
+        "batch_failed": "Ошибка пакета ({done}/{total})",
         "algorithm": "Алгоритм",
         "hillshade": "Отмывка рельефа",
         "slope": "Уклон",
@@ -228,6 +240,7 @@ class ProjectWindow(QMainWindow):
     import_requested = Signal()
     cancel_requested = Signal()
     run_requested = Signal()
+    batch_requested = Signal()
     export_requested = Signal()
     ensemble_requested = Signal()
     support_requested = Signal()
@@ -274,6 +287,9 @@ class ProjectWindow(QMainWindow):
         self.actions["run"] = QAction(self.text["run"], self)
         self.actions["run"].triggered.connect(self.run_requested.emit)
         toolbar.addAction(self.actions["run"])
+        self.actions["batch"] = QAction(self.text["batch"], self)
+        self.actions["batch"].triggered.connect(self.batch_requested.emit)
+        toolbar.addAction(self.actions["batch"])
         self.message = QLabel(self.text["empty"])
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -420,15 +436,24 @@ class ProjectWindow(QMainWindow):
         self.tpi_radius.setEnabled(use_tpi)
         self.tile.setValue(256 if use_tpi else 1024 if derivative else 512)
 
-    def show_busy(self, message: str) -> None:
+    def _job_message(self, message, batch):
+        if batch is not None:
+            prefix = self.text["batch_position"].format(index=batch[0], total=batch[1])
+            return f"{prefix} — {message}"
+        return message
+
+    def show_busy(self, message: str, *, batch=None, can_cancel=False) -> None:
         self._busy = True
-        self.statusBar().showMessage(message)
+        self._cancellable = can_cancel
+        self._cancel_sent = False
+        self.statusBar().showMessage(self._job_message(message, batch))
         self.progress.setRange(0, 0)
         self.progress.show()
         self._update_actions()
 
     def finish_busy(self) -> None:
         self._busy = False
+        self._cancellable = False
         self.progress.hide()
         self._update_actions()
 
@@ -456,22 +481,28 @@ class ProjectWindow(QMainWindow):
         self._update_actions()
 
     def show_job(
-        self, lifecycle: JobLifecycle, *, process_exited: bool = False
+        self,
+        lifecycle: JobLifecycle,
+        *,
+        process_exited: bool = False,
+        batch=None,
+        can_stop_queue=False,
     ) -> None:
         """Render Core state; controller confirms process exit after lifecycle.finish()."""
         state = lifecycle.state
         terminal = state in (JobState.COMPLETED, JobState.FAILED, JobState.CANCELLED)
         self._busy = not (terminal and process_exited)
-        self._cancellable = state is JobState.RUNNING
+        self._cancellable = state is JobState.RUNNING or can_stop_queue
         if terminal or state is JobState.PENDING:
             self._cancel_sent = False
-        self.statusBar().showMessage(self.text[state.value])
+        self.statusBar().showMessage(self._job_message(self.text[state.value], batch))
         self.progress.setVisible(self._busy)
         if lifecycle.progress is None:
             self.progress.setRange(0, 0)
         else:
-            self.progress.setRange(0, 100)
-            self.progress.setValue(lifecycle.progress)
+            index, total = batch if batch else (1, 1)
+            self.progress.setRange(0, 100 * total)
+            self.progress.setValue(100 * (index - 1) + lifecycle.progress)
         self._update_actions()
 
     def show_transport_failure(self, message: str, *, process_exited: bool) -> None:
@@ -508,6 +539,9 @@ class ProjectWindow(QMainWindow):
         self.ensemble_distance.setEnabled(ready and self.ensemble_available)
         self.actions["run"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
+        )
+        self.actions["batch"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 1
         )
         self.actions["cancel"].setEnabled(
             self._controller_ready and self._cancellable and not self._cancel_sent
