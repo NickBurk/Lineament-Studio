@@ -81,3 +81,44 @@ def test_qgis_bridge_publishes_only_completed_new_native_result(tmp_path):
     existing = output.read_bytes()
     assert bridge(uuid4()).returncode != 0
     assert output.read_bytes() == existing
+
+
+def test_qgis_bridge_enforces_copy_budget_when_dem_grows(tmp_path, monkeypatch):
+    from io import BytesIO
+
+    import pytest
+    from lineament_core import qgis_bridge
+
+    source = tmp_path / "small.tif"
+    source.write_bytes(b"fixture")
+    output = tmp_path / "result.gpkg"
+    monkeypatch.setattr(qgis_bridge, "_MAX_SOURCE_BYTES", source.stat().st_size)
+    real_copy = qgis_bridge.copy_stream
+
+    def append_then_copy(stream, target, cancelled, *, max_bytes=None):
+        with source.open("ab") as writer:
+            writer.write(b"more")
+        real_copy(stream, target, cancelled, max_bytes=max_bytes)
+
+    monkeypatch.setattr(qgis_bridge, "copy_stream", append_then_copy)
+    with pytest.raises(ValueError, match="maximum copy size"):
+        qgis_bridge._single(source, output, uuid4(), BytesIO(), BytesIO())
+    assert not output.exists()
+
+
+def test_qgis_bridge_rejects_network_paths_before_processing(tmp_path, monkeypatch):
+    from lineament_core import qgis_bridge
+    from lineament_core.lifecycle import ExitCode
+
+    def unexpected(*args):
+        raise AssertionError("Network input reached the processing launcher")
+
+    monkeypatch.setattr(qgis_bridge, "_single", unexpected)
+    common = ["--version", "1", "--job-id", str(uuid4()), "--mode", "SINGLE"]
+    for raw in (r"\\server\share\terrain.tif", r"\\.\C:\terrain.tif"):
+        assert (
+            qgis_bridge.main(
+                [*common, "--dem", raw, "--output", str(tmp_path / "out.gpkg")]
+            )
+            is ExitCode.FAILED
+        )
