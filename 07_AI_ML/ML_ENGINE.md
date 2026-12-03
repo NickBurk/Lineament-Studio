@@ -14,3 +14,42 @@ length; straightness; curvature; orientation family; detector agreement; stabili
 
 ## Deep Learning
 Отложено. Базовая работа Dataset Studio не зависит от него.
+
+## Bounded classical classification development profile
+
+Candidate for independent scientific review. Use the existing offline
+OpenCV RTrees runtime for the first Random Forest profile. Consume one
+verified Dataset Builder ZIP and its exact detached Annotation Set.
+Reconstruct one labeled example per annotated FID from the bound
+project candidate layer and its latest geometry revision. Assign split
+only when actual painted evidence belongs to exactly one recorded
+territory. Reject contradictory references or any FID visible in more
+than one split. Exclude absent, pending, uncertain, field-check and
+unpainted candidates. Accepted is class 1 and explicitly rejected class 0.
+A snapshot with labels in only one territory or only one class is
+insufficient. Require both classes independently in train, validation and
+test. Do not select or adjust hyperparameters using held-out test data.
+
+Feature schema v1 uses length in metres, straightness, total deflection,
+deflection per metre and the sine and cosine of doubled grid bearing.
+For a closed line, undefined bearing is the neutral pair (0,0).
+Keep current candidate identity, exact artifact/annotation digests
+and grouped spatial splits. Do not treat coincident duplicate feature
+vectors as proof of the same trace; do reject the same canonical geometry
+across splits, irrespective of FID. Use no resampling and do not claim a
+given split is independent of other surveys.
+
+Use a dedicated single-thread Worker, fixed user seed, 64 trees, depth
+12 and minimum sample count 2. OpenCV RTrees produces binary class
+predictions. Record confusion matrix, balanced accuracy, precision, recall
+and F1 separately for train, validation and test. Do not export
+calibrated probability. Publish a new model archive with generated
+OpenCV model data, serialized parameters, feature schema/version,
+dataset and snapshot digests, runtime version, split metrics and checksums.
+Reject missing classes, leakage, malformed manifest/chip references,
+model or input size overflow; honor cancellation before publication.
+Check held-out class metrics, determinism in one runtime, strict
+dataset binding, failed validation and reopen from generated artifact.
+Extra Trees, Gradient Boosting, additional contextual features, regional
+validation and model registry integration remain requirements beyond
+this bounded method. Do not infer geological validity from model scores.
