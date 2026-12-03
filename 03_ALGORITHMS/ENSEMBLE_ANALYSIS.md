@@ -78,3 +78,34 @@ Compare the stored window times its scale factor. Reject selection with
 different or trailing-cropped coverage rather than counting a run that did
 not search the same area. Record original pixel coverage in the export.
 The current cap applies after project snapshot integrity checks.
+
+## Automatic 24-configuration development profile
+
+Candidate for independent scientific review. An explicit user action
+selects a current projected DEM with known vertical units, a metric
+matching tolerance, and an external output. Before execution show the
+24 runs, 8 azimuths, factors 1/2/4, one 45° altitude, the bounded source
+footprint, and conservative working memory/temporary disk estimates.
+Progress and cancellation use the registered Worker.
+
+Take one bounded verified source snapshot. Start at the original grid
+origin. Cap footprint dimensions at 512 source cells, round each down
+to a multiple of four, and require at least 96 aligned cells per side.
+Read one fully valid band. Aggregate with the existing calibrated block
+mean for each scale, then use Horn and fixed [0,1] to byte conversion
+with the reviewed directional Canny/Hough kernel. To enforce identical
+searched area, remove a four-source-pixel collar from each side. The
+first Horn cell and extra inset are 1+3, 1+1 and 1+0 cells at factors
+1, 2 and 4 respectively. Project candidates into the original CRS
+with exact composed affines. Keep Canny settings identical in scale
+pixels to the reviewed bounded I profile. This is one detector family.
+
+Keep all 24 direction/scale groups in a successful experiment,
+including empty completed runs. Fail or cancel the individual
+experiment transparently if a prerequisite or computation fails.
+Publish no partial aggregate. Use existing ENS-002 matching and its
+explicit metre tolerance, 15° axial tolerance, minimum overlap 0.5
+and distinct applicable denominators. Export WGS84 GeoJSON with original
+projected representative coordinates, stable run/group IDs, candidate
+provenance and source checksum. Do not write an alternative project
+catalog or infer geological order. Calibration remains OQ-05.
