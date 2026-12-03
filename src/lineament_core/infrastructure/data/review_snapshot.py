@@ -48,7 +48,8 @@ def _verify_binding(project: Project, review: ReviewSet) -> None:
         raise ValueError("Review references an unknown candidate FID")
 
 
-def _encode(review: ReviewSet) -> bytes:
+def encode_review_snapshot(review: ReviewSet) -> bytes:
+    """Serialize a validated review history to canonical v1 JSON."""
     data = asdict(review)
     data.update(
         schema_version=1,
@@ -99,7 +100,7 @@ def _decode(raw: bytes) -> ReviewSet:
             raise ValueError("Expected a decision history")
         data["decisions"] = tuple(decision(row) for row in data["decisions"])
         review = ReviewSet(**data)
-        if _encode(review) != raw:
+        if encode_review_snapshot(review) != raw:
             raise ValueError("Review snapshot is not canonical")
         return review
     except (TypeError, KeyError, ValueError, AttributeError, RecursionError) as error:
@@ -120,7 +121,7 @@ def export_review_snapshot(
     project: Project, review: ReviewSet, destination: Path
 ) -> None:
     _verify_binding(project, review)
-    raw = _encode(review)
+    raw = encode_review_snapshot(review)
     destination = Path(destination)
     with TemporaryDirectory(dir=destination.parent) as temp:
         staged = Path(temp) / "review.json"

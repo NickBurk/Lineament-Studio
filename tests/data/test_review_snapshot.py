@@ -156,3 +156,169 @@ def test_import_rejects_modified_geopackage(publication, tmp_path):
 
     with pytest.raises(ProjectError, match="missing or damaged"):
         import_review_snapshot(project, path)
+
+
+def test_dataset_export_keeps_review_labels_and_spatial_split(publication, tmp_path):
+    import hashlib
+    from zipfile import ZipFile
+
+    from rasterio.io import MemoryFile
+
+    from lineament_core.infrastructure.data.dataset_export import export_dataset
+
+    project, initial, _ = publication
+    annotation = ReviewDecision(
+        1,
+        ReviewStatus.ACCEPTED,
+        1,
+        1,
+        NOW,
+        geometry=((500004, 5499995), (500030, 5499995)),
+        geometry_reason="Trace",
+    )
+    review = replace(initial, decisions=(annotation,))
+    review_path = tmp_path / "review.json"
+    archive_path = tmp_path / "dataset.zip"
+    export_review_snapshot(project, review, review_path)
+    export_dataset(
+        project, review_path, archive_path, size=6, stride=6, ratios=(60, 20, 20)
+    )
+    with ZipFile(archive_path) as bundle:
+        manifest = json.loads(bundle.read("manifest.json"))
+        assert manifest["annotation_set_id"] == str(review.id)
+        assert manifest["annotation_set_revision"] == 1
+        assert manifest["annotation_snapshot_checksum"] == (
+            "sha256:" + hashlib.sha256(review_path.read_bytes()).hexdigest()
+        )
+        assert manifest["source_checksum"] == review.source.source_checksum
+        assert {sample["split"] for sample in manifest["samples"]} == {
+            "train",
+            "validation",
+            "test",
+        }
+        seen = set()
+        for sample in manifest["samples"]:
+            pixels = {}
+            for artifact in ("chip.tif", "mask.tif"):
+                raw = bundle.read(f"{sample['path']}/{artifact}")
+                assert (
+                    sample["checksums"][artifact]
+                    == "sha256:" + hashlib.sha256(raw).hexdigest()
+                )
+                with MemoryFile(raw) as stream, stream.open() as dataset:
+                    assert dataset.crs.to_epsg() == 32633
+                    assert list(dataset.transform)[:6] == sample["transform"]
+                    pixels[artifact] = dataset.read(1)
+            assert sample["size_m"] == [12, 12]
+            codes = set(np.unique(pixels["mask.tif"]))
+            seen.update(codes)
+            if sample["split"] != "train":
+                assert codes == {0}
+            if 1 in codes:
+                annotation_id = str(review.annotation_id(1))
+                assert sample["annotation_ids"] == [annotation_id]
+                assert manifest["annotations"] == {
+                    annotation_id: {
+                        "annotation_id": annotation_id,
+                        "candidate_id": 1,
+                        "revision": 1,
+                        "geometry_version": 1,
+                        "status": "accepted",
+                        "feature_type": None,
+                        "mask_value": 1,
+                    }
+                }
+        assert seen == {0, 1}
+
+
+def test_dataset_cancellation_leaves_no_archive(publication, tmp_path):
+    from lineament_core.infrastructure.data.dataset_export import export_dataset
+    from lineament_core.infrastructure.execution import Cancelled
+
+    project, review, _ = publication
+    path = tmp_path / "review.json"
+    export_review_snapshot(project, review, path)
+    output = tmp_path / "cancelled.zip"
+    progress = []
+    with pytest.raises(Cancelled):
+        export_dataset(
+            project,
+            path,
+            output,
+            size=6,
+            stride=6,
+            ratios=(60, 20, 20),
+            progress=progress.append,
+            cancelled=lambda: bool(progress),
+        )
+    assert progress and not output.exists()
+
+
+def test_dataset_mask_keeps_explicit_negative_invalid_and_conflict_separate(tmp_path):
+    from lineament_core.infrastructure.data.dataset_export import _write_chip
+    from lineament_core.science.dataset_chips import ChipWindow
+
+    transform = Affine(2, 0.5, 500000, 0.25, -2, 5500000)
+    path = tmp_path / "dem.tif"
+    values = np.ones((8, 8), dtype="int16")
+    values[2, 2] = -9999
+    with (
+        rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True),
+        rasterio.open(
+            path,
+            "w",
+            driver="GTiff",
+            width=8,
+            height=8,
+            count=1,
+            dtype="int16",
+            crs="EPSG:32633",
+            nodata=-9999,
+            transform=transform,
+        ) as dst,
+    ):
+        dst.write(values, 1)
+        dst.write_mask(np.ones_like(values, dtype="uint8") * 255)
+    labels = [
+        (
+            (0.5, 2.5, 7.5, 2.5),
+            {
+                "type": "LineString",
+                "coordinates": [transform * p for p in ((0.5, 2.5), (7.5, 2.5))],
+            },
+            {"mask_value": 1},
+        ),
+        (
+            (4.5, 2.5, 4.5, 7.5),
+            {
+                "type": "LineString",
+                "coordinates": [transform * p for p in ((4.5, 2.5), (4.5, 7.5))],
+            },
+            {"mask_value": 2},
+        ),
+    ]
+    with rasterio.open(path) as src:
+        item = _write_chip(src, 1, ChipWindow("train", 0, 0, 8), labels, tmp_path)
+    assert item["resolution_m"] == pytest.approx((np.hypot(2, 0.25), np.hypot(0.5, -2)))
+    with rasterio.open(tmp_path / "mask.tif") as dst:
+        mask = dst.read(1)
+        assert tuple(
+            mask[row, col] for row, col in ((2, 0), (7, 4), (2, 2), (2, 4), (0, 0))
+        ) == (
+            1,
+            2,
+            255,
+            0,
+            0,
+        )
+
+
+def test_bounded_copy_stops_a_source_which_exceeds_its_budget():
+    from io import BytesIO
+
+    from lineament_core.infrastructure.execution import copy_stream
+
+    with BytesIO(b"abcdefgh") as source, BytesIO() as sink:
+        with pytest.raises(ValueError, match="maximum copy size"):
+            copy_stream(source, sink, lambda: False, max_bytes=7)
+        assert not sink.getvalue()
