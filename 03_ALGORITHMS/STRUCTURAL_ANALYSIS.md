@@ -69,7 +69,10 @@ explicit radius R in metres. At each valid pixel centre, intersect each
 finite candidate segment with the physical disk. The length product is
 the sum of clipped lengths in metres divided by πR², in m/m². The count
 product counts segments with positive clipped length divided by πR², in
-1/m². Tangency contributes zero to both. Preserve candidate provenance
+1/m². Tangency contributes zero to both. Treat radial or intersection-length
+differences within 16 Float64 epsilons of the maximum input coordinate
+magnitude (including affine coverage) as contact without positive
+length. Reject a radius below that precision. Preserve candidate provenance
 and note that the selected cohort can contain overlapping detections
 from different algorithms. Do not silently deduplicate them.
 

@@ -43,7 +43,7 @@ Implementation/test evidence заполняются только по факти
 | LSM-002 | LSM_SPECIFICATION | support | P1 | range/NoData/ablation |
 | STR-001 | STRUCTURAL_ANALYSIS | structural | P0 | geometry/circular/density tests |
 | STR-002 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
-| STR-003 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
+| STR-003 | STRUCTURAL_ANALYSIS | structural | P1 | partial: Desktop uniform disk length/count GeoTIFF export, native affine and explicit coverage mask |
 | STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
 | RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation |
 | RANK-002 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |

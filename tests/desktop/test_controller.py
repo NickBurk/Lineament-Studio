@@ -317,4 +317,23 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
             assert report["count"] == 1
             assert report["rose"]["mean_bearing_deg"] == 0
             assert b"G2" in archive.read("line-geometry.csv")
+        from rasterio.io import MemoryFile
+
+        assert reopened.actions["density"].isEnabled()
+        reopened.density_radius.setValue(6)
+        profile = tmp_path / "line-density.zip"
+        second.export_density(profile)
+        _until(lambda: not reopened._busy)
+        with ZipFile(profile) as archive:
+            metadata = json.loads(archive.read("metadata.json"))
+            assert metadata["coverage_source_pixels"] == [0, 0, 64, 48]
+            assert metadata["radius_m"] == 6 and metadata["unobserved_disk"] == "masked"
+            assert metadata["resolution_m"] == [2, 2]
+            for name, unit in metadata["products"].items():
+                with MemoryFile(archive.read(name)) as wrapped, wrapped.open() as layer:
+                    assert layer.crs.to_epsg() == 32633 and layer.units == (unit,)
+                    data = layer.read(1, masked=True)
+                    assert data.shape == (48, 64)
+                    assert data[0].mask.all() and data[:, 0].mask.all()
+                    assert 0 == data.min() < data.max()
     _close(reopened, second)
