@@ -13,7 +13,7 @@ from uuid import UUID
 from .application import AlgorithmRegistry, Job
 from .diagnostics import ContractError, ErrorCode
 from .domain import ArtifactRef, JobResult
-from .infrastructure.data.exchange_jobs import DATASET_EXPORT, EXCHANGES
+from .infrastructure.data.exchange_jobs import DATASET_EXPORT, EXCHANGES, OSM_CONTEXT
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
@@ -201,7 +201,13 @@ def _parameters(
 
 
 def serve(
-    project_root: Path, source, target, *, exchange_target=None, review_snapshot=None
+    project_root: Path,
+    source,
+    target,
+    *,
+    exchange_target=None,
+    review_snapshot=None,
+    osm_source=None,
 ) -> ExitCode:
     """Consume one job and cooperative cancellation records from binary streams."""
     try:
@@ -213,12 +219,18 @@ def serve(
             return ExitCode.INVALID_REQUEST
         exchange = EXCHANGES.get(job.algorithm.id)
         if exchange is None:
-            if exchange_target is not None or review_snapshot is not None:
+            if (
+                exchange_target is not None
+                or review_snapshot is not None
+                or osm_source is not None
+            ):
                 return ExitCode.INVALID_REQUEST
             parameters, band, tile = _parameters(job)
         else:
             if (
                 exchange_target is None
+                or ((exchange is OSM_CONTEXT) != (osm_source is not None))
+                or (exchange is OSM_CONTEXT and review_snapshot is not None)
                 or exchange is DATASET_EXPORT
                 and review_snapshot is None
             ):
@@ -228,6 +240,8 @@ def serve(
                 return ExitCode.INVALID_REQUEST
             if review_snapshot is not None:
                 review_snapshot = external(str(review_snapshot))
+            if osm_source is not None:
+                osm_source = external(str(osm_source))
             registry = AlgorithmRegistry()
             registry.register(exchange)
             parameters = dict(registry.validate(job))
@@ -346,6 +360,18 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is OSM_CONTEXT:
+            from .infrastructure.gis.osm_context import export_osm_context
+
+            export_osm_context(
+                osm_source,
+                exchange_target,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "osm_context")
         else:
             from .infrastructure.data.review_snapshot import record_review_snapshot
 
@@ -392,6 +418,7 @@ def main() -> int:
     parser.add_argument("--probe", action="store_true")
     parser.add_argument("--exchange-target", type=Path)
     parser.add_argument("--review-snapshot", type=Path)
+    parser.add_argument("--osm-source", type=Path)
     args = parser.parse_args()
     if args.probe:
         sys.stdout.buffer.write(encode_version_offer())
@@ -404,6 +431,7 @@ def main() -> int:
         sys.stdout.buffer,
         exchange_target=args.exchange_target,
         review_snapshot=args.review_snapshot,
+        osm_source=args.osm_source,
     )
 
 

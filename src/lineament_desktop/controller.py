@@ -17,8 +17,10 @@ from lineament_core.infrastructure.data.project import Project
 from lineament_core.infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
+    OSM_CONTEXT,
     REVIEW_EXPORT,
 )
+from lineament_core.infrastructure.gis.osm_context import ATTRIBUTION
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
     DETECTORS,
@@ -40,6 +42,7 @@ from lineament_core.science.slope import VERSION as SLOPE_VERSION
 from lineament_core.wire import Cancel, encode_command
 
 from .map_canvas import MapCanvas, RasterLayer
+from .osm_dialog import osm_settings
 from .review_dialog import ReviewEntry, chip_settings, review_entry
 from .workspace import LayerDisplay, ProjectWindow
 
@@ -67,6 +70,9 @@ class ProjectController(QObject):
         self.snapshot: dict | None = None
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="project-io")
         self._future = None
+        self._osm_layers = []
+        self._osm_output = None
+        self._closing = False
         self._operation_context = None
         self._poll = QTimer(self)
         self._poll.setInterval(20)
@@ -96,6 +102,8 @@ class ProjectController(QObject):
         window.statistics_requested.connect(self._statistics_dialog)
         window.review_requested.connect(self._review_dialog)
         window.dataset_requested.connect(self._dataset_dialog)
+        window.osm_import_requested.connect(self._osm_import_dialog)
+        window.osm_open_requested.connect(self._osm_open_dialog)
         window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
         window.set_controller_ready(True)
@@ -142,6 +150,8 @@ class ProjectController(QObject):
             return
         if kind in {"export", "ensemble", "support", "statistics"}:
             return
+        if self.root != root:
+            self._osm_layers.clear()
         self.root = root
         self.snapshot = result
         self._render()
@@ -170,6 +180,13 @@ class ProjectController(QObject):
                     self.root / result["path"], result["provenance"]["algorithm"]
                 )
             )
+        for path in self._osm_layers:
+            layers.append(
+                self._display(
+                    f"OSM · {path.name} · {ATTRIBUTION}", {"crs": "EPSG:4326"}
+                )
+            )
+            rasters.append(RasterLayer(path, "osm_context"))
         self.window.vector_selected = False
         self.window.show_project(project, self.root.name, tuple(layers))
         self.map.set_layers(
@@ -316,7 +333,70 @@ class ProjectController(QObject):
             review,
         )
 
-    def _run_exchange(self, algorithm, parameters, destination, review):
+    def import_osm_context(self, source, destination, parameters):
+        if (
+            self.root is None
+            or self.window._busy
+            or self._process is not None
+            or not self.snapshot["assets"]
+        ):
+            raise ValueError(self.window.text["osm_import"])
+        self._osm_output = Path(destination).absolute()
+        self._run_exchange(
+            OSM_CONTEXT.algorithm, parameters, destination, None, osm_source=source
+        )
+
+    def open_osm_context(self, path):
+        if (
+            self.root is None
+            or self.window._busy
+            or self._process is not None
+            or not self.snapshot["assets"]
+        ):
+            raise ValueError(self.window.text["osm_open"])
+        resolved = Path(path).absolute()
+        if resolved not in self._osm_layers:
+            self._osm_layers.append(resolved)
+            self._render()
+
+    def _osm_import_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self.window,
+            self.window.text["osm_import"],
+            "",
+            "GeoJSON (*.geojson *.json)",
+        )
+        if not path or (parameters := osm_settings(self.window)) is None:
+            return
+        if not parameters["source_label"] or not parameters["categories"]:
+            self.window.show_problem(self.window.text["osm_required"])
+            return
+        destination, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["osm_import"],
+            "",
+            "GeoJSON (*.geojson)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if destination:
+            self.import_osm_context(
+                path,
+                destination
+                if destination.lower().endswith(".geojson")
+                else destination + ".geojson",
+                parameters,
+            )
+
+    def _osm_open_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self.window, self.window.text["osm_open"], "", "GeoJSON (*.geojson)"
+        )
+        if path:
+            self.open_osm_context(path)
+
+    def _run_exchange(
+        self, algorithm, parameters, destination, review, *, osm_source=None
+    ):
         job = Job(
             uuid4(),
             ProjectRef(UUID(self.snapshot["project_id"])),
@@ -328,6 +408,8 @@ class ProjectController(QObject):
         flags = ["--exchange-target", str(Path(destination).absolute())]
         if review is not None:
             flags.extend(("--review-snapshot", str(Path(review).absolute())))
+        if osm_source is not None:
+            flags.extend(("--osm-source", str(Path(osm_source).absolute())))
         self._start_job(job, exchange_args=flags)
 
     def _review_dialog(self):
@@ -608,6 +690,7 @@ class ProjectController(QObject):
         if error == QProcess.ProcessError.FailedToStart:
             self._process.deleteLater()
             self._process = None
+            self._osm_output = None
             self.window.show_transport_failure(
                 self.window.text["worker_failed_start"], process_exited=True
             )
@@ -622,13 +705,21 @@ class ProjectController(QObject):
         process = self._process
         self._process = None
         process.deleteLater()
+        osm_output, self._osm_output = self._osm_output, None
         try:
             if self._buffer:
                 raise ValueError("Incomplete Worker frame")
             self._lifecycle.finish(returncode)
+            if self._closing:
+                return
             self.window.show_job(self._lifecycle, process_exited=True)
             if self._lifecycle.result is not None:
                 if self._job.algorithm.id in EXCHANGES:
+                    if (
+                        self._job.algorithm == OSM_CONTEXT.algorithm
+                        and osm_output is not None
+                    ):
+                        self.open_osm_context(osm_output)
                     self.window.statusBar().showMessage(
                         self.window.text["artifact_saved"]
                     )
@@ -674,6 +765,7 @@ class ProjectController(QObject):
 
     def shutdown(self) -> None:
         """Reap the Worker and finish outstanding project IO before application exit."""
+        self._closing = True
         self._poll.stop()
         if self._process is not None:
             if (

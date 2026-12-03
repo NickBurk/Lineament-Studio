@@ -29,4 +29,18 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
-EXCHANGES = {item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT)}
+OSM_CONTEXT = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_context", "1.0.0"),
+    frozenset(),
+    frozenset({"osm_context"}),
+    {
+        "source_label": Parameter(ParameterType.STRING),
+        "acquisition_date": Parameter(ParameterType.STRING),
+        "categories": Parameter(ParameterType.ARRAY),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
+EXCHANGES = {
+    item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT, OSM_CONTEXT)
+}

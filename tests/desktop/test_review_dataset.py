@@ -137,6 +137,52 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             assert {item["status"] for item in manifest["annotations"].values()} == {
                 "accepted"
             }
+        from rasterio.warp import transform
+
+        lon, lat = transform(
+            "EPSG:32633", "EPSG:4326", [500010, 500100], [5499990, 5499900]
+        )
+        osm_source = tmp_path / "osm-source.geojson"
+        osm_source.write_text(
+            json.dumps(
+                {
+                    "type": "FeatureCollection",
+                    "features": [
+                        {
+                            "type": "Feature",
+                            "properties": {"highway": "service"},
+                            "geometry": {
+                                "type": "LineString",
+                                "coordinates": list(zip(lon, lat, strict=True)),
+                            },
+                        }
+                    ],
+                }
+            )
+        )
+        osm = tmp_path / "osm-context.geojson"
+        assert window.actions["osm_import"].isEnabled()
+        controller.import_osm_context(
+            osm_source,
+            osm,
+            {
+                "source_label": "Offline OSM extract",
+                "acquisition_date": "2026-01-02",
+                "categories": ["roads"],
+            },
+        )
+        _wait(window)
+        assert window.statusBar().currentMessage() == "Файл сохранён"
+        assert window.layers.topLevelItemCount() == 3
+        assert controller.map._layers[-1].kind == "osm_context"
+        controller.map._request()
+        for _ in range(500):
+            if not controller.map._items[-1].path().isEmpty():
+                break
+            QTest.qWait(20)
+        assert not controller.map._items[-1].path().isEmpty()
+        assert "OpenStreetMap contributors" in window.layers.topLevelItem(2).text(0)
+        assert len(controller.snapshot["results"]) == 1
         controller.shutdown()
         assert window.close()
         reopened = ProjectWindow("ru")
@@ -144,6 +190,9 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         try:
             second.open_project(root)
             _wait(reopened)
+            assert reopened.layers.topLevelItemCount() == 2
+            second.open_osm_context(osm)
+            assert reopened.layers.topLevelItemCount() == 3
             rerun = tmp_path / "reopened-training.zip"
             second.export_review_dataset(updated, rerun, size=4, stride=4)
             _wait(reopened)
