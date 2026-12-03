@@ -192,7 +192,25 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             _wait(reopened)
             assert reopened.layers.topLevelItemCount() == 2
             second.open_osm_context(osm)
+            _wait(reopened)
             assert reopened.layers.topLevelItemCount() == 3
+            # A context file can disappear after validation. The DEM remains visible.
+            osm.unlink()
+            second.map.refresh()
+            for _ in range(500):
+                if (
+                    not second.map._items[0].pixmap().isNull()
+                    and not second.map._items[-1].isVisible()
+                ):
+                    break
+                QTest.qWait(20)
+            assert not second.map._items[0].pixmap().isNull()
+            assert not second.map._items[-1].isVisible()
+            assert reopened.actions["osm_open"].isEnabled()
+            second.open_osm_context(tmp_path / "missing.geojson")
+            _wait(reopened)
+            assert reopened.layers.topLevelItemCount() == 3
+            assert not second.map._items[0].pixmap().isNull()
             rerun = tmp_path / "reopened-training.zip"
             second.export_review_dataset(updated, rerun, size=4, stride=4)
             _wait(reopened)

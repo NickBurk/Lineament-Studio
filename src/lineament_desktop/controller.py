@@ -20,7 +20,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     OSM_CONTEXT,
     REVIEW_EXPORT,
 )
-from lineament_core.infrastructure.gis.osm_context import ATTRIBUTION
+from lineament_core.infrastructure.gis.osm_context import ATTRIBUTION, read_osm_lines
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
     DETECTORS,
@@ -48,6 +48,9 @@ from .workspace import LayerDisplay, ProjectWindow
 
 
 def _project_operation(kind, root, source=None, mode=None):
+    if kind == "osm_open":
+        read_osm_lines(source)
+        return source
     if kind == "new":
         project = Project.create(root)
     else:
@@ -147,6 +150,9 @@ class ProjectController(QObject):
                 "Project %s failed", kind, exc_info=result
             )
             self.window.show_problem(str(result))
+            return
+        if kind == "osm_open":
+            self._attach_osm(result)
             return
         if kind in {"export", "ensemble", "support", "statistics"}:
             return
@@ -354,7 +360,9 @@ class ProjectController(QObject):
             or not self.snapshot["assets"]
         ):
             raise ValueError(self.window.text["osm_open"])
-        resolved = Path(path).absolute()
+        self._start("osm_open", self.root, Path(path).absolute())
+
+    def _attach_osm(self, resolved):
         if resolved not in self._osm_layers:
             self._osm_layers.append(resolved)
             self._render()
@@ -719,7 +727,7 @@ class ProjectController(QObject):
                         self._job.algorithm == OSM_CONTEXT.algorithm
                         and osm_output is not None
                     ):
-                        self.open_osm_context(osm_output)
+                        self._attach_osm(osm_output)
                     self.window.statusBar().showMessage(
                         self.window.text["artifact_saved"]
                     )

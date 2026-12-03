@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 from datetime import UTC, date, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -209,26 +210,87 @@ def export_osm_context(
 
 def read_osm_lines(path):
     """Read the outline line segments of a bounded normalized context artifact."""
-    document, _ = _snapshot(path)
+    document, raw = _snapshot(path)
     metadata = document.get("lineament_osm")
-    if (
-        type(metadata) is not dict
-        or type(metadata.get("schema_version")) is not int
-        or metadata["schema_version"] != 1
-        or metadata.get("attribution") != ATTRIBUTION
-        or metadata.get("license") != LICENSE
-        or metadata.get("feature_count") != len(document["features"])
-    ):
-        raise ValueError("Expected a normalized OSM context overlay with attribution")
+    expected = {
+        "schema_version",
+        "source",
+        "source_checksum",
+        "acquired_on",
+        "imported_at",
+        "categories",
+        "attribution",
+        "license",
+        "feature_count",
+        "segment_count",
+        "skipped_point_features",
+    }
+    try:
+        if (
+            encode(document) != raw
+            or type(metadata) is not dict
+            or metadata.keys() != expected
+            or type(metadata["schema_version"]) is not int
+            or metadata["schema_version"] != 1
+            or metadata["attribution"] != ATTRIBUTION
+            or metadata["license"] != LICENSE
+            or type(metadata["source"]) is not str
+            or not metadata["source"].strip()
+            or len(metadata["source"]) > 400
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", metadata["source_checksum"])
+        ):
+            raise ValueError("Invalid metadata fields")
+        acquired = date.fromisoformat(metadata["acquired_on"])
+        imported = datetime.fromisoformat(metadata["imported_at"])
+        if metadata[
+            "acquired_on"
+        ] != acquired.isoformat() or imported.utcoffset() != UTC.utcoffset(None):
+            raise ValueError("Invalid context provenance dates")
+        counts = (
+            metadata["feature_count"],
+            metadata["segment_count"],
+            metadata["skipped_point_features"],
+        )
+        if any(type(value) is not int or value < 0 for value in counts) or counts[
+            0
+        ] != len(document["features"]):
+            raise ValueError("Invalid context counts")
+        categories = metadata["categories"]
+        if (
+            type(categories) is not list
+            or not categories
+            or any(type(item) is not str or item not in _TAGS for item in categories)
+            or len(set(categories)) != len(categories)
+        ):
+            raise ValueError("Invalid context category provenance")
+    except (ValueError, KeyError, TypeError, RecursionError) as error:
+        raise ValueError(
+            "Expected complete normalized OSM context provenance"
+        ) from error
     segments = []
     for feature in document["features"]:
         if type(feature) is not dict or feature.get("type") != "Feature":
             raise ValueError("Invalid normalized OSM feature")
+        tags = feature.get("properties")
+        if (
+            type(tags) is not dict
+            or not tags
+            or tags.keys() - set(categories)
+            or any(
+                type(value) is not str
+                or len(value) > 200
+                or value.strip().lower() in ("", "no", "false")
+                for value in tags.values()
+            )
+        ):
+            raise ValueError(
+                "Normalized OSM tags disagree with their category provenance"
+            )
         _, traces = _geometry(feature.get("geometry"))
         for trace in traces:
             segments.extend(zip(trace, trace[1:]))
         if len(segments) > MAX_SEGMENTS:
             raise ValueError("OSM overlay exceeds the segment limit")
-    if metadata.get("segment_count") != len(segments):
+    if metadata["segment_count"] != len(segments):
         raise ValueError("OSM overlay segment count disagrees with provenance")
     return tuple(segments)

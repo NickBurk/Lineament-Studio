@@ -88,3 +88,39 @@ def test_osm_rejects_mislabeled_crs_and_antimeridian_crossing(tmp_path):
     with pytest.raises(ValueError, match="RFC 7946"):
         export_osm_context(source, output, **options)
     assert not output.exists()
+
+
+def test_osm_reopen_requires_complete_metadata_and_matching_category_tags(tmp_path):
+    from lineament_core.infrastructure.data.manifest import encode
+
+    source = _source(
+        tmp_path / "source.geojson",
+        [
+            _feature("LineString", [[15, 50], [15.01, 50.01]], highway="service"),
+        ],
+    )
+    target = tmp_path / "filtered.geojson"
+    export_osm_context(
+        source,
+        target,
+        source_label="Fixture",
+        acquisition_date=NOW,
+        categories=("roads",),
+    )
+    original = json.loads(target.read_bytes())
+    for missing in (
+        "source",
+        "source_checksum",
+        "acquired_on",
+        "imported_at",
+        "categories",
+    ):
+        modified = json.loads(encode(original))
+        del modified["lineament_osm"][missing]
+        target.write_bytes(encode(modified))
+        with pytest.raises(ValueError, match="complete normalized"):
+            read_osm_lines(target)
+    original["features"][0]["properties"] = {"railways": "rail"}
+    target.write_bytes(encode(original))
+    with pytest.raises(ValueError, match="category provenance"):
+        read_osm_lines(target)
