@@ -59,7 +59,10 @@ cost direction for each feature and either cohort midrank normalization or
 fixed lower/upper physical bounds. Fixed normalization clips to [0,1].
 A cost reverses the normalized value. Sum weighted terms and divide by the
 weight sum. Two explicit normalized thresholds define low, middle and high;
-a score exactly on a threshold enters the higher class. The archive keeps
+a score exactly on a threshold enters the higher class. Interpret the
+shortest decimal representations of validated metrics and settings as
+exact rational values. Compute the weighted score and classify it before
+rounding it for export. The archive keeps
 the full profile, ID/revision, canonical checksum and cohort provenance.
 Geometric G1/G2/G3 remains available beside this separate classification.
 No rule automatically creates a Geological Order. Check equal values,

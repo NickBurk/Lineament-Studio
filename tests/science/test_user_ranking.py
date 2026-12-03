@@ -96,3 +96,39 @@ def test_profile_loader_bounds_input_size(tmp_path):
     path.write_bytes(b" " * 16385)
     with pytest.raises(ValueError, match="16 KiB"):
         load_profile(path)
+
+
+def test_nonbinary_exact_high_threshold_and_utf8_only(tmp_path):
+    profile = UserRankProfile(
+        uuid4(),
+        1,
+        "Decimal threshold",
+        (Criterion("length_m", "benefit", 3, "fixed", (0, 10)),),
+        (0.3, 0.7),
+    )
+    assert apply_profile([_metrics(7)], profile) == ((0.7, "high"),)
+    assert apply_profile([_metrics(6.999999999999999)], profile)[0][1] == "middle"
+    path = tmp_path / "utf16.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "id": str(profile.id),
+                "title": profile.title,
+                "revision": 1,
+                "criteria": [
+                    {
+                        "feature": "length_m",
+                        "direction": "benefit",
+                        "weight": 3,
+                        "normalization": "fixed",
+                        "bounds": [0, 10],
+                    }
+                ],
+                "thresholds": [0.3, 0.7],
+            }
+        ),
+        encoding="utf-16",
+    )
+    with pytest.raises(ValueError, match="Invalid user-defined"):
+        load_profile(path)

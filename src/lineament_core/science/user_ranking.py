@@ -1,8 +1,8 @@
 """Versioned user ranking profiles over measured geometry."""
 
 import json
-import math
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 from uuid import UUID
 
@@ -96,7 +96,7 @@ def load_profile(path: Path) -> UserRankProfile:
     if len(raw) > _MAX_PROFILE_BYTES:
         raise ValueError("Ranking profile exceeds 16 KiB")
     try:
-        data = json.loads(raw, object_pairs_hook=strict_object)
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=strict_object)
         if (
             type(data.get("schema_version")) is not int
             or data.pop("schema_version") != 1
@@ -134,21 +134,31 @@ def apply_profile(lines, profile):
         if not all(_number(value) and value >= 0 for value in values):
             raise ValueError("Ranking metric requires a finite nonnegative value")
         if rule.bounds is not None:
-            low, high = rule.bounds
+            low, high = map(_decimal_fraction, rule.bounds)
             scores = [
-                0 if x <= low else 1 if x >= high else (x - low) / (high - low)
+                max(
+                    Fraction(0),
+                    min(Fraction(1), (_decimal_fraction(x) - low) / (high - low)),
+                )
                 for x in values
             ]
         elif len(rows) == 1:
-            scores = [0.5]
+            scores = [Fraction(1, 2)]
         else:
-            scores = [value / (2 * (len(rows) - 1)) for value in _midranks(values)]
+            scores = [
+                Fraction(value, 2 * (len(rows) - 1)) for value in _midranks(values)
+            ]
         if rule.direction == "cost":
             scores = [1 - score for score in scores]
         terms.append([score * rule.weight for score in scores])
-    low, high = profile.thresholds
-    output = [math.fsum(item) / total for item in zip(*terms, strict=True)]
+    low, high = map(_decimal_fraction, profile.thresholds)
+    output = [sum(item) / total for item in zip(*terms, strict=True)]
     return tuple(
-        (score, "high" if score >= high else "middle" if score >= low else "low")
+        (float(score), "high" if score >= high else "middle" if score >= low else "low")
         for score in output
     )
+
+
+def _decimal_fraction(value) -> Fraction:
+    # Normalize and compare decimal values exactly. Convert only exported scores.
+    return Fraction(str(value))
