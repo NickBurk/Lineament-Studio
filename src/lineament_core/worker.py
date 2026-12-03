@@ -13,7 +13,7 @@ from uuid import UUID
 from .application import AlgorithmRegistry, Job
 from .diagnostics import ContractError, ErrorCode
 from .domain import ArtifactRef, JobResult
-from .infrastructure.data.exchange_jobs import DATASET_EXPORT, EXCHANGES
+from .infrastructure.data.exchange_jobs import DATASET_EXPORT, EXCHANGES, TUNING_PREVIEW
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
@@ -219,6 +219,7 @@ def serve(
         else:
             if (
                 exchange_target is None
+                or (exchange is TUNING_PREVIEW and review_snapshot is not None)
                 or exchange is DATASET_EXPORT
                 and review_snapshot is None
             ):
@@ -346,6 +347,21 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is TUNING_PREVIEW:
+            from .infrastructure.data.tuning_export import export_tuning_preview
+
+            export_tuning_preview(
+                project,
+                str(job.inputs["source"].id),
+                exchange_target,
+                actor_id="desktop-user",
+                job_id=str(job.id),
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "tuning_preview")
         else:
             from .infrastructure.data.review_snapshot import record_review_snapshot
 

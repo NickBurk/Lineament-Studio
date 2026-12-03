@@ -43,3 +43,11 @@ The offline preview writes a new advisory artifact via the registered
 Worker. It records actor/job, selected inputs, suggestions, UTC time
 and null approval because the preview itself is not approval to apply
 a preset. Labeling and QA suggestions still need independent validation.
+
+The starter presets use Canny percentile pairs 20/60, 25/75 and 45/90
+with sigma 1 px. The corresponding Hough votes and minimum lengths are
+12, 20 and 28 (lengths in pixels). All use rho 1 px, theta π/180 and gap
+2 px. The current Desktop opens three trace views on the same pixel grid
+after exporting the advice. It does not enqueue a detection. The first
+profile deliberately has fewer votes and a shorter cutoff to show the
+trade-off in candidate count and length.

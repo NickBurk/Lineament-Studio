@@ -29,4 +29,14 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
-EXCHANGES = {item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT)}
+TUNING_PREVIEW = AlgorithmDescriptor(
+    AlgorithmRef("dem_tuning_preview", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"tuning_preview"}),
+    {"band": Parameter(ParameterType.INTEGER, default=1)},
+    supports_progress=True,
+    supports_cancellation=True,
+)
+EXCHANGES = {
+    item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT, TUNING_PREVIEW)
+}
