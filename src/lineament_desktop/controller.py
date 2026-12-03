@@ -4,6 +4,7 @@ import json
 import logging
 import math
 import sys
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -49,6 +50,8 @@ from .map_canvas import MapCanvas, RasterLayer
 from .review_dialog import ReviewEntry, chip_settings, review_entry
 from .workspace import LayerDisplay, ProjectWindow
 
+MAX_BATCH_SOURCES = 32
+
 
 def _project_operation(kind, root, source=None, mode=None):
     if kind == "new":
@@ -82,6 +85,10 @@ class ProjectController(QObject):
         self._process: QProcess | None = None
         self._lifecycle: JobLifecycle | None = None
         self._job: Job | None = None
+        self._batch_pending: deque[Job] = deque()
+        self._batch_total = 0
+        self._batch_completed = 0
+        self._batch_stop = False
         self._buffer = bytearray()
         self._worker_command = worker_command or (
             sys.executable,
@@ -98,6 +105,7 @@ class ProjectController(QObject):
         window.open_requested.connect(self._open_dialog)
         window.import_requested.connect(self._import_dialog)
         window.run_requested.connect(self._run_from_view)
+        window.batch_requested.connect(self._batch_from_view)
         window.export_requested.connect(self._export_dialog)
         window.ensemble_requested.connect(self._ensemble_dialog)
         window.support_requested.connect(self._support_dialog)
@@ -537,7 +545,7 @@ class ProjectController(QObject):
             metadata.get("dtype"),
         )
 
-    def run_selected(self) -> None:
+    def _require_idle_project(self) -> None:
         if (
             self.root is None
             or self.snapshot is None
@@ -545,9 +553,30 @@ class ProjectController(QObject):
             or self.window._busy
         ):
             raise RuntimeError("No idle project")
+
+    def run_selected(self) -> None:
+        self._require_idle_project()
         source_id = self.window.dem.currentData()
         if source_id is None:
             raise ValueError("Select a DEM")
+        self._start_job(self._configured_job(source_id))
+
+    def run_batch(self) -> None:
+        """Run the selected method on all DEMs serially with frozen settings."""
+        self._require_idle_project()
+        assets = self.snapshot["assets"]
+        if not 2 <= len(assets) <= MAX_BATCH_SOURCES:
+            raise ValueError(
+                self.window.text["batch_limit"].format(limit=MAX_BATCH_SOURCES)
+            )
+        jobs = deque(self._configured_job(asset["asset_id"]) for asset in assets)
+        self._batch_total = len(jobs)
+        self._batch_completed = 0
+        self._batch_stop = False
+        self._batch_pending = jobs
+        self._start_job(self._batch_pending.popleft())
+
+    def _configured_job(self, source_id: str) -> Job:
         algorithm = self.window.algorithm.currentData()
         parameters = {
             "vertical_metres_per_unit": self.window.vertical_factor.value(),
@@ -640,7 +669,7 @@ class ProjectController(QObject):
                 version = tpi.VERSION if algorithm == tpi.ALGORITHM else lrm.VERSION
         else:
             raise ValueError("Unknown algorithm")
-        job = Job(
+        return Job(
             uuid4(),
             ProjectRef(UUID(self.snapshot["project_id"])),
             AlgorithmRef(algorithm, version),
@@ -648,9 +677,8 @@ class ProjectController(QObject):
             parameters,
             "standard",
         )
-        self._start_job(job)
 
-    def _start_job(self, job: Job, *, exchange_args=()):
+    def _start_job(self, job: Job, *, exchange_args=()) -> None:
         command = encode_command(job)
         self._lifecycle = JobLifecycle(job)
         self._job = job
@@ -664,7 +692,11 @@ class ProjectController(QObject):
         program, *args = self._worker_command
         process.setProgram(str(program))
         process.setArguments([*map(str, args), str(self.root), *exchange_args])
-        self.window.show_busy(self.window.text["starting_worker"])
+        self.window.show_busy(
+            self.window.text["starting_worker"],
+            batch=self._batch_position(),
+            can_cancel=bool(self._batch_pending),
+        )
         process.start()
 
     def _run_from_view(self):
@@ -672,6 +704,32 @@ class ProjectController(QObject):
             self.run_selected()
         except (RuntimeError, ValueError) as exc:
             self.window.show_problem(str(exc))
+
+    def _batch_from_view(self):
+        try:
+            self.run_batch()
+        except (RuntimeError, ValueError) as exc:
+            self.window.show_problem(str(exc))
+
+    def _batch_position(self):
+        if self._batch_total:
+            return self._batch_total - len(self._batch_pending), self._batch_total
+        return None
+
+    def _finish_batch(self, state, detail=""):
+        summary = self.window.text[state].format(
+            done=self._batch_completed,
+            total=self._batch_total,
+        )
+        self._batch_pending.clear()
+        self._batch_total = 0
+        self._batch_stop = False
+        self.window.finish_busy()
+        if not self._closing:
+            self._start("open", self.root)
+        self.window.statusBar().showMessage(
+            f"{summary} — {detail}" if detail else summary
+        )
 
     def _read_events(self):
         self._buffer.extend(self._process.readAllStandardOutput().data())
@@ -681,7 +739,11 @@ class ProjectController(QObject):
             del self._buffer[:boundary]
             try:
                 self._lifecycle.accept_frame(frame)
-                self.window.show_job(self._lifecycle)
+                self.window.show_job(
+                    self._lifecycle,
+                    batch=self._batch_position(),
+                    can_stop_queue=bool(self._batch_pending) and not self._batch_stop,
+                )
                 if self._lifecycle.state in (
                     JobState.COMPLETED,
                     JobState.CANCELLED,
@@ -694,7 +756,13 @@ class ProjectController(QObject):
                 return
 
     def cancel(self):
-        if self._process is not None and self._lifecycle is not None:
+        if self._batch_total:
+            self._batch_stop = True
+        if (
+            self._process is not None
+            and self._lifecycle is not None
+            and self._lifecycle.state is JobState.RUNNING
+        ):
             self._process.write(encode_command(Cancel(self._job.id)))
 
     def _process_error(self, error):
@@ -703,9 +771,11 @@ class ProjectController(QObject):
             self._process.deleteLater()
             self._process = None
             self._discard_consensus_preview()
-            self.window.show_transport_failure(
-                self.window.text["worker_failed_start"], process_exited=True
-            )
+            message = self.window.text["worker_failed_start"]
+            if self._batch_total:
+                self._finish_batch("batch_failed", message)
+            else:
+                self.window.show_transport_failure(message, process_exited=True)
         else:
             self.window.show_problem(f"Worker process error: {error}")
 
@@ -724,6 +794,19 @@ class ProjectController(QObject):
             if self._closing:
                 self._discard_consensus_preview()
                 return
+            if self._batch_total:
+                if self._lifecycle.result is not None:
+                    self._batch_completed += 1
+                    if self._batch_pending and not self._batch_stop:
+                        self._start_job(self._batch_pending.popleft())
+                        return
+                if self._lifecycle.state is JobState.FAILED:
+                    self._finish_batch("batch_failed")
+                elif self._batch_stop or self._lifecycle.state is JobState.CANCELLED:
+                    self._finish_batch("batch_stopped")
+                else:
+                    self._finish_batch("batch_completed")
+                return
             self.window.show_job(self._lifecycle, process_exited=True)
             if self._lifecycle.result is not None:
                 if self._job.algorithm == CONSENSUS_PREVIEW.algorithm:
@@ -738,7 +821,10 @@ class ProjectController(QObject):
                 self._discard_consensus_preview()
         except Exception as exc:
             self._discard_consensus_preview()
-            self.window.show_transport_failure(str(exc), process_exited=True)
+            if self._batch_total:
+                self._finish_batch("batch_failed", str(exc))
+            else:
+                self.window.show_transport_failure(str(exc), process_exited=True)
 
     def _new_dialog(self):
         path = QFileDialog.getSaveFileName(
@@ -778,6 +864,7 @@ class ProjectController(QObject):
     def shutdown(self) -> None:
         """Reap the Worker and finish outstanding project IO before application exit."""
         self._closing = True
+        self._batch_stop = True
         self._poll.stop()
         if self._process is not None:
             if (
