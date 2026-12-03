@@ -52,3 +52,44 @@ $$
 
 ## Обязательные тесты
 Диапазон 0–100; NoData; отключение группы и перенормировка; воспроизводимость; чувствительность к разрешению; двойной учёт зависимых детекторов; синтетические линии.
+
+## Bounded component-combination development profile
+
+Candidate for independent scientific review. An input grid supplies one or
+more explicitly enabled normalized components I/D/S/M. Each component
+retains a separate valid-data mask. A missing or zero-weight component
+is disabled across the whole run. Renormalize weights across enabled
+components. A pixel with missing or nonfinite samples in any enabled
+component has NoData. Reject finite samples outside [0,1] and any enabled
+weight that is negative, nonfinite or unknown. The default weight list is
+the documented equal set. Use float64 accumulation and float32 output.
+Disagreement for this bounded profile is the enabled range scaled to 0–100,
+zero when one component is enabled. It is not a probability.
+Keep the active component set and normalized weights in provenance.
+
+Line-based evidence uses the specified Gaussian distance kernel with an
+explicit physical sigma and cutoff. Samples beyond the cutoff contribute
+zero, not NoData. Evaluate pixel-center distances to finite segments in a
+projected CRS using the full affine horizontal scale, and use the maximum
+within each eligible family/scale group to avoid duplicate reinforcement.
+Denominators are the distinct selected eligible groups, including those
+with empty completed detections. Preserve DEM validity. Test range,
+equal/unequal weight math, omission, mismatched and partial validity,
+resolution/rotation, cutoff, finite segments and duplicate family evidence.
+OQ-06/OQ-07 remain open for scientific calibration.
+
+Compute I by direction, D by detector family, and S by scale. Each component
+uses a maximum over the lines in each eligible group, then the arithmetic
+mean across the groups for that component. A completed empty group
+contributes a zero surface. Do not mix group keys from different components.
+Any enabled component must have exactly the same shape, affine and CRS.
+Reject unknown, negative or nonfinite weights even when the corresponding
+component is absent or disabled.
+
+The initial project export uses the shared Ensemble input loader and only
+components D and S, because this workflow has no directional or normalized
+morphometric evidence. Select one current DEM version, band and common
+coverage. The ZIP contains `LSM_DEM.tif`, `LSM_DISAGREEMENT.tif`, normalized
+component TIFFs in 0–100 units, and metadata with run and radius evidence.
+Explicit sigma and cutoff are in metres. The source window is at most one
+million source-grid cells. This profile does not satisfy full LSM acceptance.

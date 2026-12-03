@@ -64,6 +64,10 @@ _TEXT = {
         "run": "Run algorithm",
         "export": "Export GeoJSON",
         "ensemble": "Export ensemble",
+        "support": "Export support maps",
+        "support_sigma": "Support sigma (m)",
+        "support_cutoff": "Support cutoff (m)",
+        "support_required": "Enter a positive support sigma and cutoff in metres.",
         "ensemble_distance": "Ensemble matching distance (m)",
         "algorithm": "Algorithm",
         "hillshade": "Hillshade",
@@ -140,6 +144,10 @@ _TEXT = {
         "edlines": "Линии-кандидаты EDLines",
         "export": "Экспорт GeoJSON",
         "ensemble": "Экспорт ансамбля",
+        "support": "Экспорт карт поддержки",
+        "support_sigma": "Сигма поддержки (м)",
+        "support_cutoff": "Отсечка поддержки (м)",
+        "support_required": "Укажите положительные сигму и отсечку поддержки в метрах.",
         "ensemble_distance": "Дистанция сопоставления ансамбля (м)",
         "detection_limit": "Для выделения линий нужна ЦМР размером до миллиона пикселей.",
         "multidirectional_hillshade": "Многонаправленная отмывка",
@@ -186,6 +194,7 @@ class ProjectWindow(QMainWindow):
     run_requested = Signal()
     export_requested = Signal()
     ensemble_requested = Signal()
+    support_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -209,6 +218,7 @@ class ProjectWindow(QMainWindow):
             ("import", self.import_requested),
             ("export", self.export_requested),
             ("ensemble", self.ensemble_requested),
+            ("support", self.support_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -273,6 +283,11 @@ class ProjectWindow(QMainWindow):
         self.ensemble_distance = QDoubleSpinBox()
         self.ensemble_distance.setRange(0, 1e9)
         self.ensemble_distance.setDecimals(3)
+        self.support_sigma = QDoubleSpinBox()
+        self.support_cutoff = QDoubleSpinBox()
+        for value in (self.support_sigma, self.support_cutoff):
+            value.setRange(0, 1e9)
+            value.setDecimals(3)
         self.refine_lines = QCheckBox()
         self.refine_lines.setEnabled(False)
         self.tpi_radius = QDoubleSpinBox()
@@ -293,6 +308,8 @@ class ProjectWindow(QMainWindow):
             (self.text["refine_lines"], self.refine_lines),
             (self.text["scale_factor"], self.scale_factor),
             (self.text["ensemble_distance"], self.ensemble_distance),
+            (self.text["support_sigma"], self.support_sigma),
+            (self.text["support_cutoff"], self.support_cutoff),
             (self.text["tpi_radius"], self.tpi_radius),
         ):
             options.addRow(label, widget)
@@ -440,6 +457,9 @@ class ProjectWindow(QMainWindow):
         self.actions["import"].setEnabled(ready and self.project is not None)
         self.actions["export"].setEnabled(ready and self.vector_selected)
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
+        self.actions["support"].setEnabled(ready and self.ensemble_available)
+        self.support_sigma.setEnabled(ready and self.ensemble_available)
+        self.support_cutoff.setEnabled(ready and self.ensemble_available)
         self.ensemble_distance.setEnabled(ready and self.ensemble_available)
         self.actions["run"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0

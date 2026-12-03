@@ -357,6 +357,32 @@ def test_worker_publishes_and_reopens_vector(tmp_path):
     assert matched["properties"]["stability"] == 0.75
     assert len(ensemble["lineament_ensemble"]["runs"]) == 4
 
+    from zipfile import ZipFile
+    from lineament_core.science.support_map import export_project_support
+
+    lsm_file = tmp_path / "support.zip"
+    export_project_support(root, source, lsm_file, sigma_m=2, cutoff_m=6)
+    with ZipFile(lsm_file) as archive:
+        assert set(archive.namelist()) == {
+            "LSM_DEM.tif",
+            "LSM_DISAGREEMENT.tif",
+            "LSM_D.tif",
+            "LSM_S.tif",
+            "metadata.json",
+        }
+        metadata = json.loads(archive.read("metadata.json"))
+        assert metadata["weights"] == {"D": 0.5, "S": 0.5}
+        assert metadata["disabled_components"] == ["I", "M"]
+        assert metadata["sigma_m"] == 2 and metadata["cutoff_m"] == 6
+        with rasterio.MemoryFile(archive.read("LSM_DEM.tif")) as packaged:
+            with packaged.open() as score:
+                assert score.crs.to_epsg() == 32633
+                assert (score.width, score.height) == (64, 48)
+                values = score.read(1, masked=True)
+                assert values.max() == 100
+                assert values[:, 0].max() == 0
+                assert score.nodata == -1
+
     partial = replace(
         job, id=uuid4(), parameters={**job.parameters, "window": [0, 0, 16, 48]}
     )

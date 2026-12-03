@@ -293,4 +293,19 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
         assert data["lineament_ensemble"]["mode"] == "single"
         assert data["lineament_ensemble"]["runs"][0]["scale"] == "2"
         assert data["features"][0]["properties"]["stability"] == 1
+        assert reopened.actions["support"].isEnabled()
+        with pytest.raises(ValueError, match="sigma"):
+            second.export_support(tmp_path / "missing.zip")
+        reopened.support_sigma.setValue(2)
+        reopened.support_cutoff.setValue(6)
+        maps = tmp_path / "support.zip"
+        second.export_support(maps)
+        _until(lambda: not reopened._busy)
+        from zipfile import ZipFile
+
+        with ZipFile(maps) as archive:
+            metadata = json.loads(archive.read("metadata.json"))
+            assert "LSM_DEM.tif" in archive.namelist()
+            assert metadata["coverage_source_pixels"] == [0, 0, 64, 48]
+            assert metadata["weights"] == {"D": 0.5, "S": 0.5}
     _close(reopened, second)

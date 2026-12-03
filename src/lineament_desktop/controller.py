@@ -23,6 +23,7 @@ from lineament_core.science.detection import (
     SCALE_DESCRIPTOR,
     export_project_detection,
 )
+from lineament_core.science.support_map import export_project_support
 from lineament_core.science.ensemble import export_project_ensemble
 from lineament_core.science.hillshade import (
     MULTIDIRECTIONAL_ID,
@@ -84,6 +85,7 @@ class ProjectController(QObject):
         window.run_requested.connect(self._run_from_view)
         window.export_requested.connect(self._export_dialog)
         window.ensemble_requested.connect(self._ensemble_dialog)
+        window.support_requested.connect(self._support_dialog)
         window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
         window.set_controller_ready(True)
@@ -128,7 +130,7 @@ class ProjectController(QObject):
             )
             self.window.show_problem(str(result))
             return
-        if kind in {"export", "ensemble"}:
+        if kind in {"export", "ensemble", "support"}:
             return
         self.root = root
         self.snapshot = result
@@ -203,6 +205,50 @@ class ProjectController(QObject):
         if path:
             self.export_ensemble(
                 path if path.lower().endswith(".geojson") else path + ".geojson"
+            )
+
+    def export_support(self, destination):
+        if (
+            not self.window.ensemble_available
+            or self.window._busy
+            or self._process is not None
+        ):
+            raise ValueError(self.window.text["support"])
+        sigma, cutoff = (
+            self.window.support_sigma.value(),
+            self.window.support_cutoff.value(),
+        )
+        if min(sigma, cutoff) <= 0:
+            raise ValueError(self.window.text["support_required"])
+        self.window.show_busy(self.window.text["support"])
+        self._operation_context = ("support", self.root)
+        self._future = self._pool.submit(
+            export_project_support,
+            self.root,
+            self.window.dem.currentData(),
+            destination,
+            sigma_m=sigma,
+            cutoff_m=cutoff,
+        )
+        self._poll.start()
+
+    def _support_dialog(self):
+        if (
+            min(self.window.support_sigma.value(), self.window.support_cutoff.value())
+            <= 0
+        ):
+            self.window.show_problem(self.window.text["support_required"])
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["support"],
+            "",
+            "ZIP (*.zip)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_support(
+                path if path.lower().endswith(".zip") else path + ".zip"
             )
 
     def _layer_changed(self, item, column):
