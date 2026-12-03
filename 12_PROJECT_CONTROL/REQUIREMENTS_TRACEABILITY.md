@@ -44,7 +44,7 @@ Implementation/test evidence заполняются только по факти
 | STR-001 | STRUCTURAL_ANALYSIS | structural | P0 | geometry/circular/density tests |
 | STR-002 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
 | STR-003 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
-| STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
+| STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | partial: bounded intersections, near-miss convergence and junction evidence in Desktop GeoJSON export; local LSM and geological interpretation excluded |
 | RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation |
 | RANK-002 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
 | RANK-003 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
