@@ -101,6 +101,21 @@ Pass each record to `JobLifecycle.accept_frame`. On EOF call `finish(process_ret
 
 For retry use a new UUID. Cross-process duplicate protection and durable recovery remain open in OQ-24/26. [Complete successful replay](../tests/fixtures/completed.jsonl)
 
+## Local Worker exchange operations
+
+The local Desktop Worker accepts `expert_review_snapshot` and
+`review_dataset_export` version `1.0.0` using ordinary Wire 1.0 Job,
+Cancel and event frames. Both use the standard resource profile with an
+empty source-slot mapping and verify input against the open project.
+The process launcher passes a user-selected new external output path
+with `--exchange-target` and optionally an input snapshot with
+`--review-snapshot` (required for Dataset Builder). Paths are excluded
+from JSONL. The Worker rejects targets within the project and will not
+overwrite an existing output. No project publication record is created.
+Progress and cancellation use the existing lifecycle. Publication of the
+file follows `commit_started`, and the success artifact kind is
+`annotation_snapshot` or `dataset_archive`.
+
 ## Compatibility
 
 | Version | Rule |

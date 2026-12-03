@@ -156,6 +156,7 @@ def export_dataset(
     ratios=(70, 15, 15),
     cancelled=lambda: False,
     progress=lambda _: None,
+    on_commit_started=lambda: None,
 ):
     """Write a new GeoTIFF chip/mask archive. Cancellation leaves no published output."""
     from rasterio.crs import CRS
@@ -274,5 +275,6 @@ def export_dataset(
                 raise ValueError("Dataset export exceeds the bounded manifest size")
             archive.writestr("manifest.json", raw)
         check_cancelled(cancelled)
+        on_commit_started()
         os.link(staged, destination)
         notify(progress, 1.0)

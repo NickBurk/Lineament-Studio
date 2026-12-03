@@ -322,3 +322,56 @@ def test_bounded_copy_stops_a_source_which_exceeds_its_budget():
         with pytest.raises(ValueError, match="maximum copy size"):
             copy_stream(source, sink, lambda: False, max_bytes=7)
         assert not sink.getvalue()
+
+
+def test_dataset_worker_acknowledges_cancel_without_publication(publication, tmp_path):
+    from io import BytesIO
+
+    from lineament_core.application import Job
+    from lineament_core.domain import ProjectRef
+    from lineament_core.infrastructure.data.exchange_jobs import DATASET_EXPORT
+    from lineament_core.lifecycle import ExitCode, JobLifecycle, JobState
+    from lineament_core.wire import Cancel, encode_command
+    from lineament_core.worker import serve
+
+    project, review, _ = publication
+    snapshot = tmp_path / "source-review.json"
+    output = tmp_path / "cancelled-dataset.zip"
+    export_review_snapshot(project, review, snapshot)
+    job = Job(
+        uuid4(),
+        ProjectRef(review.source.project_id),
+        DATASET_EXPORT.algorithm,
+        {},
+        {"size": 4, "stride": 4},
+        "standard",
+    )
+    commands = encode_command(job) + encode_command(Cancel(job.id))
+    events = BytesIO()
+    result = serve(
+        project.root,
+        BytesIO(commands),
+        events,
+        exchange_target=output,
+        review_snapshot=snapshot,
+    )
+    assert result is ExitCode.CANCELLED
+    assert not output.exists()
+    lifecycle = JobLifecycle(job)
+    for frame in events.getvalue().splitlines(keepends=True):
+        lifecycle.accept_frame(frame)
+    assert lifecycle.finish(result) is JobState.CANCELLED
+
+    rejected = BytesIO()
+    invalid_target = project.root / "must-not-write.zip"
+    assert (
+        serve(
+            project.root,
+            BytesIO(encode_command(job)),
+            rejected,
+            exchange_target=invalid_target,
+            review_snapshot=snapshot,
+        )
+        is ExitCode.INVALID_REQUEST
+    )
+    assert not rejected.getvalue() and not invalid_target.exists()

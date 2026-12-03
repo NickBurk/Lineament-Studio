@@ -1,0 +1,162 @@
+"""Exercise user-facing review and dataset export over a published GeoPackage."""
+
+import json
+from uuid import uuid4
+from zipfile import ZipFile
+
+import numpy as np
+import rasterio
+from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+from rasterio.transform import Affine
+
+from lineament_core.infrastructure.data.project import Project
+from lineament_core.infrastructure.data.review_snapshot import import_review_snapshot
+from lineament_core.review import ReviewStatus
+from lineament_desktop import controller as presentation
+from lineament_desktop.controller import ProjectController
+from lineament_desktop.review_dialog import ReviewEntry
+from lineament_desktop.workspace import ProjectWindow
+
+
+def _wait(window):
+    for _ in range(1500):
+        if not window._busy:
+            return
+        QTest.qWait(20)
+    raise AssertionError(window.statusBar().currentMessage())
+
+
+def test_review_and_dataset_actions_save_then_extend_without_overwrite(
+    tmp_path, monkeypatch
+):
+    app = QApplication.instance() or QApplication([])
+    dem = tmp_path / "source.tif"
+    values = np.zeros((64, 64), dtype="int16")
+    values[:, 26:] = 100
+    with rasterio.open(
+        dem,
+        "w",
+        driver="GTiff",
+        count=1,
+        width=64,
+        height=64,
+        dtype="int16",
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dst:
+        dst.write(values, 1)
+        dst.set_band_unit(1, "m")
+    root = tmp_path / "project"
+    project = Project.create(root)
+    asset = project.add_dem(dem, "copy")
+    result = project.register_result(
+        source_id=asset,
+        job_id=str(uuid4()),
+        detection={
+            "window": [0, 0, 64, 64],
+            "canny": {"sigma": 1, "low": 25, "high": 75},
+            "hough": {
+                "rho": 1,
+                "theta": np.pi / 180,
+                "votes": 20,
+                "min_length": 40,
+                "max_gap": 1,
+            },
+            "percentile": True,
+        },
+    )
+    assert project.snapshot()["results"][0]["provenance"]["output"]["feature_count"] > 0
+    project.close()
+
+    window = ProjectWindow("ru")
+    controller = ProjectController(window)
+    controller.open_project(root)
+    _wait(window)
+    assert not window.actions["review_snapshot"].isEnabled()
+    window.layers.setCurrentItem(window.layers.topLevelItem(1))
+    assert window.actions["review_snapshot"].isEnabled()
+    initial, updated, archive = (
+        tmp_path / name for name in ("original.json", "updated.json", "training.zip")
+    )
+    reviewer = uuid4()
+    items = iter(
+        (
+            ReviewEntry(
+                1,
+                "Экспертная проверка",
+                str(reviewer),
+                ReviewStatus.UNCERTAIN,
+                "initial",
+                True,
+                None,
+            ),
+            ReviewEntry(1, "", "", ReviewStatus.ACCEPTED, "checked", False, initial),
+        )
+    )
+    destinations = iter((initial, updated, archive))
+    monkeypatch.setattr(presentation, "review_entry", lambda _: next(items))
+    monkeypatch.setattr(
+        presentation.QFileDialog,
+        "getSaveFileName",
+        lambda *args: (str(next(destinations)), ""),
+    )
+    monkeypatch.setattr(
+        presentation.QFileDialog, "getOpenFileName", lambda *args: (str(updated), "")
+    )
+    monkeypatch.setattr(presentation, "chip_settings", lambda _: (4, 4))
+    try:
+        window.actions["review_snapshot"].trigger()
+        _wait(window)
+        assert initial.exists()
+        original_bytes = initial.read_bytes()
+        window.actions["review_snapshot"].trigger()
+        _wait(window)
+        assert initial.read_bytes() == original_bytes
+        project = Project.open(root)
+        try:
+            assert len(import_review_snapshot(project, initial).decisions) == 1
+            review = import_review_snapshot(project, updated)
+            assert str(review.source.result_id) == result
+            assert review.reviewer_id == reviewer
+            assert [item.status for item in review.decisions] == [
+                ReviewStatus.UNCERTAIN,
+                ReviewStatus.ACCEPTED,
+            ]
+        finally:
+            project.close()
+        window.actions["dataset_export"].trigger()
+        assert controller._process is not None
+        _wait(window)
+        assert not window.actions["cancel"].isEnabled()
+        assert window.statusBar().currentMessage() == "Файл сохранён"
+        with ZipFile(archive) as bundle:
+            manifest = json.loads(bundle.read("manifest.json"))
+            assert manifest["annotation_set_revision"] == 2
+            assert {item["status"] for item in manifest["annotations"].values()} == {
+                "accepted"
+            }
+        controller.shutdown()
+        assert window.close()
+        reopened = ProjectWindow("ru")
+        second = ProjectController(reopened)
+        try:
+            second.open_project(root)
+            _wait(reopened)
+            rerun = tmp_path / "reopened-training.zip"
+            second.export_review_dataset(updated, rerun, size=4, stride=4)
+            _wait(reopened)
+            with ZipFile(rerun) as bundle:
+                reopened_manifest = json.loads(bundle.read("manifest.json"))
+                assert reopened_manifest == manifest
+        finally:
+            second.shutdown()
+            reopened.close()
+            reopened.deleteLater()
+        assert app is QApplication.instance()
+    finally:
+        controller.shutdown()
+        window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)

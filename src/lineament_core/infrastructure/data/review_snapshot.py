@@ -2,14 +2,15 @@
 
 import json
 import os
-from dataclasses import asdict, fields
-from datetime import datetime
+from dataclasses import asdict, fields, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from lineament_core.review import ReviewDecision, ReviewSet, ReviewSource, ReviewStatus
 
+from ..execution import check_cancelled
 from ..gis.vector import read_candidate_lines
 from .manifest import checksum, encode, internal
 from .project import Project
@@ -118,7 +119,11 @@ def import_review_snapshot(project: Project, source: Path) -> ReviewSet:
 
 
 def export_review_snapshot(
-    project: Project, review: ReviewSet, destination: Path
+    project: Project,
+    review: ReviewSet,
+    destination: Path,
+    *,
+    on_commit_started=lambda: None,
 ) -> None:
     _verify_binding(project, review)
     raw = encode_review_snapshot(review)
@@ -129,4 +134,68 @@ def export_review_snapshot(
             stream.write(raw)
             stream.flush()
             os.fsync(stream.fileno())
+        on_commit_started()
         os.link(staged, destination)
+
+
+def record_review_snapshot(
+    project,
+    result_id,
+    candidate_id,
+    status,
+    destination,
+    *,
+    previous=None,
+    title="",
+    reviewer_id="",
+    notes="",
+    field_check=False,
+    cancelled=lambda: False,
+    on_commit_started=lambda: None,
+):
+    """Append one attributed decision, writing a fresh detached revision."""
+    check_cancelled(cancelled)
+    now = datetime.now(UTC)
+    if previous is None:
+        source, _ = review_source(project, UUID(result_id))
+        review = ReviewSet(
+            uuid4(),
+            UUID(reviewer_id) if reviewer_id else uuid4(),
+            title,
+            source,
+            now,
+        )
+    else:
+        if title or reviewer_id:
+            raise ValueError("Existing review attribution cannot be changed")
+        review = import_review_snapshot(project, previous)
+        if str(review.source.result_id) != result_id:
+            raise ValueError("Select the candidate layer bound to this review snapshot")
+    geometry_version = next(
+        (
+            item.geometry_version
+            for item in reversed(review.decisions)
+            if item.candidate_id == candidate_id
+        ),
+        0,
+    )
+    decision = ReviewDecision(
+        candidate_id,
+        ReviewStatus(status),
+        len(review.decisions) + 1,
+        geometry_version,
+        now,
+        notes=notes,
+        needs_field_check=field_check,
+    )
+
+    def before_publication():
+        check_cancelled(cancelled)
+        on_commit_started()
+
+    export_review_snapshot(
+        project,
+        replace(review, decisions=(*review.decisions, decision)),
+        destination,
+        on_commit_started=before_publication,
+    )

@@ -4,10 +4,14 @@ import json
 import sys
 import time
 from pathlib import Path
+from zipfile import ZipFile
 
 from PySide6.QtWidgets import QApplication, QGraphicsPathItem
 
+from lineament_core.review import ReviewStatus
+
 from .controller import ProjectController
+from .review_dialog import ReviewEntry
 from .workspace import ProjectWindow
 
 
@@ -100,12 +104,37 @@ def main(arguments):
         exported = json.loads(destination.read_text(encoding="utf-8"))
         assert exported["features"]
         assert exported["lineament_detection"]["detector"] == "edlines"
+        review = root.parent / "smoke-review.json"
+        second.save_review(
+            ReviewEntry(1, "Smoke review", "", ReviewStatus.ACCEPTED, "", False, None),
+            review,
+        )
+        _until(application, lambda: not reopened._busy, "expert snapshot")
+        archive = root.parent / "smoke-dataset.zip"
+        second.export_review_dataset(review, archive, size=4, stride=4)
+        _until(application, lambda: not reopened._busy, "training dataset")
+        with ZipFile(archive) as bundle:
+            manifest = json.loads(bundle.read("manifest.json"))
+            assert manifest["annotation_set_revision"] == 1
+            assert {row["split"] for row in manifest["samples"]} == {
+                "train",
+                "validation",
+                "test",
+            }
+            assert any(
+                row["status"] == "accepted" for row in manifest["annotations"].values()
+            )
         assert reopened.close()
     finally:
         second.shutdown()
     print(
         json.dumps(
-            {"project": str(root), "results": len(algorithms), "preview": "passed"}
+            {
+                "project": str(root),
+                "results": len(algorithms),
+                "preview": "passed",
+                "review_dataset": "passed",
+            }
         )
     )
     return 0

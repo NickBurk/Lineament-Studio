@@ -48,13 +48,13 @@ Implementation/test evidence заполняются только по факти
 | RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation |
 | RANK-002 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
 | RANK-003 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
-| REV-001 | INDEPENDENT_ANNOTATION | review | P1 | partial: detached snapshots with immutable revisions, project/result binding, import and comparison. Production catalog and Review Studio pending. |
+| REV-001 | INDEPENDENT_ANNOTATION | review | P1 | partial: detached snapshots with immutable revisions, project/result binding, import and comparison. Desktop can record detached decisions; in-project catalog and full Review Studio pending. |
 | REV-002 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-003 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-004 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-005 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-006 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| DS-001 | DATASET_BUILDER | datasets | P1 | partial: offline GeoTIFF chip/mask archive from one verified annotation set; Dataset Builder UI pending |
+| DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot; full Dataset Builder UI pending |
 | DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending |
 | DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip |
 | ML-001 | ML_ENGINE | ml | P1 | train/evaluate/version |
