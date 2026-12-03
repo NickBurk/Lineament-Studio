@@ -19,3 +19,27 @@
 
 ## Логи
 Каждое действие имеет job_id, actor, input references, suggested action, user approval, output references, timestamp.
+
+## Bounded offline tuning preview
+
+Use one verified current projected DEM band. Consider up to nine
+deterministic windows by left/centre/right and top/centre/bottom
+alignment. Each dimension is bounded at 256 pixels and each window
+requires at least sixteen pixels per side. Reject windows with internal
+NoData or nonfinite samples. Choose the largest calibrated P95–P05
+sample range, with ties preferring the central window and then a stable
+top-left ordering. This is a repeatable preview location heuristic, not
+a representative or scientifically ideal terrain claim.
+
+Preview three documented Canny/Hough percentile presets over precisely
+the same window. Derive line count, total physical line length and
+length density from the shared finite projected detection output.
+Include actual resolved Canny thresholds, original native line
+coordinates, algorithm version, source snapshot checksum, affine and
+band. Keep the three trade-offs visible even when a run yields no
+segments. Do not select one as scientifically correct or execute the
+suggested production operation without a separate explicit submission.
+The offline preview writes a new advisory artifact via the registered
+Worker. It records actor/job, selected inputs, suggestions, UTC time
+and null approval because the preview itself is not approval to apply
+a preset. Labeling and QA suggestions still need independent validation.
