@@ -73,12 +73,13 @@ product counts segments with positive clipped length divided by πR², in
 and note that the selected cohort can contain overlapping detections
 from different algorithms. Do not silently deduplicate them.
 
-The disk must lie within the rectangular coverage in raster coordinates.
-Use full inverse affine row norms for the conservative projected margin;
-mask an edge cell if its disk can extend outside coverage. Use combined
-DEM validity at the centre, and exclude no cells as zeros just because
-their observed evidence is absent. This profile requires a completely
-valid source footprint for scientific density. Use an opt-in Desktop
+The source footprint is the half-open pixel-cell coverage rectangle
+measured at pixel edges in raster coordinates. Use full inverse affine row
+norms for projected margins. A valid centre with its entire disk observed
+has zero density if no segment intersects it. A centre with any unobserved
+disk support is masked, including outer coverage collars. An internal DEM
+NoData or nonfinite cell rejects the whole input in this development
+profile. Use an opt-in Desktop
 archive with both Float32 GeoTIFFs, native CRS/affine, an internal mask
 and metadata with observed coverage, kernel, radius, resolution and
 eligible runs. Reject an unbounded line/grid workload. Test analytic
