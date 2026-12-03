@@ -63,6 +63,8 @@ _TEXT = {
         "missing": "Not specified",
         "run": "Run algorithm",
         "export": "Export GeoJSON",
+        "ensemble": "Export ensemble",
+        "ensemble_distance": "Ensemble matching distance (m)",
         "algorithm": "Algorithm",
         "hillshade": "Hillshade",
         "slope": "Slope",
@@ -137,6 +139,8 @@ _TEXT = {
         "lsd": "Линии-кандидаты LSD",
         "edlines": "Линии-кандидаты EDLines",
         "export": "Экспорт GeoJSON",
+        "ensemble": "Экспорт ансамбля",
+        "ensemble_distance": "Дистанция сопоставления ансамбля (м)",
         "detection_limit": "Для выделения линий нужна ЦМР размером до миллиона пикселей.",
         "multidirectional_hillshade": "Многонаправленная отмывка",
         "method": "Метод",
@@ -181,6 +185,7 @@ class ProjectWindow(QMainWindow):
     cancel_requested = Signal()
     run_requested = Signal()
     export_requested = Signal()
+    ensemble_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -189,6 +194,7 @@ class ProjectWindow(QMainWindow):
         self._controller_ready = False
         self._busy = False
         self.vector_selected = False
+        self.ensemble_available = False
         self._cancellable = False
         self._cancel_sent = False
         self.setWindowTitle("Lineament Studio")
@@ -202,6 +208,7 @@ class ProjectWindow(QMainWindow):
             ("open", self.open_requested),
             ("import", self.import_requested),
             ("export", self.export_requested),
+            ("ensemble", self.ensemble_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -263,6 +270,9 @@ class ProjectWindow(QMainWindow):
         self.scale_factor.setRange(0, 16)
         self.scale_factor.setSpecialValueText(self.text["hough_disabled"])
         self.scale_factor.setEnabled(False)
+        self.ensemble_distance = QDoubleSpinBox()
+        self.ensemble_distance.setRange(0, 1e9)
+        self.ensemble_distance.setDecimals(3)
         self.refine_lines = QCheckBox()
         self.refine_lines.setEnabled(False)
         self.tpi_radius = QDoubleSpinBox()
@@ -282,6 +292,7 @@ class ProjectWindow(QMainWindow):
             (self.text["hough_length"], self.hough_length),
             (self.text["refine_lines"], self.refine_lines),
             (self.text["scale_factor"], self.scale_factor),
+            (self.text["ensemble_distance"], self.ensemble_distance),
             (self.text["tpi_radius"], self.tpi_radius),
         ):
             options.addRow(label, widget)
@@ -428,6 +439,8 @@ class ProjectWindow(QMainWindow):
         self.actions["open"].setEnabled(ready)
         self.actions["import"].setEnabled(ready and self.project is not None)
         self.actions["export"].setEnabled(ready and self.vector_selected)
+        self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
+        self.ensemble_distance.setEnabled(ready and self.ensemble_available)
         self.actions["run"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
         )

@@ -285,4 +285,12 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
         assert feature["properties"]["contributors"] == [1]
     if scaled:
         assert collection["lineament_detection"]["scale"]["factor"] == 2
+        assert reopened.actions["ensemble"].isEnabled()
+        ensemble_file = tmp_path / "ensemble.geojson"
+        second.export_ensemble(ensemble_file)
+        _until(lambda: not reopened._busy)
+        data = json.loads(ensemble_file.read_text(encoding="utf-8"))
+        assert data["lineament_ensemble"]["mode"] == "single"
+        assert data["lineament_ensemble"]["runs"][0]["scale"] == "2"
+        assert data["features"][0]["properties"]["stability"] == 1
     _close(reopened, second)

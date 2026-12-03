@@ -23,6 +23,7 @@ from lineament_core.science.detection import (
     SCALE_DESCRIPTOR,
     export_project_detection,
 )
+from lineament_core.science.ensemble import export_project_ensemble
 from lineament_core.science.hillshade import (
     MULTIDIRECTIONAL_ID,
     MULTIDIRECTIONAL_VERSION,
@@ -82,6 +83,8 @@ class ProjectController(QObject):
         window.import_requested.connect(self._import_dialog)
         window.run_requested.connect(self._run_from_view)
         window.export_requested.connect(self._export_dialog)
+        window.ensemble_requested.connect(self._ensemble_dialog)
+        window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
         window.set_controller_ready(True)
 
@@ -125,7 +128,7 @@ class ProjectController(QObject):
             )
             self.window.show_problem(str(result))
             return
-        if kind == "export":
+        if kind in {"export", "ensemble"}:
             return
         self.root = root
         self.snapshot = result
@@ -161,6 +164,46 @@ class ProjectController(QObject):
             tuple(rasters),
             grid_metadata=snapshot["assets"][0]["metadata"] if rasters else None,
         )
+
+    def _refresh_ensemble_action(self):
+        source_id = self.window.dem.currentData()
+        self.window.ensemble_available = self.snapshot is not None and any(
+            row["source_id"] == source_id
+            and row["provenance"]["algorithm"] in DETECTORS
+            for row in self.snapshot["results"]
+        )
+        self.window._update_actions()
+
+    def export_ensemble(self, destination):
+        if (
+            not self.window.ensemble_available
+            or self.window._busy
+            or self._process is not None
+        ):
+            raise ValueError(self.window.text["ensemble"])
+        self.window.show_busy(self.window.text["ensemble"])
+        self._operation_context = ("ensemble", self.root)
+        self._future = self._pool.submit(
+            export_project_ensemble,
+            self.root,
+            self.window.dem.currentData(),
+            destination,
+            distance_m=self.window.ensemble_distance.value(),
+        )
+        self._poll.start()
+
+    def _ensemble_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["ensemble"],
+            "",
+            "GeoJSON (*.geojson)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_ensemble(
+                path if path.lower().endswith(".geojson") else path + ".geojson"
+            )
 
     def _layer_changed(self, item, column):
         index = self.window.layers.indexOfTopLevelItem(item)
