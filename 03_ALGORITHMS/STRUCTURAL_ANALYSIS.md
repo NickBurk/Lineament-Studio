@@ -81,13 +81,22 @@ stable order, so a sequence of close neighbours cannot merge distant
 points by transitivity. Report the first observed evidence location as
 the representative, the distinct line IDs and count, min/max acute
 intersection angles, separation and evidence type. A group with at least
-three distinct lines also has junction evidence. Keep projected coordinates
+three distinct canonical endpoint pairs also has junction evidence. Collapse
+exact endpoint pair duplicates irrespective of line direction, while
+preserving all result UUID/FID references and recording candidate and
+distinct trace counts. The minimum angle is inclusive up to 1e-12°
+arithmetic tolerance. Treat parametric intersections within coordinate
+roundoff of segment endpoints as endpoint contact and do not extrapolate
+further. Convergence and complete-link distances are inclusive up to a
+physical rounding allowance of 16 Float64 epsilons times the largest
+absolute input coordinate, converted to metres. Record this allowance.
+Keep projected coordinates
 for metric analysis. A WGS84 GeoJSON export is an interchange representation.
 LSM support is absent unless explicitly available on an aligned verified
 grid. Potential geometric nodes require independent geological
 interpretation. Bound input lines, pair events and clustering work.
 
 Validate crossing and endpoint contact, collinear overlap, disjoint
-near misses, shallow-angle rejection, three-way junction, input reversal,
+near misses, shallow-angle rejection, three-way junction, a duplicated two-trace crossing, input reversal,
 nontransitive grouping, translated projected coordinates, feet-to-metre
 equivalence and output projection. Record tolerances and generating runs.
