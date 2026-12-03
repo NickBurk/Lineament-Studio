@@ -22,3 +22,31 @@ Realtime co-editing не входит в обязательный scope v1.
 ## Consensus
 Consensus Set — отдельный производный набор. Исходные Annotation Sets остаются неизменными.
 Конфликт не исчезает без записи решения; объединение требует preview и подтверждения.
+
+### Detached review snapshot development profile
+
+Candidate for independent review. An annotation set UUID owns a single
+reviewer's decisions for one immutable projected candidate result. Geometry
+identity is the original GeoPackage FID in that result hash. Every edit
+appends a global monotonically increasing revision, with UTC timestamp,
+candidate FID and immutable geometry version. A decision without edited
+geometry uses the current geometry version. An edit takes at least two
+finite projected vertices and requires a reason. The snapshot is specific to
+the immutable result and schema version. Do not equate notes or manual
+reviewer attribution with authenticated access control.
+
+Export a canonical JSON snapshot to a new path only. Compare snapshots of
+the same project, immutable artifact and annotation schema. Absent decisions
+remain absent. Independent snapshots with equal titles remain distinct by
+UUID. The profile does not resolve a class dictionary, production
+AnnotationSet catalog, authenticated access or Project format changes.
+
+Version 1 requires canonical UTF-8 JSON (at most 16 MiB), exact project and
+result UUIDs, checksums for both the result and the source version recorded
+at publication, and the projected result CRS. Reopen or import against the
+verified project candidate layer and reject unknown FIDs. Reject gaps in
+revisions, time reversal and geometry references inconsistent with replay.
+The exported file by itself cannot authenticate its author or prove
+integrity of its history. A newer snapshot with the same set UUID
+represents a revision of that set. Reject duplicate set UUIDs when comparing
+independent decisions.

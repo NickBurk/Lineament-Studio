@@ -48,7 +48,7 @@ Implementation/test evidence заполняются только по факти
 | RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation |
 | RANK-002 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
 | RANK-003 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
-| REV-001 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
+| REV-001 | INDEPENDENT_ANNOTATION | review | P1 | partial: detached snapshots with immutable revisions, project/result binding, import and comparison. Production catalog and Review Studio pending. |
 | REV-002 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-003 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-004 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |

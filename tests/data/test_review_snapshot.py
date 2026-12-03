@@ -1,0 +1,158 @@
+import json
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from uuid import UUID, uuid4
+
+import numpy as np
+import pytest
+import rasterio
+from affine import Affine
+
+from lineament_core.infrastructure.data.project import Project
+from lineament_core.infrastructure.data.review_snapshot import (
+    export_review_snapshot,
+    import_review_snapshot,
+    review_source,
+)
+from lineament_core.review import (
+    ReviewDecision,
+    ReviewSet,
+    ReviewStatus,
+    compare_reviews,
+)
+
+NOW = datetime(2026, 12, 2, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def publication(tmp_path):
+    dem = tmp_path / "dem.tif"
+    values = np.zeros((64, 64), dtype="int16")
+    values[:, 32:] = 100
+    with rasterio.open(
+        dem,
+        "w",
+        driver="GTiff",
+        count=1,
+        width=64,
+        height=64,
+        dtype="int16",
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dst:
+        dst.write(values, 1)
+        dst.set_band_unit(1, "m")
+    project = Project.create(tmp_path / "project")
+    source = project.add_dem(dem, "copy")
+    result = project.register_result(
+        source_id=source,
+        job_id=str(uuid4()),
+        detection={
+            "window": [0, 0, 64, 64],
+            "canny": {"sigma": 1, "low": 25, "high": 75},
+            "hough": {
+                "rho": 1,
+                "theta": np.pi / 180,
+                "votes": 20,
+                "min_length": 40,
+                "max_gap": 1,
+            },
+            "percentile": True,
+        },
+    )
+    binding, count = review_source(project, UUID(result))
+    assert count > 0
+    yield project, ReviewSet(uuid4(), uuid4(), "Полевое ревью", binding, NOW), count
+    project.close()
+
+
+def test_detached_round_trip_after_project_reopen(publication, tmp_path):
+    project, initial, _ = publication
+    edit = ReviewDecision(
+        1,
+        ReviewStatus.UNCERTAIN,
+        1,
+        1,
+        NOW,
+        geometry=((500000, 5500000), (500000, 5500020)),
+        geometry_reason="Trace alignment",
+    )
+    accept = ReviewDecision(
+        1,
+        ReviewStatus.ACCEPTED,
+        2,
+        1,
+        NOW + timedelta(seconds=1),
+        notes="Сохранено",
+        expert_confidence=4,
+        needs_field_check=True,
+    )
+    snapshot = replace(initial, decisions=(edit, accept))
+    path = tmp_path / "review.json"
+    export_review_snapshot(project, snapshot, path)
+    previous = path.read_bytes()
+    with pytest.raises(FileExistsError):
+        export_review_snapshot(project, initial, path)
+    assert path.read_bytes() == previous
+    project.close()
+    with_project = Project.open(project.root)
+    try:
+        assert import_review_snapshot(with_project, path) == snapshot
+    finally:
+        with_project.close()
+    peer = replace(initial, id=uuid4(), reviewer_id=uuid4())
+    assert compare_reviews(snapshot, peer) == {1: (accept, None)}
+    assert snapshot.annotation_id(1) != peer.annotation_id(1)
+    with pytest.raises(ValueError, match="distinct"):
+        compare_reviews(snapshot, initial)
+
+
+def test_wrong_binding_and_unknown_fid(publication, tmp_path):
+    project, initial, count = publication
+    path = tmp_path / "review.json"
+    unknown = ReviewDecision(count + 1, ReviewStatus.REJECTED, 1, 0, NOW)
+    with pytest.raises(ValueError, match="unknown candidate"):
+        export_review_snapshot(project, replace(initial, decisions=(unknown,)), path)
+    bad = replace(
+        initial, source=replace(initial.source, source_checksum="sha256:" + "0" * 64)
+    )
+    with pytest.raises(ValueError, match="different project"):
+        export_review_snapshot(project, bad, path)
+    export_review_snapshot(project, initial, path)
+    raw = path.read_bytes()
+    for changed in (
+        raw + b"\n",
+        raw.replace(b'"schema_version":1', b'"schema_version":true'),
+        raw.replace(b'"schema_version":1', b'"schema_version":1,"schema_version":1'),
+        json.dumps({**json.loads(raw), "unknown": 1}).encode(),
+    ):
+        path.write_bytes(changed)
+        with pytest.raises(ValueError, match="Invalid detached"):
+            import_review_snapshot(project, path)
+
+
+def test_revision_and_geometry_replay(publication):
+    _, initial, _ = publication
+    first = ReviewDecision(1, ReviewStatus.ACCEPTED, 1, 0, NOW)
+    for bad in (
+        replace(first, revision=3),
+        replace(first, revision=2, geometry_version=1),
+        replace(first, revision=2, recorded_at=NOW - timedelta(seconds=1)),
+    ):
+        with pytest.raises(ValueError, match="replay"):
+            replace(initial, decisions=(first, bad))
+    with pytest.raises(ValueError, match="geometry"):
+        replace(first, geometry=((0, 0), (0, 0)), geometry_reason="degenerate")
+
+
+def test_import_rejects_modified_geopackage(publication, tmp_path):
+    project, initial, _ = publication
+    path = tmp_path / "review.json"
+    export_review_snapshot(project, initial, path)
+    result = project.snapshot()["results"][0]
+    with (project.root / result["path"]).open("ab") as stream:
+        stream.write(b"altered")
+    from lineament_core.infrastructure.data.manifest import ProjectError
+
+    with pytest.raises(ProjectError, match="missing or damaged"):
+        import_review_snapshot(project, path)
