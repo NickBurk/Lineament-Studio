@@ -63,3 +63,10 @@ validation and reopen from generated artifact.
 Extra Trees, Gradient Boosting, additional contextual features, regional
 validation and model registry integration remain requirements beyond
 this bounded method. Do not infer geological validity from model scores.
+
+Choose **Train Random Forest** in Desktop, then a verified dataset ZIP,
+its original review JSON and the random seed. The local Worker revalidates
+the supplied artifacts and writes a new model ZIP. This development
+profile limits the compressed dataset archive to 256 MiB and the
+per-chip GeoTIFF member to 16 MiB. The model stores class metrics and
+the input digests. A fit without both classes in each split is refused.

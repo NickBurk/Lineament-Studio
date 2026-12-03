@@ -34,6 +34,9 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "forest_train": "Train Random Forest",
+        "forest_dataset": "Select verified training dataset",
+        "forest_seed": "Random seed",
         "review_snapshot": "Save expert decision",
         "review_previous": "Open review snapshot",
         "review_title": "New set title",
@@ -120,6 +123,9 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "forest_train": "Обучить случайный лес",
+        "forest_dataset": "Выберите проверенный обучающий архив",
+        "forest_seed": "Начальное число генератора",
         "review_snapshot": "Сохранить экспертное решение",
         "review_previous": "Открыть снимок разметки",
         "review_title": "Название нового набора",
@@ -234,6 +240,7 @@ class ProjectWindow(QMainWindow):
     statistics_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    forest_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -261,6 +268,7 @@ class ProjectWindow(QMainWindow):
             ("statistics", self.statistics_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("forest_train", self.forest_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -503,6 +511,7 @@ class ProjectWindow(QMainWindow):
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["forest_train"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
         self.ensemble_distance.setEnabled(ready and self.ensemble_available)

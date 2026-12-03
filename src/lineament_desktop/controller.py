@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from PySide6.QtCore import QObject, QProcess, Qt, QTimer
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
 from lineament_core.application import Job
 from lineament_core.science import curvature, lrm, tpi
@@ -18,6 +18,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     REVIEW_EXPORT,
+    TRAIN_FOREST,
 )
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
@@ -96,6 +97,7 @@ class ProjectController(QObject):
         window.statistics_requested.connect(self._statistics_dialog)
         window.review_requested.connect(self._review_dialog)
         window.dataset_requested.connect(self._dataset_dialog)
+        window.forest_requested.connect(self._forest_dialog)
         window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
         window.set_controller_ready(True)
@@ -316,7 +318,20 @@ class ProjectController(QObject):
             review,
         )
 
-    def _run_exchange(self, algorithm, parameters, destination, review):
+    def train_review_forest(self, dataset, review, destination, *, seed=1):
+        if self.root is None or self.window._busy or self._process is not None:
+            raise ValueError(self.window.text["forest_train"])
+        self._run_exchange(
+            TRAIN_FOREST.algorithm,
+            {"seed": seed},
+            destination,
+            review,
+            dataset=dataset,
+        )
+
+    def _run_exchange(
+        self, algorithm, parameters, destination, review, *, dataset=None
+    ):
         job = Job(
             uuid4(),
             ProjectRef(UUID(self.snapshot["project_id"])),
@@ -328,6 +343,8 @@ class ProjectController(QObject):
         flags = ["--exchange-target", str(Path(destination).absolute())]
         if review is not None:
             flags.extend(("--review-snapshot", str(Path(review).absolute())))
+        if dataset is not None:
+            flags.extend(("--dataset-archive", str(Path(dataset).absolute())))
         self._start_job(job, exchange_args=flags)
 
     def _review_dialog(self):
@@ -368,6 +385,43 @@ class ProjectController(QObject):
                 path if path.lower().endswith(".zip") else path + ".zip",
                 size=settings[0],
                 stride=settings[1],
+            )
+
+    def _forest_dialog(self):
+        text = self.window.text
+        dataset, _ = QFileDialog.getOpenFileName(
+            self.window, text["forest_dataset"], "", "ZIP (*.zip)"
+        )
+        if not dataset:
+            return
+        review, _ = QFileDialog.getOpenFileName(
+            self.window, text["review_previous"], "", "JSON (*.json)"
+        )
+        if not review:
+            return
+        seed, accepted = QInputDialog.getInt(
+            self.window,
+            text["forest_train"],
+            text["forest_seed"],
+            1,
+            -(2**31),
+            2**31 - 1,
+        )
+        if not accepted:
+            return
+        output, _ = QFileDialog.getSaveFileName(
+            self.window,
+            text["forest_train"],
+            "",
+            "ZIP (*.zip)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if output:
+            self.train_review_forest(
+                dataset,
+                review,
+                output if output.lower().endswith(".zip") else output + ".zip",
+                seed=seed,
             )
 
     def _layer_changed(self, item, column):

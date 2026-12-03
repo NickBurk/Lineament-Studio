@@ -29,4 +29,14 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
-EXCHANGES = {item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT)}
+TRAIN_FOREST = AlgorithmDescriptor(
+    AlgorithmRef("train_review_forest", "1.0.0"),
+    frozenset(),
+    frozenset({"forest_model"}),
+    {"seed": Parameter(ParameterType.INTEGER, default=1)},
+    supports_progress=True,
+    supports_cancellation=True,
+)
+EXCHANGES = {
+    item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT, TRAIN_FOREST)
+}

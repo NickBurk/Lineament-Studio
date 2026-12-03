@@ -13,7 +13,7 @@ from uuid import UUID
 from .application import AlgorithmRegistry, Job
 from .diagnostics import ContractError, ErrorCode
 from .domain import ArtifactRef, JobResult
-from .infrastructure.data.exchange_jobs import DATASET_EXPORT, EXCHANGES
+from .infrastructure.data.exchange_jobs import DATASET_EXPORT, EXCHANGES, TRAIN_FOREST
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
@@ -201,7 +201,13 @@ def _parameters(
 
 
 def serve(
-    project_root: Path, source, target, *, exchange_target=None, review_snapshot=None
+    project_root: Path,
+    source,
+    target,
+    *,
+    exchange_target=None,
+    review_snapshot=None,
+    dataset_archive=None,
 ) -> ExitCode:
     """Consume one job and cooperative cancellation records from binary streams."""
     try:
@@ -213,16 +219,24 @@ def serve(
             return ExitCode.INVALID_REQUEST
         exchange = EXCHANGES.get(job.algorithm.id)
         if exchange is None:
-            if exchange_target is not None or review_snapshot is not None:
+            if any(
+                value is not None
+                for value in (exchange_target, review_snapshot, dataset_archive)
+            ):
                 return ExitCode.INVALID_REQUEST
             parameters, band, tile = _parameters(job)
         else:
             if (
                 exchange_target is None
-                or exchange is DATASET_EXPORT
-                and review_snapshot is None
+                or (
+                    exchange in (DATASET_EXPORT, TRAIN_FOREST)
+                    and review_snapshot is None
+                )
+                or ((exchange is TRAIN_FOREST) != (dataset_archive is not None))
             ):
                 return ExitCode.INVALID_REQUEST
+            if dataset_archive is not None:
+                dataset_archive = external(str(dataset_archive))
             exchange_target = external(str(exchange_target))
             if exchange_target.resolve().is_relative_to(project_root.resolve()):
                 return ExitCode.INVALID_REQUEST
@@ -346,6 +360,20 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is TRAIN_FOREST:
+            from .infrastructure.data.ml_dataset import export_trained_forest
+
+            export_trained_forest(
+                project,
+                dataset_archive,
+                review_snapshot,
+                exchange_target,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "forest_model")
         else:
             from .infrastructure.data.review_snapshot import record_review_snapshot
 
@@ -392,6 +420,7 @@ def main() -> int:
     parser.add_argument("--probe", action="store_true")
     parser.add_argument("--exchange-target", type=Path)
     parser.add_argument("--review-snapshot", type=Path)
+    parser.add_argument("--dataset-archive", type=Path)
     args = parser.parse_args()
     if args.probe:
         sys.stdout.buffer.write(encode_version_offer())
@@ -404,6 +433,7 @@ def main() -> int:
         sys.stdout.buffer,
         exchange_target=args.exchange_target,
         review_snapshot=args.review_snapshot,
+        dataset_archive=args.dataset_archive,
     )
 
 
