@@ -22,6 +22,13 @@ _REQUIRED = {
 _SECRET_NAME = re.compile(
     r"^(?:\.env(?:\..*)?|id_(?:rsa|ed25519)|credentials(?:\..*)?|token\.json)$", re.I
 )
+_RESERVED = {
+    "build.json",
+    "sbom.cdx.json",
+    "licenses.json",
+    "sha256sums",
+    "start_ru.txt",
+}
 
 
 def _windows_x64(exe):
@@ -43,6 +50,10 @@ def _bundle_files(root):
         root.rglob("*"), key=lambda item: item.relative_to(root).as_posix().casefold()
     ):
         relative = path.relative_to(root)
+        if relative.parts[0].casefold() in _RESERVED:
+            raise ValueError(
+                f"Bundle conflicts with a portable metadata file: {relative}"
+            )
         info = path.lstat()
         if path.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
             raise ValueError(f"Portable bundle may not include a link: {relative}")
@@ -156,17 +167,6 @@ def create_portable(bundle, destination, *, inventory, lockfile, commit, version
     bom = _bom(inventory, commit, version)
     with Path(lockfile).open("rb") as stream:
         lock_digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    reserved = {
-        "build.json",
-        "sbom.cdx.json",
-        "licenses.json",
-        "sha256sums",
-        "start_ru.txt",
-    }
-    if any(
-        path.relative_to(bundle).as_posix().casefold() in reserved for path in paths
-    ):
-        raise ValueError("Bundle conflicts with a portable metadata file")
     name = f"LineamentStudio-Windows-x64-development-{commit[:12]}.zip"
     with TemporaryDirectory(dir=destination.parent) as temp:
         staging = Path(temp) / "publish"

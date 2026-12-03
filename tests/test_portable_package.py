@@ -82,3 +82,14 @@ def test_portable_rejects_sensitive_names_and_non_x64(candidate, tmp_path):
     with pytest.raises(ValueError, match="Windows x64"):
         _package(candidate, tmp_path / "invalid")
     assert not (tmp_path / "invalid").exists()
+
+
+@pytest.mark.parametrize("name", ("BUILD.json", "bUiLd.JsOn", "SHA256SUMS"))
+def test_portable_rejects_reserved_metadata_directories(candidate, tmp_path, name):
+    base, _ = candidate
+    conflict = base / name
+    conflict.mkdir()
+    (conflict / "child.dll").write_bytes(b"fixture")
+    with pytest.raises(ValueError, match="portable metadata"):
+        _package(candidate, tmp_path / "conflicting")
+    assert not (tmp_path / "conflicting").exists()
