@@ -48,3 +48,20 @@ singleton and nonfinite fixtures.
 Use exact integer midrank and weighted-score numerators to detect ties
 and classify thirds without floating point boundary splits. Convert to
 display percentiles only after assigning the class.
+
+### User-defined ranking profile 1
+
+A local JSON ranking profile has a nonzero UUID, an integer revision and a
+name. It selects one or more distinct measured geometry features from
+length in metres, straightness, total deflection in degrees and deflection
+per metre. The user supplies positive integer relative weights, a benefit or
+cost direction for each feature and either cohort midrank normalization or
+fixed lower/upper physical bounds. Fixed normalization clips to [0,1].
+A cost reverses the normalized value. Sum weighted terms and divide by the
+weight sum. Two explicit normalized thresholds define low, middle and high;
+a score exactly on a threshold enters the higher class. The archive keeps
+the full profile, ID/revision, canonical checksum and cohort provenance.
+Geometric G1/G2/G3 remains available beside this separate classification.
+No rule automatically creates a Geological Order. Check equal values,
+singletons, version and schema errors, score thresholds and fixed
+normalization across cohorts.
