@@ -66,6 +66,7 @@ _TEXT = {
         "ensemble": "Export ensemble",
         "support": "Export support maps",
         "statistics": "Export line statistics",
+        "custom_rank": "Export with ranking profile",
         "support_sigma": "Support sigma (m)",
         "support_cutoff": "Support cutoff (m)",
         "support_required": "Enter a positive support sigma and cutoff in metres.",
@@ -147,6 +148,7 @@ _TEXT = {
         "ensemble": "Экспорт ансамбля",
         "support": "Экспорт карт поддержки",
         "statistics": "Экспорт статистики линий",
+        "custom_rank": "Экспорт с профилем ранжирования",
         "support_sigma": "Сигма поддержки (м)",
         "support_cutoff": "Отсечка поддержки (м)",
         "support_required": "Укажите положительные сигму и отсечку поддержки в метрах.",
@@ -198,6 +200,7 @@ class ProjectWindow(QMainWindow):
     ensemble_requested = Signal()
     support_requested = Signal()
     statistics_requested = Signal()
+    custom_rank_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -223,6 +226,7 @@ class ProjectWindow(QMainWindow):
             ("ensemble", self.ensemble_requested),
             ("support", self.support_requested),
             ("statistics", self.statistics_requested),
+            ("custom_rank", self.custom_rank_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -463,6 +467,7 @@ class ProjectWindow(QMainWindow):
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
         self.actions["support"].setEnabled(ready and self.ensemble_available)
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
+        self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
         self.ensemble_distance.setEnabled(ready and self.ensemble_available)

@@ -65,3 +65,26 @@ Geometric G1/G2/G3 remains available beside this separate classification.
 No rule automatically creates a Geological Order. Check equal values,
 singletons, version and schema errors, score thresholds and fixed
 normalization across cohorts.
+
+Choose **Export with ranking profile** in Desktop and open a UTF-8 JSON
+document such as the following. Duplicate and unknown fields are rejected.
+For cohort midranks, set `normalization` to `cohort` and omit `bounds`.
+
+```json
+{
+  "schema_version": 1,
+  "id": "fdabe270-42c1-4196-916a-ece49eb00b24",
+  "revision": 1,
+  "title": "Local geometry profile",
+  "criteria": [
+    {
+      "feature": "length_m",
+      "direction": "benefit",
+      "weight": 4,
+      "normalization": "fixed",
+      "bounds": [20, 100]
+    }
+  ],
+  "thresholds": [0.35, 0.7]
+}
+```

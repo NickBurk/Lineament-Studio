@@ -88,6 +88,7 @@ class ProjectController(QObject):
         window.ensemble_requested.connect(self._ensemble_dialog)
         window.support_requested.connect(self._support_dialog)
         window.statistics_requested.connect(self._statistics_dialog)
+        window.custom_rank_requested.connect(self._custom_rank_dialog)
         window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
         window.set_controller_ready(True)
@@ -253,7 +254,7 @@ class ProjectController(QObject):
                 path if path.lower().endswith(".zip") else path + ".zip"
             )
 
-    def export_statistics(self, destination):
+    def export_statistics(self, destination, *, user_profile=None):
         if (
             not self.window.ensemble_available
             or self.window._busy
@@ -267,10 +268,18 @@ class ProjectController(QObject):
             self.root,
             self.window.dem.currentData(),
             destination,
+            user_profile=user_profile,
         )
         self._poll.start()
 
-    def _statistics_dialog(self):
+    def _custom_rank_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self.window, self.window.text["custom_rank"], "", "JSON (*.json)"
+        )
+        if path:
+            self._statistics_dialog(user_profile=path)
+
+    def _statistics_dialog(self, *, user_profile=None):
         path, _ = QFileDialog.getSaveFileName(
             self.window,
             self.window.text["statistics"],
@@ -280,7 +289,8 @@ class ProjectController(QObject):
         )
         if path:
             self.export_statistics(
-                path if path.lower().endswith(".zip") else path + ".zip"
+                path if path.lower().endswith(".zip") else path + ".zip",
+                user_profile=user_profile,
             )
 
     def _layer_changed(self, item, column):
