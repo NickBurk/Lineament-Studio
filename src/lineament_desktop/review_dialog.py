@@ -45,9 +45,12 @@ def review_entry(window):
     form = QFormLayout(dialog)
     previous = None
     load = QPushButton(text["review_previous"])
+    load.setObjectName("reviewPrevious")
     title = QLineEdit()
+    title.setObjectName("reviewTitle")
     title.setMaxLength(200)
     reviewer = QLineEdit()
+    reviewer.setObjectName("reviewAuthor")
     reviewer.setMaxLength(36)
 
     def choose_previous():
@@ -58,6 +61,8 @@ def review_entry(window):
         if path:
             previous = Path(path)
             load.setText(previous.name)
+            title.clear()
+            reviewer.clear()
             title.setEnabled(False)
             reviewer.setEnabled(False)
 

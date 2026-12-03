@@ -160,3 +160,32 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         window.close()
         window.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_switch_to_existing_snapshot_discards_new_attribution(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QDialog, QFileDialog, QLineEdit, QPushButton
+
+    from lineament_desktop.review_dialog import review_entry
+
+    app = QApplication.instance() or QApplication([])
+    window = ProjectWindow("en")
+    prior = tmp_path / "existing.json"
+
+    def switch(dialog):
+        title = dialog.findChild(QLineEdit, "reviewTitle")
+        reviewer = dialog.findChild(QLineEdit, "reviewAuthor")
+        title.setText("An abandoned new draft")
+        reviewer.setText(str(uuid4()))
+        dialog.findChild(QPushButton, "reviewPrevious").click()
+        assert not title.isEnabled() and not reviewer.isEnabled()
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(QDialog, "exec", switch)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(prior), ""))
+    entry = review_entry(window)
+    assert entry.previous == prior
+    assert (entry.title, entry.reviewer_id) == ("", "")
+    window.close()
+    window.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert app
