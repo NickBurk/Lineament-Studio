@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFormLayout,
     QLineEdit,
+    QPlainTextEdit,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -15,6 +16,23 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 
 from lineament_core.infrastructure.data.consensus import Adjudication
+
+
+def _show_geometry(parent, title, vertices):
+    window = QDialog(parent)
+    window.setWindowTitle(title)
+    window.resize(650, 400)
+    layout = QVBoxLayout(window)
+    points = QPlainTextEdit()
+    points.setReadOnly(True)
+    points.setPlainText(
+        "\n".join(f"{i}. {x!r}, {y!r}" for i, (x, y) in enumerate(vertices, 1))
+    )
+    layout.addWidget(points)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+    buttons.rejected.connect(window.reject)
+    layout.addWidget(buttons)
+    window.exec()
 
 
 def consensus_choices(window, comparison, paths):
@@ -46,6 +64,7 @@ def consensus_choices(window, comparison, paths):
     table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     layout.addWidget(table)
     widgets = {}
+    geometry_details = {}
     for index, row in enumerate(rows):
         candidate = row["candidate_id"]
         table.setItem(index, 0, QTableWidgetItem(str(candidate)))
@@ -63,9 +82,8 @@ def consensus_choices(window, comparison, paths):
                 if alternative["field_check"]:
                     title += f" · {text['review_field']}"
                 points = alternative["geometry"]
-                tooltip = " → ".join(
-                    f"{x:.8g}, {y:.8g}" for x, y in (points[0], points[-1])
-                )
+                tooltip = text["consensus_show_geometry"]
+                geometry_details[(index, source_index)] = points
                 available.append((names[source_index - 1], alternative["set_id"]))
             item = QTableWidgetItem(title)
             item.setData(Qt.ItemDataRole.ToolTipRole, tooltip)
@@ -86,6 +104,12 @@ def consensus_choices(window, comparison, paths):
         table.setCellWidget(index, len(names) + 2, reason)
         widgets[candidate] = select, reason
 
+    def open_geometry(row, column):
+        vertices = geometry_details.get((row, column))
+        if vertices is not None:
+            _show_geometry(dialog, text["consensus_vertices"], vertices)
+
+    table.cellDoubleClicked.connect(open_geometry)
     buttons = QDialogButtonBox(
         QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
     )

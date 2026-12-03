@@ -35,6 +35,8 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 _TEXT = {
     "en": {
         "consensus_preview": "Compare expert snapshots",
+        "consensus_show_geometry": "Double-click to inspect the full projected geometry",
+        "consensus_vertices": "Projected vertices",
         "consensus_adjudicator": "Adjudicator UUID",
         "consensus_choice": "Resolution",
         "consensus_reason": "Reason",
@@ -133,6 +135,8 @@ _TEXT = {
     },
     "ru": {
         "consensus_preview": "Сравнить экспертные снимки",
+        "consensus_show_geometry": "Дважды нажмите, чтобы увидеть все вершины в проекционных координатах",
+        "consensus_vertices": "Вершины в проекционных координатах",
         "consensus_adjudicator": "UUID арбитра",
         "consensus_choice": "Решение",
         "consensus_reason": "Причина",

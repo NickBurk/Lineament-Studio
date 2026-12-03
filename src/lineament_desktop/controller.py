@@ -74,6 +74,7 @@ class ProjectController(QObject):
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="project-io")
         self._future = None
         self._consensus_preview = None
+        self._closing = False
         self._operation_context = None
         self._poll = QTimer(self)
         self._poll.setInterval(20)
@@ -402,6 +403,9 @@ class ProjectController(QObject):
         )
 
     def _finish_consensus_preview(self):
+        if self._closing:
+            self._discard_consensus_preview()
+            return
         staging, path, sources = self._consensus_preview
         self._consensus_preview = None
         try:
@@ -717,6 +721,9 @@ class ProjectController(QObject):
             if self._buffer:
                 raise ValueError("Incomplete Worker frame")
             self._lifecycle.finish(returncode)
+            if self._closing:
+                self._discard_consensus_preview()
+                return
             self.window.show_job(self._lifecycle, process_exited=True)
             if self._lifecycle.result is not None:
                 if self._job.algorithm == CONSENSUS_PREVIEW.algorithm:
@@ -770,6 +777,7 @@ class ProjectController(QObject):
 
     def shutdown(self) -> None:
         """Reap the Worker and finish outstanding project IO before application exit."""
+        self._closing = True
         self._poll.stop()
         if self._process is not None:
             if (

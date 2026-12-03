@@ -142,23 +142,6 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             assert {item["status"] for item in manifest["annotations"].values()} == {
                 "accepted"
             }
-        controller.shutdown()
-        assert window.close()
-        reopened = ProjectWindow("ru")
-        second = ProjectController(reopened)
-        try:
-            second.open_project(root)
-            _wait(reopened)
-            rerun = tmp_path / "reopened-training.zip"
-            second.export_review_dataset(updated, rerun, size=4, stride=4)
-            _wait(reopened)
-            with ZipFile(rerun) as bundle:
-                reopened_manifest = json.loads(bundle.read("manifest.json"))
-                assert reopened_manifest == manifest
-        finally:
-            second.shutdown()
-            reopened.close()
-            reopened.deleteLater()
         # The Desktop action launches the comparison and confirmation Workers.
         peer_path = tmp_path / "peer.json"
         project = Project.open(root)
@@ -203,6 +186,23 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         summary = json.loads(consensus.read_bytes())
         assert summary["decisions"][0]["decision"]["status"] == "rejected"
         assert summary["confirmation"]["adjudicator_id"] == str(adjudicator)
+        controller.shutdown()
+        assert window.close()
+        reopened = ProjectWindow("ru")
+        second = ProjectController(reopened)
+        try:
+            second.open_project(root)
+            _wait(reopened)
+            rerun = tmp_path / "reopened-training.zip"
+            second.export_review_dataset(updated, rerun, size=4, stride=4)
+            _wait(reopened)
+            with ZipFile(rerun) as bundle:
+                reopened_manifest = json.loads(bundle.read("manifest.json"))
+                assert reopened_manifest == manifest
+        finally:
+            second.shutdown()
+            reopened.close()
+            reopened.deleteLater()
         assert app is QApplication.instance()
     finally:
         controller.shutdown()
@@ -238,3 +238,90 @@ def test_switch_to_existing_snapshot_discards_new_attribution(tmp_path, monkeypa
     window.deleteLater()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     assert app
+
+
+def test_consensus_geometry_detail_shows_distinct_intermediate_vertices(
+    tmp_path, monkeypatch
+):
+    from PySide6.QtWidgets import QDialog, QPlainTextEdit, QTableWidget
+
+    from lineament_desktop.consensus_dialog import consensus_choices
+
+    app = QApplication.instance() or QApplication([])
+    view = ProjectWindow("en")
+    states = []
+    alternatives = [
+        {
+            "set_id": str(uuid4()),
+            "status": "accepted",
+            "feature_type": None,
+            "geometry_version": 1,
+            "field_check": False,
+            "geometry": [
+                (500000, 5500000),
+                (500001, 5500000 + offset),
+                (500002, 5500000),
+            ],
+        }
+        for offset in (0.000001, 0.000002)
+    ]
+    comparison = {
+        "sources": [{"reviewer_id": str(uuid4())}, {"reviewer_id": str(uuid4())}],
+        "rows": [{"candidate_id": 1, "disputed": True, "alternatives": alternatives}],
+    }
+
+    def inspect(dialog):
+        if (table := dialog.findChild(QTableWidget)) is not None:
+            table.cellDoubleClicked.emit(0, 1)
+            table.cellDoubleClicked.emit(0, 2)
+        else:
+            states.append(dialog.findChild(QPlainTextEdit).toPlainText())
+        return QDialog.DialogCode.Rejected
+
+    monkeypatch.setattr(QDialog, "exec", inspect)
+    try:
+        assert (
+            consensus_choices(
+                view, comparison, (tmp_path / "a.json", tmp_path / "b.json")
+            )
+            is None
+        )
+        assert ["2. 500001, 5500000.000001", "2. 500001, 5500000.000002"] == [
+            item.splitlines()[1] for item in states
+        ]
+        assert app is QApplication.instance()
+    finally:
+        view.close()
+        view.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_finishing_a_preview_during_shutdown_does_not_open_a_dialog(
+    monkeypatch, tmp_path
+):
+    from tempfile import TemporaryDirectory
+
+    app = QApplication.instance() or QApplication([])
+    view = ProjectWindow("en")
+    controller = ProjectController(view)
+    stage = TemporaryDirectory(dir=tmp_path)
+    staged = tmp_path / stage.name / "comparison.json"
+    staged.write_text("{}", encoding="utf-8")
+    controller._consensus_preview = stage, staged, ()
+    controller._closing = True
+
+    def unexpected(*args):
+        pytest.fail("A consensus dialog opened during shutdown")
+
+    import pytest
+
+    monkeypatch.setattr(presentation, "consensus_choices", unexpected)
+    try:
+        controller._finish_consensus_preview()
+        assert not staged.exists()
+        assert app is QApplication.instance()
+    finally:
+        controller.shutdown()
+        view.close()
+        view.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
