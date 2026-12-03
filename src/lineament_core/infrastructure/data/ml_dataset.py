@@ -4,16 +4,17 @@ from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
+from stat import S_ISREG
 import json
 import os
 
-from lineament_core.review import ReviewStatus
 from lineament_core.science.classical_forest import Example, train_forest
 from lineament_core.science.dataset_chips import plan_chips
 
 from ..execution import check_cancelled, copy_stream, digest_file, notify
 from ..gis.vector import read_candidate_lines
+from .dataset_export import _snapshot_labels
 from .manifest import encode, internal
 from .review_snapshot import encode_review_snapshot, import_review_snapshot
 
@@ -21,40 +22,13 @@ MAX_ARCHIVE_BYTES = 256 * 1024**2
 _MAX_MANIFEST_BYTES = 32 * 1024**2
 _MAX_MEMBER_BYTES = 16 * 1024**2
 _MAX_EXAMINED_PIXELS = 256_000_000
-_MASK_VALUE = {ReviewStatus.ACCEPTED: 1, ReviewStatus.REJECTED: 2}
+_MAX_MODEL_BYTES = 16 * 1024**2
 
 
 @dataclass(frozen=True, slots=True)
 class _Label:
     evidence: dict
     geometry: tuple
-
-
-def _labels(review, lines):
-    latest = {item.candidate_id: item for item in review.decisions}
-    versions = {
-        item.revision: item.geometry
-        for item in review.decisions
-        if item.geometry is not None
-    }
-    result = {}
-    for fid, item in latest.items():
-        if item.status not in _MASK_VALUE or item.needs_field_check:
-            continue
-        key = str(review.annotation_id(fid))
-        evidence = {
-            "annotation_id": key,
-            "candidate_id": fid,
-            "revision": item.revision,
-            "geometry_version": item.geometry_version,
-            "status": item.status.value,
-            "feature_type": item.feature_type,
-            "mask_value": _MASK_VALUE[item.status],
-        }
-        result[key] = _Label(
-            evidence, versions.get(item.geometry_version, lines[fid - 1][0])
-        )
-    return result
 
 
 def _member(archive, name, maximum):
@@ -152,14 +126,6 @@ def _dataset_rows(archive, project, review, snapshot_checksum, cancelled, progre
         or digest_file(path, cancelled) != binding.result_checksum
     ):
         raise ValueError("Candidate artifact changed during training read")
-    labels = _labels(review, segments)
-    references = manifest["annotations"]
-    if type(references) is not dict or any(
-        key not in labels or value != labels[key].evidence
-        for key, value in references.items()
-    ):
-        raise ValueError("Dataset references an unknown or inconsistent expert label")
-
     size = manifest["size"]
     plan = plan_chips(
         source_grid["width"],
@@ -171,6 +137,29 @@ def _dataset_rows(archive, project, review, snapshot_checksum, cancelled, progre
     transform = Affine(*source_grid["transform"])
     crs = CRS.from_wkt(crs_wkt)
     metres = crs.linear_units_factor[1]
+    groups, excluded = _snapshot_labels(review, segments, ~transform, plan)
+    labels = {
+        row["annotation_id"]: _Label(row, geometry["coordinates"])
+        for entries in groups.values()
+        for _, geometry, row in entries
+    }
+    territory = {
+        row["annotation_id"]: split
+        for split, entries in groups.items()
+        for _, _, row in entries
+    }
+    references = manifest["annotations"]
+    if (
+        manifest.get("excluded_candidate_ids") != excluded
+        or type(references) is not dict
+        or any(
+            key not in labels or value != labels[key].evidence
+            for key, value in references.items()
+        )
+    ):
+        raise ValueError(
+            "Dataset references an unknown, inconsistent or cross-territory expert label"
+        )
     declared, survived, checked_names = {}, {}, {"manifest.json"}
     used = set()
     work = 0
@@ -193,7 +182,10 @@ def _dataset_rows(archive, project, review, snapshot_checksum, cancelled, progre
         if len(set(ids)) != len(ids):
             raise ValueError("Dataset sample repeats an annotation")
         for key in ids:
-            if declared.setdefault(key, chip.split) != chip.split:
+            if (
+                territory[key] != chip.split
+                or declared.setdefault(key, chip.split) != chip.split
+            ):
                 raise ValueError("Dataset annotation leaks across split territories")
             used.add(key)
         work += len(ids) * size**2
@@ -255,15 +247,27 @@ def export_trained_forest(
     with TemporaryDirectory(dir=destination.parent) as temp:
         folder = Path(temp)
         copied = folder / "dataset.zip"
-        with Path(dataset_path).open("rb") as source, copied.open("xb") as target:
-            if os.fstat(source.fileno()).st_size > MAX_ARCHIVE_BYTES:
+        dataset_path = Path(dataset_path)
+        if not S_ISREG(dataset_path.stat().st_mode):
+            raise ValueError("Training dataset must be a regular file")
+        with dataset_path.open("rb") as source, copied.open("xb") as target:
+            info = os.fstat(source.fileno())
+            if not S_ISREG(info.st_mode) or info.st_size > MAX_ARCHIVE_BYTES:
                 raise ValueError("Training dataset exceeds the 256 MiB archive profile")
             copy_stream(source, target, cancelled, max_bytes=MAX_ARCHIVE_BYTES)
         dataset_checksum = digest_file(copied, cancelled)
         with ZipFile(copied) as archive:
             names = archive.namelist()
+            infos = archive.infolist()
             if len(names) > 20_001 or len(names) != len(set(names)):
                 raise ValueError("Too many or duplicate dataset archive members")
+            if sum(item.file_size for item in infos) > MAX_ARCHIVE_BYTES or any(
+                item.compress_type != ZIP_STORED or item.file_size != item.compress_size
+                for item in infos
+            ):
+                raise ValueError(
+                    "Training input requires a bounded uncompressed Dataset Builder ZIP"
+                )
             try:
                 rows, metres, plan = _dataset_rows(
                     archive,
@@ -290,6 +294,8 @@ def export_trained_forest(
             cancelled=cancelled,
             progress=progress,
         )
+        if not 0 < model.stat().st_size <= _MAX_MODEL_BYTES:
+            raise ValueError("Generated forest exceeds the 16 MiB model profile")
         report.update(
             dataset_checksum=dataset_checksum,
             annotation_snapshot_checksum=checksum,

@@ -3,7 +3,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 import pytest
@@ -64,7 +64,9 @@ def test_training_rejects_entirely_conflicting_geometry_in_final_mask():
         assert tuple(result) == expected
 
 
-def test_bound_project_dataset_forest_archive_and_forged_annotation(tmp_path):
+def test_bound_project_dataset_forest_archive_and_forged_annotation(
+    tmp_path, monkeypatch
+):
     affine = Affine(2, 0, 500000, 0, -2, 5500000)
     path = tmp_path / "striped-dem.tif"
     values = np.broadcast_to(((np.arange(128) // 8) % 2) * 100, (64, 128)).astype(
@@ -103,7 +105,7 @@ def test_bound_project_dataset_forest_archive_and_forged_annotation(tmp_path):
             },
         )
         source, count = review_source(project, UUID(result))
-        assert count >= 6
+        assert count >= 7
         when = datetime(2026, 12, 3, 10, tzinfo=timezone.utc)
         decisions = tuple(
             ReviewDecision(
@@ -116,6 +118,18 @@ def test_bound_project_dataset_forest_archive_and_forged_annotation(tmp_path):
                 geometry_reason="Synthetic identifiable field trace",
             )
             for i, x in enumerate((10.5, 16.5, 85.5, 91.5, 109.5, 118.5), 1)
+        )
+        decisions = (
+            *decisions,
+            ReviewDecision(
+                7,
+                ReviewStatus.ACCEPTED,
+                7,
+                7,
+                when,
+                geometry=(affine @ (15.5, 16.5), affine @ (115.5, 16.5)),
+                geometry_reason="Long trace deliberately crosses split territories",
+            ),
         )
         review = ReviewSet(
             uuid4(), uuid4(), "Training fixture", source, when, decisions
@@ -177,6 +191,46 @@ def test_bound_project_dataset_forest_archive_and_forged_annotation(tmp_path):
                 archive.writestr(name, raw)
         with pytest.raises(ValueError, match="unknown expert label"):
             export_trained_forest(project, forged, snapshot, tmp_path / "blocked.zip")
+        assert not (tmp_path / "blocked.zip").exists()
+        crossing = tmp_path / "crossing.zip"
+        overlap_id = str(review.annotation_id(7))
+        with ZipFile(dataset) as original, ZipFile(crossing, "w") as archive:
+            for name in original.namelist():
+                raw = original.read(name)
+                if name == "manifest.json":
+                    manifest = json.loads(raw)
+                    assert 7 in manifest["excluded_candidate_ids"]
+                    manifest["annotations"][overlap_id] = {
+                        "annotation_id": overlap_id,
+                        "candidate_id": 7,
+                        "revision": 7,
+                        "geometry_version": 7,
+                        "status": "accepted",
+                        "feature_type": None,
+                        "mask_value": 1,
+                    }
+                    manifest["samples"][0]["annotation_ids"].append(overlap_id)
+                    raw = encode(manifest)
+                archive.writestr(name, raw)
+        with pytest.raises(ValueError, match="cross-territory expert label"):
+            export_trained_forest(project, crossing, snapshot, tmp_path / "blocked.zip")
+        compressed = tmp_path / "compressed.zip"
+        with (
+            ZipFile(dataset) as original,
+            ZipFile(compressed, "w", ZIP_DEFLATED) as archive,
+        ):
+            for name in original.namelist():
+                archive.writestr(name, original.read(name))
+        with pytest.raises(ValueError, match="uncompressed"):
+            export_trained_forest(
+                project, compressed, snapshot, tmp_path / "blocked.zip"
+            )
+
+        from lineament_core.infrastructure.data import ml_dataset
+
+        monkeypatch.setattr(ml_dataset, "_MAX_MODEL_BYTES", 1)
+        with pytest.raises(ValueError, match="model profile"):
+            export_trained_forest(project, dataset, snapshot, tmp_path / "blocked.zip")
         assert not (tmp_path / "blocked.zip").exists()
     finally:
         project.close()

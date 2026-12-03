@@ -67,6 +67,7 @@ this bounded method. Do not infer geological validity from model scores.
 Choose **Train Random Forest** in Desktop, then a verified dataset ZIP,
 its original review JSON and the random seed. The local Worker revalidates
 the supplied artifacts and writes a new model ZIP. This development
-profile limits the compressed dataset archive to 256 MiB and the
-per-chip GeoTIFF member to 16 MiB. The model stores class metrics and
+profile accepts the stored (uncompressed) Dataset Builder ZIP only,
+up to 256 MiB in total, and a per-chip GeoTIFF member up to 16 MiB.
+The generated forest is capped at 16 MiB before publication. The model stores class metrics and
 the input digests. A fit without both classes in each split is refused.
