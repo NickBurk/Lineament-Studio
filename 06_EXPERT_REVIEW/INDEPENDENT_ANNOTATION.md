@@ -60,14 +60,19 @@ lists the latest explicit decision and effective geometry per candidate
 and per set. Keep missing entries visible as absence. Compare status,
 feature type, field-check and native geometry independently. Canonicalize
 whole line direction for equality only. Original geometry version zero
-resolves to the verified source geometry. Differing line vertices or
-statuses require explicit adjudication. Names, confidence and notes are
+resolves to the verified source geometry. Any mismatch in status, feature type, field-check flag, or line vertices
+requires adjudication. A unilateral decision or missing entry anywhere is
+a dispute and carries no negative vote. Names, confidence and notes are
 provenance and cannot cast a vote.
 
 Create a separate versioned consensus artifact only after the user
-confirms the exact preview digest. For each disputed candidate, require
-a chosen source set with an existing decision or an explicit unresolved
-choice. Agreed candidates still require confirmation of the preview.
+confirms the exact preview and adjudication digest. The preview digest
+binds the publication, annotation schema, ordered exact source digests
+and revisions, and alternatives. For each disputed candidate require a
+chosen source set with an existing decision or an explicit unresolved
+choice, with reasons. Bind every choice and its reason to the confirmation
+digest. If the source changes, rebuild the preview and obtain new
+confirmation. Agreed candidates still require confirmation of the preview.
 Record the adjudicator UUID, UTC time, every source set/revision/digest,
 the alternatives and the adjudication rationale. Preserve source files
 and reject overwriting any destination. An agreement is an expert
