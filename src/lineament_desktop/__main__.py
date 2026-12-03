@@ -17,6 +17,11 @@ def main(argv=None):
         finally:
             sys.argv = previous
 
+    if arguments and arguments[0] == "--qgis-process":
+        from lineament_core.qgis_bridge import main as qgis_main
+
+        return int(qgis_main(arguments[1:]))
+
     if arguments and arguments[0] == "--smoke-desktop":
         from ._smoke import main as smoke_main
 

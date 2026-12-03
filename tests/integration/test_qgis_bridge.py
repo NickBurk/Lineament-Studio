@@ -1,0 +1,83 @@
+import subprocess
+import sys
+from uuid import uuid4
+
+import numpy as np
+import rasterio
+from rasterio.crs import CRS
+from rasterio.transform import Affine
+
+from lineament_core.infrastructure.gis.vector import read_candidate_lines
+from lineament_core.wire import Cancel, decode_event, encode_command
+
+
+def test_qgis_bridge_publishes_only_completed_new_native_result(tmp_path):
+    source = tmp_path / "dem.tif"
+    output = tmp_path / "candidate.gpkg"
+    data = np.zeros((80, 64), dtype="int16")
+    data[:, 32:] = 200
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=64,
+        height=80,
+        count=1,
+        dtype="int16",
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as layer:
+        layer.write(data, 1)
+        layer.set_band_unit(1, "m")
+
+    def bridge(job, payload=b""):
+        return subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "lineament_desktop",
+                "--qgis-process",
+                "--version",
+                "1",
+                "--job-id",
+                str(job),
+                "--mode",
+                "SINGLE",
+                "--dem",
+                str(source),
+                "--output",
+                str(output),
+            ],
+            input=payload,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+
+    cancelled_job = uuid4()
+    stopped = bridge(cancelled_job, encode_command(Cancel(cancelled_job)))
+    assert stopped.returncode == 3, stopped.stderr.decode(errors="replace")
+    stopped_events = [
+        decode_event(line) for line in stopped.stdout.splitlines(keepends=True)
+    ]
+    assert [item.kind.value for item in stopped_events] == [
+        "started",
+        "cancel_requested",
+        "cancelled",
+    ]
+    assert not output.exists()
+    job = uuid4()
+    finished = bridge(job)
+    assert finished.returncode == 0, finished.stderr.decode(errors="replace")
+    events = [decode_event(line) for line in finished.stdout.splitlines(keepends=True)]
+    assert [item.kind.value for item in events][-3:] == [
+        "commit_started",
+        "artifact_created",
+        "completed",
+    ]
+    assert all(item.job_id == job for item in events)
+    crs, segments = read_candidate_lines(output)
+    assert CRS.from_wkt(crs).to_epsg() == 32633 and segments
+    existing = output.read_bytes()
+    assert bridge(uuid4()).returncode != 0
+    assert output.read_bytes() == existing

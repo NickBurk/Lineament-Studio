@@ -64,7 +64,7 @@ Implementation/test evidence заполняются только по факти
 | UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
 | UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
 | BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | batch integration |
-| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | clean QGIS execution |
+| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | partial: isolated SINGLE Processing provider, clean-profile Linux QGIS 3.40.6 and native GeoPackage; Windows, Modeler, Batch and Ensemble pending |
 | GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test |
 | EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip |
 | REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | Report fixture |
