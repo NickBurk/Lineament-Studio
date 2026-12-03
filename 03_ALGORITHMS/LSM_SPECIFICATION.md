@@ -93,3 +93,50 @@ coverage. The ZIP contains `LSM_DEM.tif`, `LSM_DISAGREEMENT.tif`, normalized
 component TIFFs in 0–100 units, and metadata with run and radius evidence.
 Explicit sigma and cutoff are in metres. The source window is at most one
 million source-grid cells. This profile does not satisfy full LSM acceptance.
+
+## Four-component bounded profile 1.1.0
+
+Proposed for focused scientific review. Keep the 1.0 D/S export by default.
+The full profile uses the same fixed current source snapshot, projected CRS,
+physical units, band and common footprint, at most 1,000,000 cells. For I
+and M use only the one-pixel interior of this footprint and mark its border
+NoData. Require an all-valid DEM footprint for the current Canny profile.
+Resolve the vertical unit through the same declaration and conversion check
+as Slope. Apply band scale and offset once before derivatives.
+
+For I render the eight PRE-002 azimuths separately with the existing Horn
+Lambertian kernel, using altitude 45° and z-factor 1. Convert each bounded
+[0,1] intensity to 8-bit by nearest-even rounding of 255 times intensity.
+Keep the fixed conversion across all directions. Use the existing
+Canny/Hough percentile profile with sigma 1 px, low/high 25/75,
+rho 1 px, theta π/180, votes 20, minimum length 20 px, maximum gap 2 px.
+Record the resolved Canny evidence per direction and one common Hough
+setting. Translate affine origin by (1,1) before projecting segment
+centres. Use the shared finite-segment support kernel, retaining completed
+empty directions as zero. Each direction contributes equally and temporary
+buffers may be reused after processing a direction.
+
+For M use the mean of two separately normalized terms. Transform Horn slope
+degrees to sin(slope), a dimensionless first-order term bounded in [0,1].
+Normalize the absolute physical terrain Laplacian in inverse metres by its
+95th percentile, with NumPy's linear quantile over the valid footprint.
+Clip to [0,1]. A zero percentile means the Laplacian term contributes zero
+everywhere, including sparse spikes, and must be recorded explicitly.
+This second-order term keeps sign separately in the established terrain
+product. Equal internal weights are a reproducible development choice.
+The slope term can be uniform on an inclined plane and the M group is
+contextual terrain support. Neither group is an independent proof of a
+lineament. Do not mix directional Canny runs into detector-family D.
+D and S keep their existing eligible denominators and provenance.
+
+Record formula/version, source units and checksums, azimuths, resolved
+thresholds, quantile and zero policy, all active group weights and maps.
+Use the same masked Float32 0–100 output and disagreement range, with
+the 1.1 metadata version. Assert exact masks and grid transforms, scalar
+M tolerance `≤ 1e-6` in normalized units on synthetic surfaces, and compare
+directional support against a scalar finite-segment oracle with fixed
+generated line evidence. Test zero surface, pitched plane, nonzero
+quadratic curvature, rotated affine, separate feet/metres conversion,
+duplicate/empty directional cases, all four outputs and legacy archive.
+One-off NumPy/OpenCV platform tolerance and OQ-06/OQ-07 scientific
+calibration remain separate evidence.
