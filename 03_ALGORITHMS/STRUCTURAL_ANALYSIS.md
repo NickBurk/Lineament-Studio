@@ -61,3 +61,33 @@ preserves run and source evidence and reports per-segment geometry/rank
 as CSV and rose-bin counts, lengths and axial summary as JSON. This cohort
 includes repeated detections. Density, potential nodes and visual rose
 rendering remain separate requirements.
+
+## Bounded intersection and convergence profile
+
+Candidate for scientific review. Find finite segment intersections in the
+original projected CRS. Exclude collinear and geometrically parallel pairs
+from node evidence. Require an explicit minimum acute axial angle to reduce
+unstable intersections of nearly parallel segments. For nonintersecting
+pairs, emit a convergence point at the midpoint of the closest finite
+points only when their physical distance is within a user-provided
+tolerance. Zero convergence tolerance disables near misses. Do not extend
+segment endpoints. In two dimensions the closest points of distinct
+nonintersecting nonparallel segments include at least one endpoint.
+
+Sort pair evidence by location and immutable (result UUID, FID) identity.
+Group nearby evidence only when every pair of evidence locations is within
+the explicit merge radius, inclusive. Use the first eligible group in the
+stable order, so a sequence of close neighbours cannot merge distant
+points by transitivity. Report the first observed evidence location as
+the representative, the distinct line IDs and count, min/max acute
+intersection angles, separation and evidence type. A group with at least
+three distinct lines also has junction evidence. Keep projected coordinates
+for metric analysis. A WGS84 GeoJSON export is an interchange representation.
+LSM support is absent unless explicitly available on an aligned verified
+grid. Potential geometric nodes require independent geological
+interpretation. Bound input lines, pair events and clustering work.
+
+Validate crossing and endpoint contact, collinear overlap, disjoint
+near misses, shallow-angle rejection, three-way junction, input reversal,
+nontransitive grouping, translated projected coordinates, feet-to-metre
+equivalence and output projection. Record tolerances and generating runs.
