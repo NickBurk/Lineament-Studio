@@ -139,7 +139,10 @@ product. Equal internal weights are a reproducible development choice.
 The slope term can be uniform on an inclined plane and the M group is
 contextual terrain support. Neither group is an independent proof of a
 lineament. Do not mix directional Canny runs into detector-family D.
-D and S keep their existing eligible denominators and provenance.
+D and S keep their existing eligible denominators and provenance. Full
+export rejects fewer than two distinct eligible detector families or two
+scale factors. A lone family or factor cannot demonstrate agreement or
+persistence. The legacy 1.0 D/S development export stays available.
 
 Record formula/version, source units and checksums, azimuths, resolved
 thresholds, quantile and zero policy, all active group weights and maps.

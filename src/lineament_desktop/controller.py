@@ -229,6 +229,7 @@ class ProjectController(QObject):
             destination,
             sigma_m=sigma,
             cutoff_m=cutoff,
+            full=self.window.support_full.isChecked(),
         )
         self._poll.start()
 
