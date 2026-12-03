@@ -13,7 +13,11 @@ from uuid import UUID
 from .application import AlgorithmRegistry, Job
 from .diagnostics import ContractError, ErrorCode
 from .domain import ArtifactRef, JobResult
-from .infrastructure.data.exchange_jobs import DATASET_EXPORT, EXCHANGES
+from .infrastructure.data.exchange_jobs import (
+    DATASET_EXPORT,
+    EXCHANGES,
+    SCIENTIFIC_REPORT,
+)
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
@@ -219,6 +223,7 @@ def serve(
         else:
             if (
                 exchange_target is None
+                or (exchange is SCIENTIFIC_REPORT and review_snapshot is not None)
                 or exchange is DATASET_EXPORT
                 and review_snapshot is None
             ):
@@ -346,6 +351,19 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is SCIENTIFIC_REPORT:
+            from .science.report import export_scientific_report
+
+            export_scientific_report(
+                project_root,
+                str(job.inputs["source"].id),
+                exchange_target,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "scientific_report")
         else:
             from .infrastructure.data.review_snapshot import record_review_snapshot
 

@@ -29,4 +29,15 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
-EXCHANGES = {item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT)}
+SCIENTIFIC_REPORT = AlgorithmDescriptor(
+    AlgorithmRef("export_scientific_report", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"scientific_report"}),
+    {"language": Parameter(ParameterType.STRING, default="ru")},
+    supports_progress=True,
+    supports_cancellation=True,
+)
+EXCHANGES = {
+    item.algorithm.id: item
+    for item in (REVIEW_EXPORT, DATASET_EXPORT, SCIENTIFIC_REPORT)
+}

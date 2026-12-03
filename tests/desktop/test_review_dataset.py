@@ -1,6 +1,8 @@
 """Exercise user-facing review and dataset export over a published GeoPackage."""
 
+import base64
 import json
+import re
 from uuid import uuid4
 from zipfile import ZipFile
 
@@ -137,6 +139,26 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             assert {item["status"] for item in manifest["annotations"].values()} == {
                 "accepted"
             }
+        report = tmp_path / "report.html"
+        assert window.actions["scientific_report"].isEnabled()
+        controller.export_scientific_report(report)
+        _wait(window)
+        assert window.statusBar().currentMessage() == "Файл сохранён"
+        content = report.read_text(encoding="utf-8")
+        assert "Научный отчёт Lineament Studio" in content
+        assert "&quot;canny&quot;" in content and "&quot;thresholds&quot;" in content
+        assert "Осевая ориентация" in content
+        import cv2
+
+        encoded = re.search(r'data:image/png;base64,([^"]+)', content).group(1)
+        image = cv2.imdecode(
+            np.frombuffer(base64.b64decode(encoded), dtype="uint8"), cv2.IMREAD_COLOR
+        )
+        assert image.shape == (64, 64, 3)
+        rows, columns = np.nonzero(image[..., 0] > image[..., 2] + 30.0)
+        assert len(rows) >= 40 and np.all((24 <= columns) & (columns <= 28))
+        assert window.actions["scientific_report"].isEnabled()
+        assert len(controller.snapshot["results"]) == 1
         controller.shutdown()
         assert window.close()
         reopened = ProjectWindow("ru")

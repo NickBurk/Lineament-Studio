@@ -18,6 +18,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     REVIEW_EXPORT,
+    SCIENTIFIC_REPORT,
 )
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
@@ -96,6 +97,7 @@ class ProjectController(QObject):
         window.statistics_requested.connect(self._statistics_dialog)
         window.review_requested.connect(self._review_dialog)
         window.dataset_requested.connect(self._dataset_dialog)
+        window.report_requested.connect(self._report_dialog)
         window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
         window.set_controller_ready(True)
@@ -316,12 +318,43 @@ class ProjectController(QObject):
             review,
         )
 
-    def _run_exchange(self, algorithm, parameters, destination, review):
+    def export_scientific_report(self, destination):
+        source = self.window.dem.currentData()
+        if (
+            self.root is None
+            or self.window._busy
+            or self._process is not None
+            or not source
+            or not self.window.ensemble_available
+        ):
+            raise ValueError(self.window.text["scientific_report"])
+        self._run_exchange(
+            SCIENTIFIC_REPORT.algorithm,
+            {"language": self.window.language},
+            destination,
+            None,
+            inputs={"source": SourceAssetRef(UUID(source))},
+        )
+
+    def _report_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["scientific_report"],
+            "",
+            "HTML (*.html)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_scientific_report(
+                path if path.lower().endswith(".html") else path + ".html"
+            )
+
+    def _run_exchange(self, algorithm, parameters, destination, review, *, inputs=None):
         job = Job(
             uuid4(),
             ProjectRef(UUID(self.snapshot["project_id"])),
             algorithm,
-            {},
+            inputs or {},
             parameters,
             "standard",
         )

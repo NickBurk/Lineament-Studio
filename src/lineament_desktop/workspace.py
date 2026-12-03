@@ -34,6 +34,7 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "scientific_report": "Export scientific report",
         "review_snapshot": "Save expert decision",
         "review_previous": "Open review snapshot",
         "review_title": "New set title",
@@ -120,6 +121,7 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "scientific_report": "Экспорт научного отчёта",
         "review_snapshot": "Сохранить экспертное решение",
         "review_previous": "Открыть снимок разметки",
         "review_title": "Название нового набора",
@@ -234,9 +236,11 @@ class ProjectWindow(QMainWindow):
     statistics_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    report_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
+        self.language = language
         self.text = _TEXT[language]
         self.project: ProjectRef | None = None
         self._controller_ready = False
@@ -261,6 +265,7 @@ class ProjectWindow(QMainWindow):
             ("statistics", self.statistics_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("scientific_report", self.report_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -503,6 +508,7 @@ class ProjectWindow(QMainWindow):
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["scientific_report"].setEnabled(ready and self.ensemble_available)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
         self.ensemble_distance.setEnabled(ready and self.ensemble_available)
