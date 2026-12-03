@@ -14,6 +14,11 @@ from lineament_core.application import Job
 from lineament_core.science import curvature, lrm, tpi
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
+from lineament_core.infrastructure.data.exchange_jobs import (
+    DATASET_EXPORT,
+    EXCHANGES,
+    REVIEW_EXPORT,
+)
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
     DETECTORS,
@@ -35,6 +40,7 @@ from lineament_core.science.slope import VERSION as SLOPE_VERSION
 from lineament_core.wire import Cancel, encode_command
 
 from .map_canvas import MapCanvas, RasterLayer
+from .review_dialog import ReviewEntry, chip_settings, review_entry
 from .workspace import LayerDisplay, ProjectWindow
 
 
@@ -88,6 +94,8 @@ class ProjectController(QObject):
         window.ensemble_requested.connect(self._ensemble_dialog)
         window.support_requested.connect(self._support_dialog)
         window.statistics_requested.connect(self._statistics_dialog)
+        window.review_requested.connect(self._review_dialog)
+        window.dataset_requested.connect(self._dataset_dialog)
         window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
         window.set_controller_ready(True)
@@ -283,6 +291,85 @@ class ProjectController(QObject):
                 path if path.lower().endswith(".zip") else path + ".zip"
             )
 
+    def save_review(self, entry: ReviewEntry, destination):
+        result_id = self._selected_vector()
+        if result_id is None or self.window._busy or self._process is not None:
+            raise ValueError(self.window.text["review_snapshot"])
+        params = {
+            "result_id": result_id,
+            "candidate_id": entry.candidate_id,
+            "status": entry.status.value,
+            "title": entry.title,
+            "reviewer_id": entry.reviewer_id,
+            "notes": entry.notes,
+            "field_check": entry.field_check,
+        }
+        self._run_exchange(REVIEW_EXPORT.algorithm, params, destination, entry.previous)
+
+    def export_review_dataset(self, review, destination, *, size=256, stride=128):
+        if self.root is None or self.window._busy or self._process is not None:
+            raise ValueError(self.window.text["dataset_export"])
+        self._run_exchange(
+            DATASET_EXPORT.algorithm,
+            {"size": size, "stride": stride},
+            destination,
+            review,
+        )
+
+    def _run_exchange(self, algorithm, parameters, destination, review):
+        job = Job(
+            uuid4(),
+            ProjectRef(UUID(self.snapshot["project_id"])),
+            algorithm,
+            {},
+            parameters,
+            "standard",
+        )
+        flags = ["--exchange-target", str(Path(destination).absolute())]
+        if review is not None:
+            flags.extend(("--review-snapshot", str(Path(review).absolute())))
+        self._start_job(job, exchange_args=flags)
+
+    def _review_dialog(self):
+        entry = review_entry(self.window)
+        if entry is None:
+            return
+        if entry.previous is None and not entry.title:
+            self.window.show_problem(self.window.text["review_title_required"])
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["review_snapshot"],
+            "",
+            "JSON (*.json)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.save_review(
+                entry, path if path.lower().endswith(".json") else path + ".json"
+            )
+
+    def _dataset_dialog(self):
+        source, _ = QFileDialog.getOpenFileName(
+            self.window, self.window.text["review_previous"], "", "JSON (*.json)"
+        )
+        if not source or (settings := chip_settings(self.window)) is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["dataset_export"],
+            "",
+            "ZIP (*.zip)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_review_dataset(
+                source,
+                path if path.lower().endswith(".zip") else path + ".zip",
+                size=settings[0],
+                stride=settings[1],
+            )
+
     def _layer_changed(self, item, column):
         index = self.window.layers.indexOfTopLevelItem(item)
         if index >= 0 and index < len(self.map._layers):
@@ -468,6 +555,9 @@ class ProjectController(QObject):
             parameters,
             "standard",
         )
+        self._start_job(job)
+
+    def _start_job(self, job: Job, *, exchange_args=()):
         self._lifecycle = JobLifecycle(job)
         self._job = job
         self._buffer.clear()
@@ -479,7 +569,7 @@ class ProjectController(QObject):
         process.finished.connect(self._process_finished)
         program, *args = self._worker_command
         process.setProgram(str(program))
-        process.setArguments([*map(str, args), str(self.root)])
+        process.setArguments([*map(str, args), str(self.root), *exchange_args])
         self.window.show_busy(self.window.text["starting_worker"])
         process.start()
 
@@ -538,7 +628,12 @@ class ProjectController(QObject):
             self._lifecycle.finish(returncode)
             self.window.show_job(self._lifecycle, process_exited=True)
             if self._lifecycle.result is not None:
-                self._start("open", self.root)
+                if self._job.algorithm.id in EXCHANGES:
+                    self.window.statusBar().showMessage(
+                        self.window.text["artifact_saved"]
+                    )
+                else:
+                    self._start("open", self.root)
         except Exception as exc:
             self.window.show_transport_failure(str(exc), process_exited=True)
 

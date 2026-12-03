@@ -34,6 +34,23 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "review_snapshot": "Save expert decision",
+        "review_previous": "Open review snapshot",
+        "review_title": "New set title",
+        "review_author": "Reviewer UUID (optional)",
+        "review_fid": "Candidate FID",
+        "review_status": "Decision",
+        "review_notes": "Notes",
+        "review_field": "Needs field check",
+        "review_pending": "Pending",
+        "review_accepted": "Accepted",
+        "review_rejected": "Rejected",
+        "review_uncertain": "Uncertain",
+        "review_title_required": "Enter a title for the new review set.",
+        "dataset_export": "Export training dataset",
+        "dataset_size": "Chip size (pixels)",
+        "dataset_stride": "Stride (pixels)",
+        "artifact_saved": "Artifact saved",
         "new": "New project",
         "open": "Open project",
         "import": "Import DEM",
@@ -103,6 +120,23 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "review_snapshot": "Сохранить экспертное решение",
+        "review_previous": "Открыть снимок разметки",
+        "review_title": "Название нового набора",
+        "review_author": "UUID эксперта (необязательно)",
+        "review_fid": "FID кандидата",
+        "review_status": "Решение",
+        "review_notes": "Заметки",
+        "review_field": "Нужна полевая проверка",
+        "review_pending": "Ожидает проверки",
+        "review_accepted": "Принят",
+        "review_rejected": "Отклонён",
+        "review_uncertain": "Неопределён",
+        "review_title_required": "Введите название нового набора разметки.",
+        "dataset_export": "Экспорт обучающего набора",
+        "dataset_size": "Размер чипа (пиксели)",
+        "dataset_stride": "Шаг (пиксели)",
+        "artifact_saved": "Файл сохранён",
         "new": "Новый проект",
         "open": "Открыть проект",
         "import": "Импорт DEM",
@@ -198,6 +232,8 @@ class ProjectWindow(QMainWindow):
     ensemble_requested = Signal()
     support_requested = Signal()
     statistics_requested = Signal()
+    review_requested = Signal()
+    dataset_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -223,6 +259,8 @@ class ProjectWindow(QMainWindow):
             ("ensemble", self.ensemble_requested),
             ("support", self.support_requested),
             ("statistics", self.statistics_requested),
+            ("review_snapshot", self.review_requested),
+            ("dataset_export", self.dataset_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -463,6 +501,8 @@ class ProjectWindow(QMainWindow):
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
         self.actions["support"].setEnabled(ready and self.ensemble_available)
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
+        self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
+        self.actions["dataset_export"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
         self.ensemble_distance.setEnabled(ready and self.ensemble_available)
