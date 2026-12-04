@@ -33,10 +33,13 @@ $numericVersion = [version]::new(
 $versionMatch = [regex]::Match($displayVersion, '(?<!\d)\d+\.\d+(?:\.\d+)?')
 if ($versionMatch.Success) {
     $declaredVersion = [version]$versionMatch.Value
-    if ($declaredVersion -gt $numericVersion) { $numericVersion = $declaredVersion }
+    if ($declaredVersion.Build -eq -1) {
+        $declaredVersion = [version]::new($declaredVersion.Major, $declaredVersion.Minor, 0)
+    }
+    $numericVersion = $declaredVersion
 }
-if ($numericVersion -lt [version]'6.3.0') {
-    throw "Inno Setup 6.3 or later is required for x64compatible. Found product '$displayVersion', file '$($compilerInfo.FileVersion)'."
+if ($numericVersion -lt [version]'6.3.0' -or $numericVersion.Major -ne 6) {
+    throw "Inno Setup 6.3 or later within major version 6 is required. Found product '$displayVersion', file '$($compilerInfo.FileVersion)'."
 }
 
 $destinationPath = [IO.Path]::GetFullPath($Destination)
