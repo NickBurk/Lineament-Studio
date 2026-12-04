@@ -4,86 +4,93 @@
 Implementation/test evidence заполняются только по фактическим результатам.
 Статус реализации определяется словарём ниже; проектный приёмочный тест в нормативном каталоге не является evidence.
 
-| Requirement ID | Спецификация | Модуль | Приоритет | Приёмочный тест |
-|---|---|---|---:|---|
-| PROJ-001 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E |
-| PROJ-002 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E |
-| PROJ-003 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
-| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
-| PROJ-008 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
-| PROJ-005 | DATA_MODEL | catalog.jobs/events | P1 | журнал эксперимента и событий, сохранение связей |
-| PROJ-006 | METADATA_SCHEMA | project manifest | P0 | Project manifest schema |
-| PROJ-007 | METADATA_SCHEMA | project manifest | P1 | Project schema migration |
-| DATA-001 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
-| DATA-002 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
-| DATA-008 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
-| DATA-009 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
-| DATA-003 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Raster import integration |
-| DATA-004 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Vector import integration |
-| DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged |
-| DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
-| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
-| DATA-007 | PERFORMANCE_REQUIREMENTS | data.windowed | P0 | large-raster benchmark |
-| PRE-001 | DEM_PROCESSING | preprocessing | P0 | analytic surface fixtures |
-| PRE-002 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
-| PRE-003 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
-| DET-001 | DETECTION_ENGINE | detection.canny/log | P0 | synthetic edge/step/impulse |
-| DET-002 | DETECTION_ENGINE | detection.canny/log | P0 | synthetic edge/step/impulse |
-| DET-003 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures |
-| DET-004 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures |
-| DET-005 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures |
-| DET-006 | CORE_ARCHITECTURE | algorithm registry | P2 | adapter version/parameter contract |
-| POST-001 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
-| POST-002 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
-| POST-003 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
-| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; pre-run duration estimate and regional acceptance pending |
-| ENS-002 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests |
-| MSC-001 | MULTISCALE_ANALYSIS | multiscale | P0 | resolution/matching tests |
-| LSM-001 | LSM_SPECIFICATION | support | P0 | partial: bounded I/D/S/M archive on a common projected grid, independent calibration and regional validation pending |
-| LSM-002 | LSM_SPECIFICATION | support | P1 | range/NoData/ablation |
-| STR-001 | STRUCTURAL_ANALYSIS | structural | P0 | geometry/circular/density tests |
-| STR-002 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
-| STR-003 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
-| STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
-| RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation |
-| RANK-002 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
-| RANK-003 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
-| REV-001 | INDEPENDENT_ANNOTATION | review | P1 | partial: detached snapshots with immutable revisions, project/result binding, import and comparison. Desktop can record detached decisions; in-project catalog and full Review Studio pending. |
-| REV-002 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| REV-003 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| REV-004 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| REV-005 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| REV-006 | INDEPENDENT_ANNOTATION | review | P1 | partial: Desktop/Worker preview and confirmed separate consensus with exact snapshot digests; production catalog pending |
-| DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot; full Dataset Builder UI pending |
-| DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending |
-| DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip |
-| ML-001 | ML_ENGINE | ml | P1 | train/evaluate/version |
-| ML-002 | ML_ENGINE | ml | P1 | train/evaluate/version |
-| UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
-| UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
-| UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
-| UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
-| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | partial: Desktop serial batch over project DEMs, shared algorithm options, progress, stop-on-failure and commit-safe cancellation |
-| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | clean QGIS execution |
-| GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test |
-| EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip |
-| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | Report fixture |
-| NFR-REL-001 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
-| NFR-REL-002 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
-| NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection |
-| NFR-DATA-002 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection |
-| NFR-PERF-001 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency |
-| NFR-PERF-002 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency |
-| NFR-PERF-003 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency |
-| NFR-REPRO-001 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability |
-| NFR-REPRO-002 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability |
-| NFR-COMP-001 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility |
-| NFR-COMP-002 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility |
-| NFR-UX-001 | UI_UX_SPECIFICATION | desktop | — | error states, keyboard/focus inspection |
-| NFR-UX-002 | UI_UX_SPECIFICATION | desktop | — | error states, keyboard/focus inspection |
-| NFR-OFF-001 | MASTER_TZ / NON_FUNCTIONAL_REQUIREMENTS | core/adapters | — | network-disabled E2E |
-| NFR-SEC-001 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures |
-| NFR-SEC-002 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures |
+Актуальный статус относится к текущему интеграционному профилю. Матрица
+содержит 62 функциональных и 16 нефункциональных требований. Принятые
+профили и ограничения описаны в существующих разделах evidence ниже и
+в [журнале интеграции](https://github.com/NickBurk/Lineament-Studio/pull/15).
+Результаты открытых PR засчитываются как работа в процессе до их
+принятия и точной проверки интеграционного SHA.
+
+| Requirement ID | Спецификация | Модуль | Приоритет | Приёмочный тест | Текущий статус |
+|---|---|---|---:|---|---|
+| PROJ-001 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PROJ-002 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PROJ-003 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink | `IN_PROGRESS` |
+| PROJ-008 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PROJ-005 | DATA_MODEL | catalog.jobs/events | P1 | журнал эксперимента и событий, сохранение связей | `IN_PROGRESS` |
+| PROJ-006 | METADATA_SCHEMA | project manifest | P0 | Project manifest schema | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PROJ-007 | METADATA_SCHEMA | project manifest | P1 | Project schema migration | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-001 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-002 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-008 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-009 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-003 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Raster import integration | `NOT_STARTED` |
+| DATA-004 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Vector import integration | `IN_PROGRESS` |
+| DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance | `IN_PROGRESS` |
+| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance | `IN_PROGRESS` |
+| DATA-007 | PERFORMANCE_REQUIREMENTS | data.windowed | P0 | large-raster benchmark | `IN_PROGRESS` |
+| PRE-001 | DEM_PROCESSING | preprocessing | P0 | analytic surface fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PRE-002 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PRE-003 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-001 | DETECTION_ENGINE | detection.canny/log | P0 | synthetic edge/step/impulse | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-002 | DETECTION_ENGINE | detection.canny/log | P0 | synthetic edge/step/impulse | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-003 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-004 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-005 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-006 | CORE_ARCHITECTURE | algorithm registry | P2 | adapter version/parameter contract | `IN_PROGRESS` |
+| POST-001 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| POST-002 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| POST-003 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; pre-run duration estimate and regional acceptance pending | `IN_PROGRESS` |
+| ENS-002 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| MSC-001 | MULTISCALE_ANALYSIS | multiscale | P0 | resolution/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| LSM-001 | LSM_SPECIFICATION | support | P0 | partial: bounded I/D/S/M archive on a common projected grid, independent calibration and regional validation pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| LSM-002 | LSM_SPECIFICATION | support | P1 | range/NoData/ablation | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| STR-001 | STRUCTURAL_ANALYSIS | structural | P0 | geometry/circular/density tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| STR-002 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| STR-003 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests | `IN_PROGRESS` |
+| STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests | `IN_PROGRESS` |
+| RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| RANK-002 | RANKING_SYSTEM | ranking | P1 | profile/geological separation | `IN_PROGRESS` |
+| RANK-003 | RANKING_SYSTEM | ranking | P1 | profile/geological separation | `IN_PROGRESS` |
+| REV-001 | INDEPENDENT_ANNOTATION | review | P1 | partial: detached snapshots with immutable revisions, project/result binding, import and comparison. Desktop can record detached decisions; in-project catalog and full Review Studio pending. | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REV-002 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REV-003 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REV-004 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REV-005 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REV-006 | INDEPENDENT_ANNOTATION | review | P1 | partial: Desktop/Worker preview and confirmed separate consensus with exact snapshot digests; production catalog pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot; full Dataset Builder UI pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| ML-001 | ML_ENGINE | ml | P1 | train/evaluate/version | `IN_PROGRESS` |
+| ML-002 | ML_ENGINE | ml | P1 | train/evaluate/version | `IN_PROGRESS` |
+| UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility | `IN_PROGRESS` |
+| UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |
+| UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |
+| UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility | `IN_PROGRESS` |
+| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | partial: Desktop serial batch over project DEMs, shared algorithm options, progress, stop-on-failure and commit-safe cancellation | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | clean QGIS execution | `IN_PROGRESS` |
+| GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test | `NOT_STARTED` |
+| EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | Report fixture | `IN_PROGRESS` |
+| NFR-REL-001 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-REL-002 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-DATA-002 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-PERF-001 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
+| NFR-PERF-002 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
+| NFR-PERF-003 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
+| NFR-REPRO-001 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-REPRO-002 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-COMP-001 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-COMP-002 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility | `IN_PROGRESS` |
+| NFR-UX-001 | UI_UX_SPECIFICATION | desktop | — | error states, keyboard/focus inspection | `IN_PROGRESS` |
+| NFR-UX-002 | UI_UX_SPECIFICATION | desktop | — | error states, keyboard/focus inspection | `IN_PROGRESS` |
+| NFR-OFF-001 | MASTER_TZ / NON_FUNCTIONAL_REQUIREMENTS | core/adapters | — | network-disabled E2E | `IN_PROGRESS` |
+| NFR-SEC-001 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures | `IN_PROGRESS` |
+| NFR-SEC-002 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
 
 `—` в колонке приоритета NFR означает, что нормативный каталог не присваивает priority.
 [OQ-33](OPEN_QUESTIONS.md)
@@ -121,13 +128,12 @@ The wheel and contract results are recorded in the [Phase 1 report](../docs/PHAS
 
 ## Правило завершения
 Ни одно требование не считается завершённым, пока не указаны implementation reference, test
-reference, status и evidence. Статусы: `NOT_STARTED` — работы нет; `IN_PROGRESS` — часть требования реализуется или проверена;
-`IMPLEMENTED_UNVERIFIED` — заявленная реализация не имеет выполненной проверки;
-`VERIFIED_IN_SUPPORTED_PROFILE` — реализованный объём прошёл проверки в документированном
-ограниченном development profile, но полное продуктовое требование не принято;
-`VERIFIED` — полностью принято всё нормативное требование; `BLOCKED` — продолжение
-зависит от открытого решения или внешнего условия; `DEFERRED` — явно перенесено.
-Изменение требования обновляет матрицу. Ни одна строка ниже не имеет статуса `VERIFIED`.
+reference, status и evidence. Текущая матрица использует четыре статуса. `NOT_STARTED` означает отсутствие
+реализации, `IN_PROGRESS` означает незавершённую разработку или проверку,
+`VERIFIED_IN_SUPPORTED_PROFILE` означает подтверждённый ограниченный
+профиль, а `VERIFIED` означает полную приёмку нормативного требования.
+Исторические разделы сохраняют свои первоначальные термины и результаты.
+Изменение требования обновляет матрицу.
 
 ## Phase 2–3 vertical slice evidence
 
