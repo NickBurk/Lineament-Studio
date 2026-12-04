@@ -24,6 +24,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     REVIEW_EXPORT,
+    STANDARD_ENSEMBLE,
 )
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
@@ -37,6 +38,7 @@ from lineament_core.science.detection import (
 from lineament_core.science.statistics import export_project_statistics
 from lineament_core.science.support_map import export_project_support
 from lineament_core.science.ensemble import export_project_ensemble
+from lineament_core.science.ensemble_standard import ensemble_plan
 from lineament_core.science.hillshade import (
     MULTIDIRECTIONAL_ID,
     MULTIDIRECTIONAL_VERSION,
@@ -108,6 +110,7 @@ class ProjectController(QObject):
         window.batch_requested.connect(self._batch_from_view)
         window.export_requested.connect(self._export_dialog)
         window.ensemble_requested.connect(self._ensemble_dialog)
+        window.standard_ensemble_requested.connect(self._standard_ensemble_dialog)
         window.support_requested.connect(self._support_dialog)
         window.statistics_requested.connect(self._statistics_dialog)
         window.review_requested.connect(self._review_dialog)
@@ -234,6 +237,68 @@ class ProjectController(QObject):
                 path if path.lower().endswith(".geojson") else path + ".geojson"
             )
 
+    def _standard_ensemble_source(self):
+        self._require_idle_project()
+        source = self.window.dem.currentData()
+        if source is None:
+            raise ValueError(self.window.text["standard_ensemble"])
+        asset = next(
+            item for item in self.snapshot["assets"] if item["asset_id"] == source
+        )
+        return source, ensemble_plan(
+            asset["metadata"]["width"], asset["metadata"]["height"]
+        )
+
+    def run_standard_ensemble(self, destination):
+        source, _ = self._standard_ensemble_source()
+        distance = self.window.ensemble_distance.value()
+        if distance <= 0:
+            raise ValueError(self.window.text["standard_distance_required"])
+        self._run_exchange(
+            STANDARD_ENSEMBLE.algorithm,
+            {"distance_m": distance},
+            destination,
+            None,
+            inputs={"source": SourceAssetRef(UUID(source))},
+        )
+
+    def _standard_ensemble_dialog(self):
+        text = self.window.text
+        try:
+            _, plan = self._standard_ensemble_source()
+            if self.window.ensemble_distance.value() <= 0:
+                raise ValueError(text["standard_distance_required"])
+        except (RuntimeError, ValueError) as error:
+            self.window.show_problem(str(error))
+            return
+        _, _, width, height = plan["footprint_source_pixels"]
+        limits = plan["estimate"]
+        warning = text["standard_estimate"].format(
+            width=width,
+            height=height,
+            memory=limits["memory_bytes"] // 1024**2,
+            disk=limits["temporary_disk_bytes"] // 1024**2,
+        )
+        decision = QMessageBox.question(
+            self.window,
+            text["standard_ensemble"],
+            warning,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        if decision is not QMessageBox.StandardButton.Yes:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            text["standard_ensemble"],
+            "",
+            "GeoJSON (*.geojson)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.run_standard_ensemble(
+                path if path.lower().endswith(".geojson") else path + ".geojson"
+            )
+
     def export_support(self, destination):
         if (
             not self.window.ensemble_available
@@ -335,13 +400,13 @@ class ProjectController(QObject):
         )
 
     def _run_exchange(
-        self, algorithm, parameters, destination, review, *, consensus=()
+        self, algorithm, parameters, destination, review, *, inputs=None, consensus=()
     ):
         job = Job(
             uuid4(),
             ProjectRef(UUID(self.snapshot["project_id"])),
             algorithm,
-            {},
+            inputs or {},
             parameters,
             "standard",
         )

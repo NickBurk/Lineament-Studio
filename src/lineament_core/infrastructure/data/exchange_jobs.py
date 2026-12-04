@@ -29,6 +29,17 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+STANDARD_ENSEMBLE = AlgorithmDescriptor(
+    AlgorithmRef("standard_ensemble_export", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"standard_ensemble"}),
+    {
+        "distance_m": Parameter(ParameterType.NUMBER),
+        "band": Parameter(ParameterType.INTEGER, default=1),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
 CONSENSUS_PREVIEW = AlgorithmDescriptor(
     AlgorithmRef("compare_expert_snapshots", "1.0.0"),
     frozenset(),
@@ -48,5 +59,6 @@ CONSENSUS_EXPORT = AlgorithmDescriptor(
 )
 CONSENSUS = (CONSENSUS_PREVIEW, CONSENSUS_EXPORT)
 EXCHANGES = {
-    item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT, *CONSENSUS)
+    item.algorithm.id: item
+    for item in (REVIEW_EXPORT, DATASET_EXPORT, STANDARD_ENSEMBLE, *CONSENSUS)
 }

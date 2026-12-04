@@ -14,13 +14,24 @@ _CANNY = {"sigma": 1, "low": 25, "high": 75}
 _HOUGH = {"rho": 1, "theta": math.pi / 180, "votes": 20, "min_length": 20, "max_gap": 2}
 
 
-def directional_groups(samples, transform, metres, vertical, evidence, cancelled):
+def directional_groups(
+    samples,
+    transform,
+    metres,
+    vertical,
+    evidence,
+    cancelled,
+    *,
+    extra_inset=0,
+):
     """Use the same rendering and detector for every eligible direction."""
     import cv2
     import numpy as np
     from affine import Affine
 
-    interior = transform @ Affine.translation(1, 1)
+    if type(extra_inset) is not int or extra_inset < 0:
+        raise ValueError("Directional inset must be a nonnegative integer")
+    interior = transform @ Affine.translation(1 + extra_inset, 1 + extra_inset)
     evidence.update(
         method="horn-lambertian-canny-hough",
         altitude=45,
@@ -39,6 +50,8 @@ def directional_groups(samples, transform, metres, vertical, evidence, cancelled
         )
         if (pixels < 0).any():
             raise ValueError("Directional LSM requires a fully valid stencil interior")
+        if extra_inset:
+            pixels = pixels[extra_inset:-extra_inset, extra_inset:-extra_inset]
         edges, thresholds = percentile_edges(
             np.rint(pixels.astype(np.float64) * 255).astype("uint8"), **_CANNY
         )
