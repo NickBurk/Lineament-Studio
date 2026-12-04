@@ -1,7 +1,9 @@
 import hashlib
 import importlib.util
 import json
+from importlib.metadata import PathDistribution
 from pathlib import Path
+from runpy import run_path
 from zipfile import ZipFile
 
 import pytest
@@ -131,3 +133,58 @@ def test_native_versions_are_bound_to_actual_archive_members(candidate, tmp_path
     with pytest.raises(ValueError, match="does not match"):
         _package(candidate, tmp_path / "missing-file", versions=versions)
     assert not (tmp_path / "missing-file").exists()
+
+
+COLLECT = run_path(
+    str(Path(__file__).resolve().parents[1] / "scripts" / "collect_runtime_licenses.py")
+)["collect_notices"]
+
+
+def _wheel(tmp_path, name, evidence):
+    root = tmp_path / "site"
+    info = root / f"{name}-1.0.dist-info"
+    notices = info / "licenses"
+    notices.mkdir(parents=True)
+    (info / "METADATA").write_text(
+        f"Name: {name}\nVersion: 1.0\nLicense-File: ATTRIBUTION\n",
+        encoding="utf-8",
+    )
+    (notices / "ATTRIBUTION").write_bytes(evidence)
+    (info / "RECORD").write_text(
+        f"{info.name}/licenses/ATTRIBUTION,,\n../LICENSE-OUTSIDE.txt,,\n",
+        encoding="utf-8",
+    )
+    return PathDistribution(info)
+
+
+def test_portable_embeds_exact_wheel_notices_and_checksums(candidate, tmp_path):
+    base, _ = candidate
+    evidence = "Example licence attribution.\n".encode()
+    cpython = tmp_path / "LICENSE.txt"
+    cpython.write_bytes(b"Python notice\n")
+    folder = base / "THIRD_PARTY_NOTICES"
+    COLLECT(
+        {"sample": _wheel(tmp_path, "sample", evidence)}, folder, python_license=cpython
+    )
+    archive_path = _package(candidate, tmp_path / "package")
+    with ZipFile(archive_path) as archive:
+        prefix = "LineamentStudio/THIRD_PARTY_NOTICES/"
+        index = json.loads(archive.read(prefix + "NOTICE_INDEX.json"))
+        assert index["components_without_notice_documents"] == []
+        assert len(index["packaged_files"]) == 2
+        for row in index["packaged_files"]:
+            original = (
+                cpython.read_bytes() if row["component"] == "cpython" else evidence
+            )
+            actual = archive.read(prefix + row["path"])
+            assert actual == original
+            assert row["sha256"] == hashlib.sha256(actual).hexdigest()
+
+
+def test_runtime_notices_reject_binary_payload(tmp_path):
+    with pytest.raises(ValueError, match="notice document"):
+        COLLECT(
+            {"fixture": _wheel(tmp_path, "fixture", b"MZ\0fixture")},
+            tmp_path / "notices",
+            python_license=tmp_path / "missing",
+        )

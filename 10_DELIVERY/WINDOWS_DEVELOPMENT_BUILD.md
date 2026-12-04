@@ -45,6 +45,14 @@ byte stream. Windows adds the version string where the binary reports
 one. File names and version strings alone do not identify statically
 linked transitive components or establish redistribution rights.
 
+The build copies supplied notice texts from the installed runtime wheels
+and the CPython notice when available. `THIRD_PARTY_NOTICES/NOTICE_INDEX.json`
+records exact file hashes and distributions lacking supplied notices.
+Portable ZIPs checksum those files alongside the runtime. Installer
+packaging includes the same notice directory when built from this tree.
+Complete Qt/native attribution and redistribution verification remain
+release gates.
+
 `START_RU.txt` describes portable startup and recovery. The portable ZIP
 development profile leaves the installer, full native license notice
 inventory, signing, and testing on clean Windows 10 under release gates.

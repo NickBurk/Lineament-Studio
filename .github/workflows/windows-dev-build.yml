@@ -8,6 +8,7 @@ on:
       - 'packaging/**'
       - 'scripts/smoke_windows_bundle.py'
       - 'scripts/package_portable.py'
+      - 'scripts/collect_runtime_licenses.py'
       - 'src/**'
       - 'pyproject.toml'
       - 'uv.lock'
@@ -57,9 +58,11 @@ jobs:
           $names = Get-ChildItem dist/LineamentStudio -Recurse -File | ForEach-Object { $_.Name }
           if ($names | Where-Object { $_ -match '(?i)^(\.env|id_rsa|credentials|token\.json)$' }) { throw 'Sensitive file name in bundle' }
           $names | Sort-Object -Unique | Out-File -Encoding utf8 windows-dev-file-inventory.txt
-      - name: Record Python runtime license declarations
+      - name: Record runtime declaration metadata and package available notice files
         shell: pwsh
-        run: uv run --locked --group desktop --group build python scripts/collect_runtime_licenses.py | Out-File -Encoding utf8 windows-dev-licenses.json
+        run: |
+          uv run --locked --group desktop --group build python scripts/collect_runtime_licenses.py --notices dist/LineamentStudio/THIRD_PARTY_NOTICES | Out-File -Encoding utf8 windows-dev-licenses.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Generate and probe portable development ZIP
         if: inputs.portable == true || github.head_ref == 'feature/rel001-portable-evidence' || github.head_ref == 'feature/rel003-native-inventory'
         shell: pwsh
