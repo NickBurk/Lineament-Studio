@@ -31,26 +31,37 @@ $displayVersion = [string]$compilerInfo.ProductVersion
 if ($displayVersion -match 'Chocolatey Shim') {
     throw "ISCC on PATH points to a Chocolatey shim and the installed compiler was not found at '$installedCompiler'."
 }
-$numericVersion = [version]::new(
-    $compilerInfo.FileMajorPart, $compilerInfo.FileMinorPart, $compilerInfo.FileBuildPart
-)
-$versionMatch = [regex]::Match($displayVersion, '(?<!\d)\d+\.\d+(?:\.\d+)?')
-if ($versionMatch.Success) {
-    $declaredVersion = [version]$versionMatch.Value
-    if ($declaredVersion.Build -eq -1) {
-        $declaredVersion = [version]::new($declaredVersion.Major, $declaredVersion.Minor, 0)
-    }
-    $numericVersion = $declaredVersion
-}
-if ($numericVersion -lt [version]'6.3.0' -or $numericVersion.Major -ne 6) {
-    throw "Inno Setup 6.3 or later within major version 6 is required. Found product '$displayVersion', file '$($compilerInfo.FileVersion)'."
-}
-
 $destinationPath = [IO.Path]::GetFullPath($Destination)
 $probePath = [IO.Path]::GetFullPath($ProbeDirectory)
 foreach ($new in @($destinationPath, $probePath)) {
     if (Test-Path -LiteralPath $new) { throw "Expected a new candidate directory: $new" }
     New-Item -ItemType Directory -Path $new | Out-Null
+}
+# ISCC's PE version can be 0.0.0.0. Use the actual compiler engine banner,
+# captured from a small compile that suppresses output before packaging the bundle.
+$probeScript = Join-Path $probePath 'version-check.iss'
+@'
+[Setup]
+AppName=Lineament Studio Compiler Probe
+AppVersion=1.0
+DefaultDirName={tmp}\LineamentCompilerProbe
+Uninstallable=no
+Output=no
+'@ | Set-Content -LiteralPath $probeScript -Encoding ascii
+$probeOutput = & $compilerPath $probeScript
+if ($LASTEXITCODE -ne 0) { throw "Inno compiler probe failed ($LASTEXITCODE): $($probeOutput -join ' ')" }
+$versionMatch = [regex]::Match(
+    ($probeOutput -join "`n"), '(?im)^Compiler engine version:\s+.*?\b(\d+\.\d+(?:\.\d+)?)\b'
+)
+if (-not $versionMatch.Success) {
+    throw "Inno Setup did not identify its engine. Product '$displayVersion', file '$($compilerInfo.FileVersion)'."
+}
+$numericVersion = [version]$versionMatch.Groups[1].Value
+if ($numericVersion.Build -eq -1) {
+    $numericVersion = [version]::new($numericVersion.Major, $numericVersion.Minor, 0)
+}
+if ($numericVersion -lt [version]'6.3.0' -or $numericVersion.Major -ne 6) {
+    throw "Inno Setup 6.3 or later within major version 6 is required. Engine '$numericVersion'."
 }
 $definition = Join-Path (Split-Path -Parent $PSScriptRoot) 'packaging\LineamentStudio.iss'
 & $compilerPath "/DBundleDirectory=$bundlePath" "/DInstallerDirectory=$destinationPath" "/DBundleVersion=$($bundleMetadata.version)" $definition
@@ -89,7 +100,8 @@ $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInv
 "$hash  $($installerInfo.Name)" | Set-Content -LiteralPath "$installer.sha256" -Encoding ascii
 [ordered]@{
     commit = $Commit
-    compiler = $displayVersion
+    compiler = $versionMatch.Value.Trim()
+    compiler_product_version = $displayVersion
     compiler_numeric_version = $numericVersion.ToString()
     compiler_file_version = $compilerInfo.FileVersion
     compiler_sha256 = (Get-FileHash -LiteralPath $compilerPath -Algorithm SHA256).Hash.ToLowerInvariant()
