@@ -168,3 +168,64 @@ def test_geological_map_reprojects_into_project_display_grid(tmp_path):
     rgba = np.frombuffer(raw, dtype="uint8").reshape(height, width, 4)
     assert np.all(rgba == [120, 45, 205, 255])
     assert source.read_bytes() == before
+
+
+@pytest.mark.parametrize("target_crs", ("EPSG:32633", "EPSG:4326"))
+def test_geological_preview_preserves_both_explicit_mask_and_nodata(
+    tmp_path, target_crs
+):
+    from rasterio.warp import calculate_default_transform
+
+    dem = tmp_path / "dem.tif"
+    source = tmp_path / "masked-map.tif"
+    values = np.ones((1, 8, 8), dtype="uint8")
+    values[0, 1:3, 1:3] = 0
+    mask = np.full((8, 8), 255, dtype="uint8")
+    mask[5:7, 5:7] = 0
+    _write(source, values, nodata=0, palette={1: (220, 30, 14, 255)})
+    with rasterio.open(source, "r+") as dataset:
+        dataset.write_mask(mask)
+        target, width, height = calculate_default_transform(
+            dataset.crs, target_crs, dataset.width, dataset.height, *dataset.bounds
+        )
+    _write(
+        dem,
+        np.ones((1, height, width), dtype="float32"),
+        affine=target,
+        crs=target_crs,
+    )
+    ((raw, width, height, _),) = _render(
+        (RasterLayer(source, "geology_raster"),),
+        _grid(dem),
+        QRectF(0, 0, width, height),
+        (width, height),
+    )
+    rgba = np.frombuffer(raw, dtype="uint8").reshape(height, width, 4)
+    from rasterio.warp import transform
+
+    projected = [
+        target @ (column + 0.5, row + 0.5)
+        for row in range(height)
+        for column in range(width)
+    ]
+    xs, ys = zip(*projected, strict=True)
+    source_x, source_y = transform(target_crs, "EPSG:32633", xs, ys)
+    source_pixels = [
+        (~TRANSFORM) @ point for point in zip(source_x, source_y, strict=True)
+    ]
+    checked = set()
+    for alpha, (column, row) in zip(rgba[..., 3].ravel(), source_pixels, strict=True):
+        # This fixture avoids the ambiguity of an equal-distance nearest sample.
+        column, row = int(np.floor(column)), int(np.floor(row))
+        if not (0 <= column < 8 and 0 <= row < 8):
+            continue
+        if not values[0, row, column]:
+            checked.add("nodata")
+            assert alpha == 0
+        elif not mask[row, column]:
+            checked.add("mask")
+            assert alpha == 0
+        else:
+            checked.add("valid")
+            assert alpha == 255
+    assert checked == {"nodata", "mask", "valid"}
