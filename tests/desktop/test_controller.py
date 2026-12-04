@@ -208,6 +208,7 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
         values = np.zeros((48, 64), dtype="uint8")
         values[:, 32:] = 200
         dataset.write(values, 1)
+        dataset.set_band_unit(1, "m")
     root = tmp_path / "project"
     window = ProjectWindow("en")
     controller = ProjectController(window)
@@ -317,4 +318,117 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
             assert report["count"] == 1
             assert report["rose"]["mean_bearing_deg"] == 0
             assert b"G2" in archive.read("line-geometry.csv")
+        from lineament_core.science.support_map import export_project_support
+
+        with pytest.raises(ValueError, match="two detector families and two scales"):
+            export_project_support(
+                root,
+                result["source_id"],
+                tmp_path / "insufficient.zip",
+                sigma_m=2,
+                cutoff_m=6,
+                full=True,
+            )
+        reopened.algorithm.setCurrentIndex(reopened.algorithm.findData("log_hough"))
+        second.run_selected()
+        _until(lambda: not reopened._busy and len(second.snapshot["results"]) == 2)
+        reopened.support_full.setChecked(True)
+        full_maps = tmp_path / "full-support.zip"
+        second.export_support(full_maps)
+        _until(lambda: not reopened._busy)
+        from rasterio.io import MemoryFile
+
+        with ZipFile(full_maps) as archive:
+            metadata = json.loads(archive.read("metadata.json"))
+            assert metadata["version"] == "1.1.0"
+            assert metadata["weights"] == dict.fromkeys("IDSM", 0.25)
+            assert metadata["disabled_components"] == []
+            assert len(metadata["component_provenance"]["I"]["directions"]) == 8
+            for name in ("LSM_DEM.tif", "LSM_I.tif", "LSM_M.tif"):
+                with MemoryFile(archive.read(name)) as wrapped, wrapped.open() as layer:
+                    assert layer.crs.to_epsg() == 32633
+                    data = layer.read(1, masked=True)
+                    assert data.shape == (48, 64)
+                    assert data[0].mask.all() and data[:, 0].mask.all()
+                    assert data[1:-1, 1:-1].count() == 46 * 62
+                    assert 0 <= data.min() <= data.max() <= 100
     _close(reopened, second)
+
+
+@pytest.mark.parametrize("outcome", ("completed", "stopped", "failed"))
+def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome):
+    from lineament_core.lifecycle import JobState
+
+    app = QApplication.instance() or QApplication([])
+    assert app
+    window = ProjectWindow("en")
+    controller = ProjectController(window)
+    controller.new_project(tmp_path / "batch")
+    _until(lambda: not window._busy)
+    for index in range(3):
+        dem = tmp_path / f"dem-{index}.tif"
+        with rasterio.open(
+            dem,
+            "w",
+            driver="GTiff",
+            width=9,
+            height=9,
+            count=1,
+            dtype="int16",
+            crs="EPSG:32633",
+            transform=Affine(2, 0, 500000, 0, -2, 5500000),
+        ) as dst:
+            dst.write(np.arange(81, dtype="int16").reshape(9, 9) + index, 1)
+            dst.set_band_unit(1, "m")
+        controller.import_dem(dem, "reference" if index == 1 else "copy")
+        _until(lambda: not window._busy)
+    ids = {item["asset_id"] for item in controller.snapshot["assets"]}
+    started = []
+    real_start = controller._start_job
+
+    def observe_start(job):
+        assert controller._process is None
+        started.append(job)
+        real_start(job)
+
+    monkeypatch.setattr(controller, "_start_job", observe_start)
+    if outcome == "failed":
+        (tmp_path / "dem-1.tif").unlink()
+    if outcome == "stopped":
+        real_show = window.show_job
+
+        def stop_queue(lifecycle, **kwargs):
+            real_show(lifecycle, **kwargs)
+            if lifecycle.state is JobState.COMMITTING and not controller._batch_stop:
+                assert window.actions["cancel"].isEnabled()
+                window.actions["cancel"].trigger()
+
+        monkeypatch.setattr(window, "show_job", stop_queue)
+    window.algorithm.setCurrentIndex(window.algorithm.findData("slope"))
+    window.tile.setValue(3)
+    assert window.actions["batch"].isEnabled()
+    window.actions["batch"].trigger()
+    assert window._busy
+    with pytest.raises(RuntimeError, match="No idle project"):
+        controller.run_selected()
+    _until(lambda: not window._busy)
+    done = 3 if outcome == "completed" else 1
+    attempts = 2 if outcome == "failed" else done
+    assert len(started) == attempts
+    assert len(controller.snapshot["results"]) == done
+    assert len({job.id for job in started}) == attempts
+    assert window.statusBar().currentMessage() == f"Batch {outcome} ({done}/3)"
+    root = controller.root
+    _close(window, controller)
+    project = Project.open(root)
+    try:
+        results = project.snapshot()["results"]
+        assert {item["source_id"] for item in results} == (
+            ids if outcome == "completed" else {str(started[0].inputs["source"].id)}
+        )
+        assert {item["provenance"]["algorithm"] for item in results} == {"slope"}
+        assert {item["provenance"]["parameters"]["tile_size"] for item in results} == {
+            3
+        }
+    finally:
+        project.close()

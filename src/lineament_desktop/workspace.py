@@ -46,6 +46,23 @@ _TEXT = {
         "osm_power": "Power",
         "osm_buildings": "Buildings",
         "osm_required": "Enter the source and choose categories.",
+        "standard_ensemble": "Run standard Ensemble",
+        "standard_distance_required": "Enter a positive matching tolerance in metres.",
+        "standard_estimate": "24 runs: 8 azimuths and scales 1×/2×/4× at 45°. Source window {width}×{height}. Working budget: {memory} MiB RAM and up to {disk} MiB temporary disk. Duration estimate unavailable.",
+        "consensus_preview": "Compare expert snapshots",
+        "consensus_show_geometry": "Double-click to inspect the full projected geometry",
+        "consensus_vertices": "Projected vertices",
+        "consensus_adjudicator": "Adjudicator UUID",
+        "consensus_choice": "Resolution",
+        "consensus_reason": "Reason",
+        "consensus_select": "Select resolution",
+        "consensus_agreed": "Agreement",
+        "consensus_absent": "No decision",
+        "consensus_unresolved": "Leave unresolved",
+        "consensus_required": "Choose a resolution and reason for each dispute.",
+        "consensus_count": "Select two to eight independent snapshots.",
+        "consensus_confirm": "Publish the displayed choices and reasons as a separate consensus?",
+        "consensus_save": "Save consensus",
         "review_snapshot": "Save expert decision",
         "review_previous": "Open review snapshot",
         "review_title": "New set title",
@@ -91,12 +108,19 @@ _TEXT = {
         "unavailable": "Controller connection required",
         "missing": "Not specified",
         "run": "Run algorithm",
+        "batch": "Run on all project DEMs",
+        "batch_position": "Batch {index}/{total}",
+        "batch_limit": "Select a project with 2–{limit} DEMs.",
+        "batch_completed": "Batch completed ({done}/{total})",
+        "batch_stopped": "Batch stopped ({done}/{total})",
+        "batch_failed": "Batch failed ({done}/{total})",
         "export": "Export GeoJSON",
         "ensemble": "Export ensemble",
         "support": "Export support maps",
         "statistics": "Export line statistics",
         "support_sigma": "Support sigma (m)",
         "support_cutoff": "Support cutoff (m)",
+        "support_full": "Include directional and morphometric support",
         "support_required": "Enter a positive support sigma and cutoff in metres.",
         "ensemble_distance": "Ensemble matching distance (m)",
         "algorithm": "Algorithm",
@@ -144,6 +168,23 @@ _TEXT = {
         "osm_power": "Электросети",
         "osm_buildings": "Здания",
         "osm_required": "Укажите источник и выберите категории.",
+        "standard_ensemble": "Запустить стандартный Ensemble",
+        "standard_distance_required": "Укажите положительный допуск сопоставления в метрах.",
+        "standard_estimate": "24 прогона: 8 азимутов и масштабы 1×/2×/4× при 45°. Окно {width}×{height}. Рабочий бюджет: {memory} МиБ памяти и до {disk} МиБ временного диска. Оценка времени пока недоступна.",
+        "consensus_preview": "Сравнить экспертные снимки",
+        "consensus_show_geometry": "Дважды нажмите, чтобы увидеть все вершины в проекционных координатах",
+        "consensus_vertices": "Вершины в проекционных координатах",
+        "consensus_adjudicator": "UUID арбитра",
+        "consensus_choice": "Решение",
+        "consensus_reason": "Причина",
+        "consensus_select": "Выберите решение",
+        "consensus_agreed": "Согласие",
+        "consensus_absent": "Нет решения",
+        "consensus_unresolved": "Оставить нерешённым",
+        "consensus_required": "Укажите решение и причину для каждого расхождения.",
+        "consensus_count": "Выберите от двух до восьми независимых снимков.",
+        "consensus_confirm": "Сохранить показанные решения и причины в отдельном наборе консенсуса?",
+        "consensus_save": "Сохранить консенсус",
         "review_snapshot": "Сохранить экспертное решение",
         "review_previous": "Открыть снимок разметки",
         "review_title": "Название нового набора",
@@ -189,6 +230,12 @@ _TEXT = {
         "unavailable": "Требуется подключение контроллера",
         "missing": "Не указано",
         "run": "Запустить алгоритм",
+        "batch": "Запустить для всех DEM проекта",
+        "batch_position": "Пакет {index}/{total}",
+        "batch_limit": "Откройте проект с 2–{limit} DEM.",
+        "batch_completed": "Пакет завершён ({done}/{total})",
+        "batch_stopped": "Пакет остановлен ({done}/{total})",
+        "batch_failed": "Ошибка пакета ({done}/{total})",
         "algorithm": "Алгоритм",
         "hillshade": "Отмывка рельефа",
         "slope": "Уклон",
@@ -207,6 +254,7 @@ _TEXT = {
         "statistics": "Экспорт статистики линий",
         "support_sigma": "Сигма поддержки (м)",
         "support_cutoff": "Отсечка поддержки (м)",
+        "support_full": "Включить направленную и морфометрическую поддержку",
         "support_required": "Укажите положительные сигму и отсечку поддержки в метрах.",
         "ensemble_distance": "Дистанция сопоставления ансамбля (м)",
         "detection_limit": "Для выделения линий нужна ЦМР размером до миллиона пикселей.",
@@ -252,14 +300,17 @@ class ProjectWindow(QMainWindow):
     import_requested = Signal()
     cancel_requested = Signal()
     run_requested = Signal()
+    batch_requested = Signal()
     export_requested = Signal()
     ensemble_requested = Signal()
+    standard_ensemble_requested = Signal()
     support_requested = Signal()
     statistics_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
     osm_import_requested = Signal()
     osm_open_requested = Signal()
+    consensus_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -283,12 +334,14 @@ class ProjectWindow(QMainWindow):
             ("import", self.import_requested),
             ("export", self.export_requested),
             ("ensemble", self.ensemble_requested),
+            ("standard_ensemble", self.standard_ensemble_requested),
             ("support", self.support_requested),
             ("statistics", self.statistics_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
             ("osm_import", self.osm_import_requested),
             ("osm_open", self.osm_open_requested),
+            ("consensus_preview", self.consensus_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -302,6 +355,9 @@ class ProjectWindow(QMainWindow):
         self.actions["run"] = QAction(self.text["run"], self)
         self.actions["run"].triggered.connect(self.run_requested.emit)
         toolbar.addAction(self.actions["run"])
+        self.actions["batch"] = QAction(self.text["batch"], self)
+        self.actions["batch"].triggered.connect(self.batch_requested.emit)
+        toolbar.addAction(self.actions["batch"])
         self.message = QLabel(self.text["empty"])
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -355,6 +411,7 @@ class ProjectWindow(QMainWindow):
         self.ensemble_distance.setDecimals(3)
         self.support_sigma = QDoubleSpinBox()
         self.support_cutoff = QDoubleSpinBox()
+        self.support_full = QCheckBox()
         for value in (self.support_sigma, self.support_cutoff):
             value.setRange(0, 1e9)
             value.setDecimals(3)
@@ -380,6 +437,7 @@ class ProjectWindow(QMainWindow):
             (self.text["ensemble_distance"], self.ensemble_distance),
             (self.text["support_sigma"], self.support_sigma),
             (self.text["support_cutoff"], self.support_cutoff),
+            (self.text["support_full"], self.support_full),
             (self.text["tpi_radius"], self.tpi_radius),
         ):
             options.addRow(label, widget)
@@ -448,15 +506,24 @@ class ProjectWindow(QMainWindow):
         self.tpi_radius.setEnabled(use_tpi)
         self.tile.setValue(256 if use_tpi else 1024 if derivative else 512)
 
-    def show_busy(self, message: str) -> None:
+    def _job_message(self, message, batch):
+        if batch is not None:
+            prefix = self.text["batch_position"].format(index=batch[0], total=batch[1])
+            return f"{prefix} — {message}"
+        return message
+
+    def show_busy(self, message: str, *, batch=None, can_cancel=False) -> None:
         self._busy = True
-        self.statusBar().showMessage(message)
+        self._cancellable = can_cancel
+        self._cancel_sent = False
+        self.statusBar().showMessage(self._job_message(message, batch))
         self.progress.setRange(0, 0)
         self.progress.show()
         self._update_actions()
 
     def finish_busy(self) -> None:
         self._busy = False
+        self._cancellable = False
         self.progress.hide()
         self._update_actions()
 
@@ -484,22 +551,28 @@ class ProjectWindow(QMainWindow):
         self._update_actions()
 
     def show_job(
-        self, lifecycle: JobLifecycle, *, process_exited: bool = False
+        self,
+        lifecycle: JobLifecycle,
+        *,
+        process_exited: bool = False,
+        batch=None,
+        can_stop_queue=False,
     ) -> None:
         """Render Core state; controller confirms process exit after lifecycle.finish()."""
         state = lifecycle.state
         terminal = state in (JobState.COMPLETED, JobState.FAILED, JobState.CANCELLED)
         self._busy = not (terminal and process_exited)
-        self._cancellable = state is JobState.RUNNING
+        self._cancellable = state is JobState.RUNNING or can_stop_queue
         if terminal or state is JobState.PENDING:
             self._cancel_sent = False
-        self.statusBar().showMessage(self.text[state.value])
+        self.statusBar().showMessage(self._job_message(self.text[state.value], batch))
         self.progress.setVisible(self._busy)
         if lifecycle.progress is None:
             self.progress.setRange(0, 0)
         else:
-            self.progress.setRange(0, 100)
-            self.progress.setValue(lifecycle.progress)
+            index, total = batch if batch else (1, 1)
+            self.progress.setRange(0, 100 * total)
+            self.progress.setValue(100 * (index - 1) + lifecycle.progress)
         self._update_actions()
 
     def show_transport_failure(self, message: str, *, process_exited: bool) -> None:
@@ -537,11 +610,21 @@ class ProjectWindow(QMainWindow):
         self.actions["osm_open"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
         )
+        self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
-        self.ensemble_distance.setEnabled(ready and self.ensemble_available)
+        self.support_full.setEnabled(ready and self.ensemble_available)
+        self.ensemble_distance.setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
+        self.actions["standard_ensemble"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
         self.actions["run"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
+        )
+        self.actions["batch"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 1
         )
         self.actions["cancel"].setEnabled(
             self._controller_ready and self._cancellable and not self._cancel_sent
