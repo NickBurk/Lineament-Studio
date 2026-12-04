@@ -284,6 +284,16 @@ def _geometry(geometry):
     return {"type": kind, "coordinates": output}, traces
 
 
+def _validate_categories(categories):
+    if (
+        type(categories) not in (tuple, list)
+        or not categories
+        or any(type(item) is not str or item not in _TAGS for item in categories)
+        or len(set(categories)) != len(categories)
+    ):
+        raise ValueError("Select distinct OSM context categories")
+
+
 def export_osm_context(
     source_path,
     destination,
@@ -306,13 +316,7 @@ def export_osm_context(
     acquired = date.fromisoformat(acquisition_date)
     if acquisition_date != acquired.isoformat() or acquired > date.today():
         raise ValueError("OSM acquisition date must be an observed ISO date")
-    if (
-        type(categories) not in (tuple, list)
-        or not categories
-        or any(type(item) is not str or item not in _TAGS for item in categories)
-        or len(set(categories)) != len(categories)
-    ):
-        raise ValueError("Select distinct OSM context categories")
+    _validate_categories(categories)
     check_cancelled(cancelled)
     kind = Path(source_path).suffix.casefold()
     if kind == ".pbf" and pbf is True and source_layer is None:
@@ -332,10 +336,76 @@ def export_osm_context(
         format_evidence = {}
     else:
         raise ValueError("Choose GeoJSON, OpenStreetMap PBF or a layer in a GeoPackage")
+    _publish_context(
+        source["features"],
+        destination,
+        source_label=source_label,
+        digest=digest,
+        acquisition_date=acquisition_date,
+        categories=categories,
+        version=2 if format_evidence else 1,
+        format_evidence=format_evidence,
+        cancelled=cancelled,
+        progress=progress,
+        on_commit_started=on_commit_started,
+    )
+
+
+def plan_online_osm(bounds, categories):
+    from .osm_online import overpass_query
+
+    _validate_categories(categories)
+    return overpass_query(bounds, tuple(_TAGS[category] for category in categories))
+
+
+def export_online_osm_context(
+    destination,
+    *,
+    bounds,
+    categories,
+    cancelled=lambda: False,
+    progress=lambda _: None,
+    on_commit_started=lambda: None,
+):
+    from .osm_online import ENDPOINT, read_overpass
+
+    _validate_categories(categories)
+    features, digest, evidence = read_overpass(
+        bounds, tuple(_TAGS[category] for category in categories), cancelled
+    )
+    _publish_context(
+        features,
+        destination,
+        source_label=ENDPOINT,
+        digest=digest,
+        acquisition_date=datetime.now(UTC).date().isoformat(),
+        categories=categories,
+        version=3,
+        format_evidence=evidence,
+        cancelled=cancelled,
+        progress=progress,
+        on_commit_started=on_commit_started,
+    )
+
+
+def _publish_context(
+    features,
+    destination,
+    *,
+    source_label,
+    digest,
+    acquisition_date,
+    categories,
+    version,
+    format_evidence,
+    cancelled,
+    progress,
+    on_commit_started,
+):
     output = []
     count = 0
     skipped_points = 0
-    for index, feature in enumerate(source["features"]):
+    for index, feature in enumerate(features):
         check_cancelled(cancelled)
         if type(feature) is not dict or feature.get("type") != "Feature":
             raise ValueError("Invalid OSM feature")
@@ -367,12 +437,12 @@ def export_osm_context(
         if type(identity) in (str, int) and len(str(identity)) <= 200:
             record["id"] = identity
         output.append(record)
-        notify(progress, 0.9 * (index + 1) / len(source["features"]))
+        notify(progress, 0.9 * (index + 1) / len(features))
     result = {
         "type": "FeatureCollection",
         "features": output,
         "lineament_osm": {
-            "schema_version": 2 if format_evidence else 1,
+            "schema_version": version,
             **format_evidence,
             "source": source_label,
             "source_checksum": digest,
@@ -433,12 +503,34 @@ def read_osm_lines(path):
                 )
             ):
                 raise ValueError("Invalid OSM native source layer")
+        if version == 3:
+            from .osm_online import ENDPOINT, snapshot_time
+
+            expected.update(
+                {
+                    "source_format",
+                    "request_bounds_wgs84",
+                    "request_query",
+                    "snapshot_timestamp",
+                }
+            )
+            bounds, query = plan_online_osm(
+                metadata["request_bounds_wgs84"], metadata["categories"]
+            )
+            snapshot_time(metadata["snapshot_timestamp"])
+            if (
+                metadata["source"] != ENDPOINT
+                or metadata["source_format"] != "Overpass"
+                or list(bounds) != metadata["request_bounds_wgs84"]
+                or query != metadata["request_query"]
+            ):
+                raise ValueError("Invalid Overpass query provenance")
         if (
             encode(document) != raw
             or type(metadata) is not dict
             or metadata.keys() != expected
             or type(metadata["schema_version"]) is not int
-            or version not in (1, 2)
+            or version not in (1, 2, 3)
             or metadata["attribution"] != ATTRIBUTION
             or metadata["license"] != LICENSE
             or type(metadata["source"]) is not str
