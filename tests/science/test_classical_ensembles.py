@@ -3,6 +3,7 @@ import math
 
 import numpy as np
 import pytest
+from sklearn.ensemble import ExtraTreesClassifier, GradientBoostingClassifier
 from sklearn.tree import DecisionTreeClassifier
 
 from lineament_core.infrastructure.execution import Cancelled
@@ -38,7 +39,10 @@ def _predict(model, features):
 
 @pytest.mark.parametrize("method", (EXTRA_TREES, GRADIENT_BOOST))
 def test_exported_trees_match_held_out_metrics_and_repeat(tmp_path, method):
-    cohort = examples()
+    cohort = [row for row in examples() if row.split != "train"]
+    training = [row for row in examples() if row.split == "train"]
+    cohort += [row for row in training if row.label == 0][:6]
+    cohort += [row for row in training if row.label == 1][:9]
     first, second = tmp_path / "model.json", tmp_path / "repeat.json"
     report = train_ensemble(method, cohort, 1, first, seed=-13)
     assert train_ensemble(method, reversed(cohort), 1, second, seed=-13) == report
@@ -46,9 +50,30 @@ def test_exported_trees_match_held_out_metrics_and_repeat(tmp_path, method):
     assert report["effective_seed"] == 2**32 - 13
     model = json.loads(first.read_bytes())
     assert len(model["trees"]) == 64 and model["classes"] == [0, 1]
+    estimator_cls = (
+        ExtraTreesClassifier if method == EXTRA_TREES else GradientBoostingClassifier
+    )
+    baseline = estimator_cls(**report["parameters"])
+    train = sorted(
+        (row for row in cohort if row.split == "train"), key=lambda row: row.identity
+    )
+    train_features = [_features(row.geometry, 1) for row in train]
+    baseline.fit(train_features, [row.label for row in train])
+    if method == GRADIENT_BOOST:
+        reference_init = baseline._raw_predict_init(
+            np.asarray(train_features, dtype="float32")
+        )
+        assert model["initial_raw_score"] == reference_init[0, 0]
     for split, expected in report["metrics"].items():
         rows = [row for row in cohort if row.split == split]
-        predicted = [_predict(model, _features(row.geometry, 1)) for row in rows]
+        features = [_features(row.geometry, 1) for row in rows]
+        predicted = [_predict(model, row) for row in features]
+        reference = (
+            baseline.predict_proba(features)[:, 1] > 0.5
+            if method == EXTRA_TREES
+            else baseline.decision_function(features) > 0
+        )
+        assert predicted == reference.tolist()
         assert _score([row.label for row in rows], predicted) == expected
         assert expected["balanced_accuracy"] == 1
 

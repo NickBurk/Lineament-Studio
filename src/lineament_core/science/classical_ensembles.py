@@ -1,7 +1,6 @@
 """Train bounded binary tree ensembles and export finite, inspectable models."""
 
 import json
-import math
 
 from lineament_core.infrastructure.execution import check_cancelled, notify
 
@@ -39,6 +38,7 @@ def train_ensemble(
     """Fit on train only, evaluate immutable splits, and write portable tree data."""
     import numpy as np
     import sklearn
+    from scipy.special import logit
     from sklearn.ensemble import ExtraTreesClassifier, GradientBoostingClassifier
     from threadpoolctl import threadpool_limits
 
@@ -93,8 +93,8 @@ def train_ensemble(
     if classification:
         estimators = model.estimators_
     else:
-        prior_one = float(model.init_.class_prior_[1])
-        export["initial_raw_score"] = math.log(prior_one / (1 - prior_one))
+        prior_one = model.init_.class_prior_[1]
+        export["initial_raw_score"] = float(logit(prior_one))
         export["learning_rate"] = _LEARNING_RATE
         estimators = model.estimators_.ravel()
     for estimator in estimators:
