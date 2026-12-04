@@ -332,3 +332,26 @@ def test_osm_pbf_accepts_valid_zlib_with_matching_decoded_length(tmp_path, osm_p
         pbf=True,
     )
     assert len(read_osm_lines(output)) == 4
+
+
+@pytest.mark.parametrize(
+    ("which", "error"),
+    (
+        ("many", "relation exceeds the member budget"),
+        ("nested", "Nested relations"),
+    ),
+)
+def test_osm_pbf_limits_relation_expansion_before_native_parsing(
+    tmp_path, osm_pbf, monkeypatch, which, error
+):
+    from lineament_core.infrastructure.gis import osm_pbf as admission
+
+    member_types = (1, 1, 1) if which == "many" else (2, 1, 1)
+    relation = b"\x08\x09\x42\x03\x00\x00\x00\x4a\x03\x0e\x00\x00\x52\x03" + bytes(
+        member_types
+    )
+    primitive = b"\x12" + bytes((len(relation) + 2, 0x22, len(relation))) + relation
+    path = _pbf_with_compressed_blob(tmp_path, osm_pbf, primitive, len(primitive))
+    monkeypatch.setattr(admission, "_MAX_RELATION_MEMBERS", 2)
+    with pytest.raises(ValueError, match=error):
+        admission.validate_osm_pbf(path, lambda: False)

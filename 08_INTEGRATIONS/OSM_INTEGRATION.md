@@ -61,6 +61,10 @@ rings are imported as polygon outlines. Point-only tags and generic
 geometry collections are outside this context profile. Before calling GDAL, verify PBF block framing, validate raw or zlib
 blob lengths, and cap decoded data at 4 MiB per blob and 24 MiB overall.
 Admit at most 1,024 blocks, 250,000 nodes, and 50,000 ways plus relations.
+Allow 1,024 node references per way and 250,000 across all ways. Allow
+256 members per relation and 1,024 across all relations. Nested relations
+are outside this profile. These limits cap referenced way vertices in
+relations at 1,048,576, including repeated references.
 These admission limits bound the input available to the GDAL SQLite
 index. GDAL spills its temporary index to the Worker staging directory
 after 8 MiB. Peak disk and memory still depend on the GDAL runtime and

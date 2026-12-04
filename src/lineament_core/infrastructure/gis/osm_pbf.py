@@ -9,6 +9,10 @@ _MAX_EXPANDED = 24 * 1024**2
 _MAX_BLOCKS = 1024
 _MAX_NODES = 250_000
 _MAX_WAYS_RELATIONS = 50_000
+_MAX_WAY_REFS = 1024
+_MAX_TOTAL_WAY_REFS = 250_000
+_MAX_RELATION_MEMBERS = 256
+_MAX_TOTAL_RELATION_MEMBERS = 1024
 
 
 def _varint(data, position):
@@ -74,7 +78,42 @@ def _blob(data, remaining):
     return memoryview(result)
 
 
-def _count_entities(block, nodes, ways_relations):
+def _packed_count(value, *, member_types=False):
+    if type(value) is not memoryview:
+        raise ValueError("Malformed OpenStreetMap PBF packed references")
+    position = count = 0
+    while position < len(value):
+        item, position = _varint(value, position)
+        if member_types and item not in (0, 1):
+            raise ValueError(
+                "Nested relations are outside the bounded OpenStreetMap PBF profile"
+            )
+        count += 1
+    return count
+
+
+def _way_references(entity):
+    count = sum(_packed_count(value) for field, value in _fields(entity) if field == 8)
+    if count > _MAX_WAY_REFS:
+        raise ValueError("OpenStreetMap way exceeds the node reference budget")
+    return count
+
+
+def _relation_members(entity):
+    counts = {8: 0, 9: 0, 10: 0}
+    for field, value in _fields(entity):
+        if field in counts:
+            counts[field] += _packed_count(value, member_types=field == 10)
+    if len(set(counts.values())) != 1:
+        raise ValueError("OpenStreetMap PBF relation member arrays disagree")
+    count = counts[9]
+    if count > _MAX_RELATION_MEMBERS:
+        raise ValueError("OpenStreetMap relation exceeds the member budget")
+    return count
+
+
+def _count_entities(block, counts):
+    nodes, ways_relations, way_references, relation_members = counts
     for number, group in _fields(block):
         if number != 2:
             continue
@@ -99,20 +138,32 @@ def _count_entities(block, nodes, ways_relations):
                 if counts[1] != counts[8] or counts[1] != counts[9]:
                     raise ValueError("OpenStreetMap PBF dense-node arrays disagree")
                 nodes += counts[1]
-            elif field in (3, 4):
+            elif field == 3:
                 ways_relations += 1
+                way_references += _way_references(entity)
+            elif field == 4:
+                ways_relations += 1
+                relation_members += _relation_members(entity)
             else:
                 raise ValueError("Unsupported OpenStreetMap PBF primitive group field")
             if nodes > _MAX_NODES or ways_relations > _MAX_WAYS_RELATIONS:
                 raise ValueError(
                     "OpenStreetMap PBF exceeds the native indexing entity budget"
                 )
-    return nodes, ways_relations
+            if (
+                way_references > _MAX_TOTAL_WAY_REFS
+                or relation_members > _MAX_TOTAL_RELATION_MEMBERS
+            ):
+                raise ValueError(
+                    "OpenStreetMap PBF exceeds the aggregate reference budget"
+                )
+    return nodes, ways_relations, way_references, relation_members
 
 
 def validate_osm_pbf(path, cancelled):
     """Check PBF framing, bounded decompression and capped native index entities."""
-    expanded = nodes = ways_relations = 0
+    expanded = 0
+    counts = (0, 0, 0, 0)
     with path.open("rb") as stream:
         for index in range(_MAX_BLOCKS + 1):
             check_cancelled(cancelled)
@@ -144,4 +195,4 @@ def validate_osm_pbf(path, cancelled):
             block = _blob(memoryview(encoded), _MAX_EXPANDED - expanded)
             expanded += len(block)
             if index:
-                nodes, ways_relations = _count_entities(block, nodes, ways_relations)
+                counts = _count_entities(block, counts)
