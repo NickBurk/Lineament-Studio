@@ -98,17 +98,22 @@ def _render(layers, grid, rect, pixels):
                     resampling=Resampling.bilinear,
                 )
         valid = ~np.ma.getmaskarray(samples) & np.isfinite(samples.data)
-        values = np.asarray(samples.data, dtype="float64")
+        values = np.asarray(samples.data[valid], dtype="float64")
+        gray = np.zeros(samples.shape, dtype="uint8")
         if layer.kind in {"hillshade", "multidirectional_hillshade"}:
-            intensity = np.clip(values * 255, 0, 255)
+            intensity = np.clip(values, 0, 1) * 255
         elif layer.kind == "slope":
-            intensity = np.clip(values * (255 / 90), 0, 255)
-        elif valid.any():
-            low, high = np.percentile(values[valid], (2, 98))
-            intensity = np.clip((values - low) * (255 / max(high - low, 1e-9)), 0, 255)
+            intensity = np.clip(values, 0, 90) * (255 / 90)
+        elif values.size:
+            # Leave headroom for percentile interpolation and subtraction.
+            values *= 0.5
+            low, high = np.percentile(values, (2, 98))
+            intensity = (
+                (np.clip(values, low, high) - low) / max(high - low, 5e-10)
+            ) * 255
         else:
-            intensity = np.zeros(values.shape)
-        gray = intensity.astype("uint8")
+            intensity = values
+        gray[valid] = intensity.astype("uint8")
         rgba = np.empty((*gray.shape, 4), dtype="uint8")
         rgba[..., :3] = gray[..., None]
         rgba[..., 3] = valid.astype("uint8") * 255
