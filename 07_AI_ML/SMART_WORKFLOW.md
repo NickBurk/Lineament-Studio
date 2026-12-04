@@ -63,18 +63,29 @@ and 0.5 minimum overlap. Report observed agreement and stability only
 when their denominators offer comparison with other runs. Retain the
 source, candidate, optional review checksums and all contributing runs.
 
-Check exact reversed-or-forward duplicate endpoints within the selected
-published run, endpoints within one source pixel of its footprint edge,
-and ambiguous Ensemble assignment. The edge check identifies a window
-boundary. Tile seam detection requires separate tile evidence. The
-storage and Ensemble readers validate CRS, checksums and cohort
-compatibility before suggestions can be produced. Each flag has a
-clear review reason, and the complete advisory report lists all flags.
-For candidates with no independent decision or a latest Pending
-decision, prioritize geometry flags, then lower available stability, then
-lower available family agreement, and finally ascending FID. Missing
-comparative evidence remains null. Training scores are outside this
-rule-based profile.
+For each selected candidate, count its actual match cluster, including
+singleton support. Stability is available only with two comparable
+runs, and family agreement only with two eligible detector families.
+An ENS-002 ambiguity flag describes cluster membership, since the
+matcher retains its ambiguity count at cluster level.
+
+Apply the inverse source affine to each published endpoint. Treat the
+original coverage as the half-open pixel rectangle
+`[left, right) × [top, bottom)`. Flag outside endpoints separately.
+For an endpoint inside that rectangle, flag a window edge when any
+distance to its four borders is at most one source pixel. This check
+uses the experiment window. Tile seam detection requires separate tile
+evidence. Also flag exact reversed-or-forward duplicate endpoints
+within the selected run. The storage and Ensemble readers validate
+CRS, checksums and cohort compatibility before producing suggestions.
+
+Rank candidates with no independent decision or latest Pending
+decision. Sort by presence of each flag in this order: outside
+coverage, exact duplicate, window edge, ambiguous cluster. Next sort
+by ascending available stability and then ascending available family
+agreement. For each statistic, place null after available values.
+Break all remaining ties by ascending FID. Training scores are
+outside this rule-based profile.
 
 The Desktop shows a bounded advisory table and saves a complete JSON
 report with actor, job ID, UTC time and null approval. Applying or
