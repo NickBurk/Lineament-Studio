@@ -18,6 +18,8 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     OSM_CONTEXT,
+    OSM_GEOPACKAGE,
+    OSM_IMPORTS,
     REVIEW_EXPORT,
 )
 from lineament_core.infrastructure.gis.osm_context import ATTRIBUTION, read_osm_lines
@@ -348,8 +350,11 @@ class ProjectController(QObject):
         ):
             raise ValueError(self.window.text["osm_import"])
         self._osm_output = Path(destination).absolute()
+        descriptor = (
+            OSM_GEOPACKAGE if Path(source).suffix.casefold() == ".gpkg" else OSM_CONTEXT
+        )
         self._run_exchange(
-            OSM_CONTEXT.algorithm, parameters, destination, None, osm_source=source
+            descriptor.algorithm, parameters, destination, None, osm_source=source
         )
 
     def open_osm_context(self, path):
@@ -372,9 +377,17 @@ class ProjectController(QObject):
             self.window,
             self.window.text["osm_import"],
             "",
-            "GeoJSON (*.geojson *.json)",
+            "OpenStreetMap (*.geojson *.json *.gpkg)",
         )
-        if not path or (parameters := osm_settings(self.window)) is None:
+        if (
+            not path
+            or (
+                parameters := osm_settings(
+                    self.window, geopackage=Path(path).suffix.casefold() == ".gpkg"
+                )
+            )
+            is None
+        ):
             return
         if not parameters["source_label"] or not parameters["categories"]:
             self.window.show_problem(self.window.text["osm_required"])
@@ -724,7 +737,10 @@ class ProjectController(QObject):
             if self._lifecycle.result is not None:
                 if self._job.algorithm.id in EXCHANGES:
                     if (
-                        self._job.algorithm == OSM_CONTEXT.algorithm
+                        any(
+                            self._job.algorithm == entry.algorithm
+                            for entry in OSM_IMPORTS
+                        )
                         and osm_output is not None
                     ):
                         self._attach_osm(osm_output)

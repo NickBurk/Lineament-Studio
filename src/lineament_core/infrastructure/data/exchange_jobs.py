@@ -41,6 +41,18 @@ OSM_CONTEXT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+OSM_GEOPACKAGE = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_geopackage", "1.0.0"),
+    OSM_CONTEXT.input_names,
+    OSM_CONTEXT.output_kinds,
+    {
+        **OSM_CONTEXT.parameters,
+        "source_layer": Parameter(ParameterType.STRING, default=""),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
+OSM_IMPORTS = (OSM_CONTEXT, OSM_GEOPACKAGE)
 EXCHANGES = {
-    item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT, OSM_CONTEXT)
+    item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT, *OSM_IMPORTS)
 }
