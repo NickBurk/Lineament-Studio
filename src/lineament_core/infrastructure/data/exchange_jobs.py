@@ -37,7 +37,16 @@ SCIENTIFIC_REPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+SCIENTIFIC_REPORT_PDF = AlgorithmDescriptor(
+    AlgorithmRef("export_scientific_report_pdf", "1.0.0"),
+    SCIENTIFIC_REPORT.input_names,
+    SCIENTIFIC_REPORT.output_kinds,
+    SCIENTIFIC_REPORT.parameters,
+    supports_progress=True,
+    supports_cancellation=True,
+)
+SCIENTIFIC_REPORTS = (SCIENTIFIC_REPORT, SCIENTIFIC_REPORT_PDF)
 EXCHANGES = {
     item.algorithm.id: item
-    for item in (REVIEW_EXPORT, DATASET_EXPORT, SCIENTIFIC_REPORT)
+    for item in (REVIEW_EXPORT, DATASET_EXPORT, *SCIENTIFIC_REPORTS)
 }

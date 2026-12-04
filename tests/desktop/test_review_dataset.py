@@ -158,6 +158,35 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         rows, columns = np.nonzero(image[..., 0] > image[..., 2] + 30.0)
         assert len(rows) >= 40 and np.all((24 <= columns) & (columns <= 28))
         assert window.actions["scientific_report"].isEnabled()
+        from PySide6.QtCore import QSize
+        from PySide6.QtPdf import QPdfDocument
+
+        pdf = tmp_path / "Научный отчёт.pdf"
+        controller.export_scientific_report(pdf)
+        _wait(window)
+        assert window.statusBar().currentMessage() == "Файл сохранён"
+        document = QPdfDocument()
+        assert document.load(str(pdf)) is QPdfDocument.Error.None_
+        try:
+            assert document.pageCount() >= 1
+            extracted = "\n".join(
+                document.getAllText(page).text() for page in range(document.pageCount())
+            )
+            assert "Научный отчёт Lineament Studio" in extracted
+            assert "Осевая ориентация" in extracted
+            assert "thresholds" in extracted and "source_checksum" in extracted
+            page = document.render(0, QSize(596, 842))
+            bgr = np.frombuffer(page.bits(), dtype=np.uint8).reshape(842, 596, 4)
+            assert (
+                np.count_nonzero(
+                    (bgr[..., 0] > bgr[..., 2].astype("int16") + 30)
+                    & (bgr[..., 1] > 170)
+                )
+                >= 20
+            )
+        finally:
+            document.close()
+
         assert len(controller.snapshot["results"]) == 1
         controller.shutdown()
         assert window.close()

@@ -87,12 +87,12 @@ def _map_image(path, crs, band, coverage, lines, cancelled):
             @ Affine.scale(width / columns, height / rows)
         )
 
-    data = raw.data.astype(np.float64)
-    low, high = map(float, np.percentile(data[valid], (2, 98), method="linear"))
+    data = raw.data[valid].astype(np.float64) * 0.5
+    low, high = map(float, np.percentile(data, (2, 98), method="linear"))
     gray = np.full((rows, columns), 34, dtype="uint8")
     if high > low and math.isfinite(high - low):
         gray[valid] = np.rint(
-            45 + 155 * (np.clip(data[valid], low, high) - low) / (high - low)
+            45 + 155 * ((np.clip(data, low, high) - low) / (high - low))
         ).astype("uint8")
     else:
         gray[valid] = 125
@@ -125,18 +125,77 @@ def _orientation_chart(bins, labels):
     )
 
 
+def _orientation_pdf_table(bins, labels):
+    maximum = max((item[2] for item in bins), default=0)
+    rows = []
+    for start, end, count, _length in bins:
+        width = round(140 * count / maximum) if maximum else 0
+        bar = (
+            f'<table cellspacing="0"><tr><td bgcolor="#00767c" width="{width}">&nbsp;</td></tr></table>'
+            if width
+            else ""
+        )
+        rows.append(
+            f"<tr><td>{start:g}–{end:g}°</td><td>{count}</td><td>{bar}</td></tr>"
+        )
+    return (
+        f'<table border="1" cellspacing="0" cellpadding="4"><tr>'
+        f"<th>{labels['azimuth']}</th><th>{labels['counts']}</th><th></th></tr>"
+        f"{''.join(rows)}</table>"
+    )
+
+
+def _write_pdf(staged, html, map_image):
+    from PySide6.QtCore import QMarginsF, QUrl
+    from PySide6.QtGui import (
+        QGuiApplication,
+        QImage,
+        QPageSize,
+        QPdfWriter,
+        QTextDocument,
+    )
+
+    app = QGuiApplication.instance() or QGuiApplication(
+        ["lineament-report", "-platform", "offscreen"]
+    )
+    document = QTextDocument()
+    url = "lineament-report-map.png"
+    image = QImage.fromData(base64.b64decode(map_image.split(",", 1)[1]), "PNG")
+    if image.isNull():
+        raise ValueError("PDF map could not be decoded")
+    document.addResource(QTextDocument.ResourceType.ImageResource, QUrl(url), image)
+    document.setHtml(html.replace(map_image, url, 1))
+    writer = QPdfWriter(str(staged))
+    writer.setCreator("Lineament Studio")
+    writer.setResolution(96)
+    writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    writer.setPageMargins(QMarginsF(12, 12, 12, 12))
+    document.print_(writer)
+    del writer, document, app
+    with staged.open("rb+") as output:
+        header = output.read(5)
+        end = output.seek(0, os.SEEK_END)
+        output.seek(max(0, end - 64))
+        if header != b"%PDF-" or not output.read().rstrip().endswith(b"%%EOF"):
+            raise ValueError("Qt did not generate a complete PDF report")
+        os.fsync(output.fileno())
+
+
 def export_scientific_report(
     root,
     source_id,
     destination,
     *,
     language="ru",
+    output_format="html",
     cancelled=lambda: False,
     progress=lambda _: None,
     on_commit_started=lambda: None,
 ):
     if language not in _LABELS:
         raise ValueError("Report requires RU or EN")
+    if output_format not in {"html", "pdf"}:
+        raise ValueError("Report requires HTML or PDF")
     labels = _LABELS[language]
     check_cancelled(cancelled)
     source, path, crs, runs, evidence, coverage, band = read_detection_runs(
@@ -183,7 +242,11 @@ def export_scientific_report(
             f"<details open><summary>{escape(item['algorithm'])} {escape(item['algorithm_version'])}</summary>"
             f"<pre>{escape(json.dumps(run, ensure_ascii=False, indent=2, allow_nan=False))}</pre></details>"
         )
-    chart = _orientation_chart(rose.bins, labels)
+    chart = (
+        _orientation_pdf_table(rose.bins, labels)
+        if output_format == "pdf"
+        else _orientation_chart(rose.bins, labels)
+    )
     text = f"""<!doctype html>
 <html lang="{language}">
 <meta charset="utf-8">
@@ -208,11 +271,15 @@ section{{margin:2rem 0}} pre{{overflow:auto;white-space:pre-wrap;overflow-wrap:a
 """
     destination = Path(destination)
     with TemporaryDirectory(dir=destination.parent) as temp:
-        staged = Path(temp) / "report.html"
-        with staged.open("xb") as output:
-            output.write(text.encode("utf-8"))
-            output.flush()
-            os.fsync(output.fileno())
+        staged = Path(temp) / f"report.{output_format}"
+        check_cancelled(cancelled)
+        if output_format == "pdf":
+            _write_pdf(staged, text, map_image)
+        else:
+            with staged.open("xb") as output:
+                output.write(text.encode("utf-8"))
+                output.flush()
+                os.fsync(output.fileno())
         check_cancelled(cancelled)
         on_commit_started()
         os.link(staged, destination)

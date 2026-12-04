@@ -19,6 +19,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     EXCHANGES,
     REVIEW_EXPORT,
     SCIENTIFIC_REPORT,
+    SCIENTIFIC_REPORT_PDF,
 )
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
@@ -328,8 +329,13 @@ class ProjectController(QObject):
             or not self.window.ensemble_available
         ):
             raise ValueError(self.window.text["scientific_report"])
+        report = (
+            SCIENTIFIC_REPORT_PDF
+            if Path(destination).suffix.casefold() == ".pdf"
+            else SCIENTIFIC_REPORT
+        )
         self._run_exchange(
-            SCIENTIFIC_REPORT.algorithm,
+            report.algorithm,
             {"language": self.window.language},
             destination,
             None,
@@ -337,17 +343,18 @@ class ProjectController(QObject):
         )
 
     def _report_dialog(self):
-        path, _ = QFileDialog.getSaveFileName(
+        path, selected = QFileDialog.getSaveFileName(
             self.window,
             self.window.text["scientific_report"],
             "",
-            "HTML (*.html)",
-            QFileDialog.Option.DontConfirmOverwrite,
+            "HTML (*.html);;PDF (*.pdf)",
+            options=QFileDialog.Option.DontConfirmOverwrite,
         )
         if path:
-            self.export_scientific_report(
-                path if path.lower().endswith(".html") else path + ".html"
-            )
+            extension = ".pdf" if selected == "PDF (*.pdf)" else ".html"
+            if Path(path).suffix.casefold() != extension:
+                path += extension
+            self.export_scientific_report(path)
 
     def _run_exchange(self, algorithm, parameters, destination, review, *, inputs=None):
         job = Job(

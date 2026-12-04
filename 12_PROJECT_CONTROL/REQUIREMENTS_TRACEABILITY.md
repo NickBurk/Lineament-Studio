@@ -67,7 +67,7 @@ Implementation/test evidence заполняются только по факти
 | QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | clean QGIS execution |
 | GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test |
 | EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip |
-| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | partial: offline HTML export with projected DEM map, axial chart and verified detector parameters; release acceptance pending |
+| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | IN_PROGRESS: offline HTML and PDF export with projected DEM map, axial chart and verified detector parameters; release acceptance pending |
 | NFR-REL-001 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
 | NFR-REL-002 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
 | NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection |

@@ -16,7 +16,8 @@ from .domain import ArtifactRef, JobResult
 from .infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
-    SCIENTIFIC_REPORT,
+    SCIENTIFIC_REPORTS,
+    SCIENTIFIC_REPORT_PDF,
 )
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
@@ -223,7 +224,7 @@ def serve(
         else:
             if (
                 exchange_target is None
-                or (exchange is SCIENTIFIC_REPORT and review_snapshot is not None)
+                or (exchange in SCIENTIFIC_REPORTS and review_snapshot is not None)
                 or exchange is DATASET_EXPORT
                 and review_snapshot is None
             ):
@@ -351,13 +352,14 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
-        elif exchange is SCIENTIFIC_REPORT:
+        elif exchange in SCIENTIFIC_REPORTS:
             from .science.report import export_scientific_report
 
             export_scientific_report(
                 project_root,
                 str(job.inputs["source"].id),
                 exchange_target,
+                output_format="pdf" if exchange is SCIENTIFIC_REPORT_PDF else "html",
                 **parameters,
                 cancelled=cancelled,
                 progress=progress,

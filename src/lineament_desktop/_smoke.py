@@ -124,6 +124,10 @@ def main(arguments):
             assert any(
                 row["status"] == "accepted" for row in manifest["annotations"].values()
             )
+        report = root.parent / "Научный отчёт.pdf"
+        second.export_scientific_report(report)
+        _until(application, lambda: not reopened._busy, "PDF report")
+        assert report.read_bytes().startswith(b"%PDF-")
         assert reopened.close()
     finally:
         second.shutdown()
@@ -134,6 +138,7 @@ def main(arguments):
                 "results": len(algorithms),
                 "preview": "passed",
                 "review_dataset": "passed",
+                "pdf_report": "passed",
             }
         )
     )
