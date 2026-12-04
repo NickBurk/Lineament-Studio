@@ -206,7 +206,13 @@ def _parameters(
 
 
 def serve(
-    project_root: Path, source, target, *, exchange_target=None, review_snapshot=None
+    project_root: Path,
+    source,
+    target,
+    *,
+    exchange_target=None,
+    review_snapshot=None,
+    pdf_writer=None,
 ) -> ExitCode:
     """Consume one job and cooperative cancellation records from binary streams."""
     try:
@@ -224,6 +230,7 @@ def serve(
         else:
             if (
                 exchange_target is None
+                or (exchange is SCIENTIFIC_REPORT_PDF and pdf_writer is None)
                 or (exchange in SCIENTIFIC_REPORTS and review_snapshot is not None)
                 or exchange is DATASET_EXPORT
                 and review_snapshot is None
@@ -360,6 +367,7 @@ def serve(
                 str(job.inputs["source"].id),
                 exchange_target,
                 output_format="pdf" if exchange is SCIENTIFIC_REPORT_PDF else "html",
+                pdf_writer=pdf_writer,
                 **parameters,
                 cancelled=cancelled,
                 progress=progress,
@@ -406,7 +414,7 @@ def serve(
         reader.join()
 
 
-def main() -> int:
+def main(*, pdf_writer=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("project", nargs="?", type=Path)
     parser.add_argument("--probe", action="store_true")
@@ -424,6 +432,7 @@ def main() -> int:
         sys.stdout.buffer,
         exchange_target=args.exchange_target,
         review_snapshot=args.review_snapshot,
+        pdf_writer=pdf_writer,
     )
 
 

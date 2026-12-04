@@ -80,7 +80,8 @@ class ProjectController(QObject):
         self._worker_command = worker_command or (
             sys.executable,
             "-m",
-            "lineament_core.worker",
+            "lineament_desktop",
+            "--worker",
         )
         self.map = MapCanvas(window)
         self.map.preview_error.connect(window.show_problem)

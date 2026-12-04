@@ -34,7 +34,7 @@ def main(arguments):
     worker_command = (
         (sys.executable, "--worker")
         if getattr(sys, "frozen", False)
-        else (sys.executable, "-m", "lineament_core.worker")
+        else (sys.executable, "-m", "lineament_desktop", "--worker")
     )
 
     algorithms = ("hillshade", "slope", "canny_hough", "log_hough", "lsd", "edlines")

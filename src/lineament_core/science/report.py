@@ -145,42 +145,6 @@ def _orientation_pdf_table(bins, labels):
     )
 
 
-def _write_pdf(staged, html, map_image):
-    from PySide6.QtCore import QMarginsF, QUrl
-    from PySide6.QtGui import (
-        QGuiApplication,
-        QImage,
-        QPageSize,
-        QPdfWriter,
-        QTextDocument,
-    )
-
-    app = QGuiApplication.instance() or QGuiApplication(
-        ["lineament-report", "-platform", "offscreen"]
-    )
-    document = QTextDocument()
-    url = "lineament-report-map.png"
-    image = QImage.fromData(base64.b64decode(map_image.split(",", 1)[1]), "PNG")
-    if image.isNull():
-        raise ValueError("PDF map could not be decoded")
-    document.addResource(QTextDocument.ResourceType.ImageResource, QUrl(url), image)
-    document.setHtml(html.replace(map_image, url, 1))
-    writer = QPdfWriter(str(staged))
-    writer.setCreator("Lineament Studio")
-    writer.setResolution(96)
-    writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
-    writer.setPageMargins(QMarginsF(12, 12, 12, 12))
-    document.print_(writer)
-    del writer, document, app
-    with staged.open("rb+") as output:
-        header = output.read(5)
-        end = output.seek(0, os.SEEK_END)
-        output.seek(max(0, end - 64))
-        if header != b"%PDF-" or not output.read().rstrip().endswith(b"%%EOF"):
-            raise ValueError("Qt did not generate a complete PDF report")
-        os.fsync(output.fileno())
-
-
 def export_scientific_report(
     root,
     source_id,
@@ -188,6 +152,7 @@ def export_scientific_report(
     *,
     language="ru",
     output_format="html",
+    pdf_writer=None,
     cancelled=lambda: False,
     progress=lambda _: None,
     on_commit_started=lambda: None,
@@ -196,6 +161,8 @@ def export_scientific_report(
         raise ValueError("Report requires RU or EN")
     if output_format not in {"html", "pdf"}:
         raise ValueError("Report requires HTML or PDF")
+    if output_format == "pdf" and pdf_writer is None:
+        raise ValueError("PDF requires the Desktop document renderer")
     labels = _LABELS[language]
     check_cancelled(cancelled)
     source, path, crs, runs, evidence, coverage, band = read_detection_runs(
@@ -274,7 +241,7 @@ section{{margin:2rem 0}} pre{{overflow:auto;white-space:pre-wrap;overflow-wrap:a
         staged = Path(temp) / f"report.{output_format}"
         check_cancelled(cancelled)
         if output_format == "pdf":
-            _write_pdf(staged, text, map_image)
+            pdf_writer(staged, text, map_image)
         else:
             with staged.open("xb") as output:
                 output.write(text.encode("utf-8"))
