@@ -58,12 +58,15 @@ The offline Worker accepts a small standalone `.osm.pbf` extract up to
 OSM driver with fixed category columns, and considers the lines,
 multilinestrings and multipolygons layers. Building ways with closed
 rings are imported as polygon outlines. Point-only tags and generic
-geometry collections are outside this context profile. The caps apply to
-the aggregate exported features, segments and bytes before publication.
-The native OSM parser may need temporary indexing space even when few
-features match. Use a small regional extract and a writable temporary
-directory. Cancellation is checked between parser calls, filtering and
-publication.
+geometry collections are outside this context profile. Before calling GDAL, verify PBF block framing, validate raw or zlib
+blob lengths, and cap decoded data at 4 MiB per blob and 24 MiB overall.
+Admit at most 1,024 blocks, 250,000 nodes, and 50,000 ways plus relations.
+These admission limits bound the input available to the GDAL SQLite
+index. GDAL spills its temporary index to the Worker staging directory
+after 8 MiB. Peak disk and memory still depend on the GDAL runtime and
+geometry. Use a small regional extract and a writable temporary directory.
+Separate caps apply to aggregate exported features, segments and bytes.
+Cancellation is checked between parser calls, filtering and publication.
 
 The external overlay shares version 2 provenance with GeoPackage-derived
 overlays and records the source format and fixed layer list. PBF import

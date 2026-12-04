@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 from ..data.manifest import encode
 from ..execution import check_cancelled, copy_stream, digest_file, notify
+from .osm_pbf import validate_osm_pbf
 
 MAX_INPUT_BYTES = 16 * 1024**2
 MAX_FEATURES = 25_000
@@ -183,6 +184,7 @@ def _pbf_snapshot(path, cancelled):
         folder = Path(temp)
         private = folder / "source.osm.pbf"
         digest = _copy_native(Path(path), private, "PBF", cancelled)
+        validate_osm_pbf(private, cancelled)
         config = folder / "osmconf.ini"
         config.write_text(
             "[general]\nclosed_ways_are_polygons=building\n"

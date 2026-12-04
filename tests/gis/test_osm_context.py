@@ -273,3 +273,62 @@ def test_osm_pbf_rejects_mislabeled_data_and_total_limit(
     with pytest.raises(ValueError, match="feature limit"):
         export_osm_context(osm_pbf, output, **options)
     assert not output.exists()
+
+
+def _pbf_with_compressed_blob(tmp_path, osm_pbf, payload, declared):
+    import zlib
+
+    raw = osm_pbf.read_bytes()
+    # The fixture's first BlobHeader and header Blob each fit in one-byte lengths.
+    first_header = int.from_bytes(raw[:4], "big")
+    first_blob = raw[4 + first_header - 1]
+    end = 4 + first_header + first_blob
+    encoded = zlib.compress(payload)
+    blob = bytes((0x10, declared, 0x1A, len(encoded))) + encoded
+    header = b"\x0a\x07OSMData\x18" + bytes((len(blob),))
+    candidate = tmp_path / "compressed.osm.pbf"
+    candidate.write_bytes(raw[:end] + len(header).to_bytes(4, "big") + header + blob)
+    return candidate
+
+
+def test_osm_pbf_rejects_oversized_and_lying_compressed_blobs(
+    tmp_path, monkeypatch, osm_pbf
+):
+    from lineament_core.infrastructure.gis import osm_pbf as admission
+
+    malicious = _pbf_with_compressed_blob(tmp_path, osm_pbf, b"x" * 100, 25)
+    with pytest.raises(ValueError, match="decoded length"):
+        admission.validate_osm_pbf(malicious, lambda: False)
+    monkeypatch.setattr(admission, "_MAX_EXPANDED", 40)
+    with pytest.raises(ValueError, match="decoded blob budget"):
+        admission.validate_osm_pbf(malicious, lambda: False)
+    malicious.write_bytes(malicious.read_bytes()[:-1])
+    with pytest.raises(ValueError, match="Truncated"):
+        admission.validate_osm_pbf(malicious, lambda: False)
+
+
+def test_osm_pbf_admission_counts_nodes_before_native_parsing(osm_pbf, monkeypatch):
+    from lineament_core.infrastructure.gis import osm_pbf as admission
+
+    monkeypatch.setattr(admission, "_MAX_NODES", 2)
+    with pytest.raises(ValueError, match="native indexing entity budget"):
+        admission.validate_osm_pbf(osm_pbf, lambda: False)
+
+
+def test_osm_pbf_accepts_valid_zlib_with_matching_decoded_length(tmp_path, osm_pbf):
+    raw = osm_pbf.read_bytes()
+    first_header = int.from_bytes(raw[:4], "big")
+    next_header = 4 + first_header + raw[4 + first_header - 1]
+    second_header = int.from_bytes(raw[next_header : next_header + 4], "big")
+    primitive = raw[next_header + 4 + second_header + 2 :]
+    compressed = _pbf_with_compressed_blob(tmp_path, osm_pbf, primitive, len(primitive))
+    output = tmp_path / "overlay.geojson"
+    export_osm_context(
+        compressed,
+        output,
+        source_label="Compressed fixture",
+        acquisition_date=NOW,
+        categories=("roads", "buildings"),
+        pbf=True,
+    )
+    assert len(read_osm_lines(output)) == 4
