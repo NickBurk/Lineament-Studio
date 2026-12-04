@@ -27,6 +27,7 @@ def main(argv=None):
     parser.add_argument("--lang", choices=("ru", "en"), default="ru")
     options = parser.parse_args(arguments)
 
+    from PySide6.QtCore import QCoreApplication, QEvent
     from PySide6.QtWidgets import QApplication
 
     from .controller import ProjectController
@@ -48,6 +49,8 @@ def main(argv=None):
         return application.exec()
     finally:
         controller.shutdown()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
 
 
 if __name__ == "__main__":

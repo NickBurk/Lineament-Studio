@@ -29,6 +29,35 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+STANDARD_ENSEMBLE = AlgorithmDescriptor(
+    AlgorithmRef("standard_ensemble_export", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"standard_ensemble"}),
+    {
+        "distance_m": Parameter(ParameterType.NUMBER),
+        "band": Parameter(ParameterType.INTEGER, default=1),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
+CONSENSUS_PREVIEW = AlgorithmDescriptor(
+    AlgorithmRef("compare_expert_snapshots", "1.0.0"),
+    frozenset(),
+    frozenset({"consensus_preview"}),
+    supports_cancellation=True,
+)
+CONSENSUS_EXPORT = AlgorithmDescriptor(
+    AlgorithmRef("export_expert_consensus", "1.0.0"),
+    frozenset(),
+    frozenset({"consensus_snapshot"}),
+    {
+        "adjudicator": Parameter(ParameterType.STRING),
+        "choices": Parameter(ParameterType.OBJECT),
+        "confirmed_digest": Parameter(ParameterType.STRING),
+    },
+    supports_cancellation=True,
+)
+CONSENSUS = (CONSENSUS_PREVIEW, CONSENSUS_EXPORT)
 TRAIN_FOREST = AlgorithmDescriptor(
     AlgorithmRef("train_review_forest", "1.0.0"),
     frozenset(),
@@ -38,5 +67,12 @@ TRAIN_FOREST = AlgorithmDescriptor(
     supports_cancellation=True,
 )
 EXCHANGES = {
-    item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT, TRAIN_FOREST)
+    item.algorithm.id: item
+    for item in (
+        REVIEW_EXPORT,
+        DATASET_EXPORT,
+        STANDARD_ENSEMBLE,
+        TRAIN_FOREST,
+        *CONSENSUS,
+    )
 }
