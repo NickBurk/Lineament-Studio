@@ -34,6 +34,9 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "standard_ensemble": "Run standard Ensemble",
+        "standard_distance_required": "Enter a positive matching tolerance in metres.",
+        "standard_estimate": "24 runs: 8 azimuths and scales 1×/2×/4× at 45°. Source window {width}×{height}. Working budget: {memory} MiB RAM and up to {disk} MiB temporary disk. Duration estimate unavailable.",
         "consensus_preview": "Compare expert snapshots",
         "consensus_show_geometry": "Double-click to inspect the full projected geometry",
         "consensus_vertices": "Projected vertices",
@@ -141,6 +144,9 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "standard_ensemble": "Запустить стандартный Ensemble",
+        "standard_distance_required": "Укажите положительный допуск сопоставления в метрах.",
+        "standard_estimate": "24 прогона: 8 азимутов и масштабы 1×/2×/4× при 45°. Окно {width}×{height}. Рабочий бюджет: {memory} МиБ памяти и до {disk} МиБ временного диска. Оценка времени пока недоступна.",
         "consensus_preview": "Сравнить экспертные снимки",
         "consensus_show_geometry": "Дважды нажмите, чтобы увидеть все вершины в проекционных координатах",
         "consensus_vertices": "Вершины в проекционных координатах",
@@ -273,6 +279,7 @@ class ProjectWindow(QMainWindow):
     batch_requested = Signal()
     export_requested = Signal()
     ensemble_requested = Signal()
+    standard_ensemble_requested = Signal()
     support_requested = Signal()
     statistics_requested = Signal()
     review_requested = Signal()
@@ -301,6 +308,7 @@ class ProjectWindow(QMainWindow):
             ("import", self.import_requested),
             ("export", self.export_requested),
             ("ensemble", self.ensemble_requested),
+            ("standard_ensemble", self.standard_ensemble_requested),
             ("support", self.support_requested),
             ("statistics", self.statistics_requested),
             ("review_snapshot", self.review_requested),
@@ -572,7 +580,12 @@ class ProjectWindow(QMainWindow):
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
         self.support_full.setEnabled(ready and self.ensemble_available)
-        self.ensemble_distance.setEnabled(ready and self.ensemble_available)
+        self.ensemble_distance.setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
+        self.actions["standard_ensemble"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
         self.actions["run"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
         )
