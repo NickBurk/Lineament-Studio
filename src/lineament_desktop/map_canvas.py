@@ -20,6 +20,7 @@ from rasterio.vrt import WarpedVRT
 from rasterio.warp import transform as transform_points
 from rasterio.windows import Window
 
+from lineament_core.infrastructure.gis.geological_raster import render_geological_raster
 from lineament_core.infrastructure.gis.vector import read_candidate_lines
 from lineament_core.science.detection import DETECTORS
 
@@ -66,6 +67,20 @@ def _render(layers, grid, rect, pixels):
     for layer in layers:
         if not layer.visible:
             output.append(None)
+            continue
+        if layer.kind == "geology_raster":
+            try:
+                rgba = render_geological_raster(
+                    layer.path,
+                    crs,
+                    transform,
+                    (width, height),
+                    window,
+                    (preview_width, preview_height),
+                )
+                output.append((rgba.tobytes(), preview_width, preview_height, window))
+            except (OSError, ValueError, rasterio.errors.RasterioError) as error:
+                output.append(error)
             continue
         if layer.kind in DETECTORS:
             source_crs, segments = read_candidate_lines(layer.path)
@@ -252,6 +267,11 @@ class MapCanvas(QGraphicsView):
         if result is None:
             return
         for item, layer, preview in zip(self._items, self._layers, result, strict=True):
+            if isinstance(preview, Exception):
+                item.setPixmap(QPixmap())
+                item.setVisible(False)
+                self.preview_error.emit(str(preview))
+                continue
             if preview is None:
                 item.setVisible(False)
                 continue
