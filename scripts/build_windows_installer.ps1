@@ -16,17 +16,21 @@ if ($bundleMetadata.commit -cne $Commit -or $bundleMetadata.version -notmatch '^
     throw 'Extracted bundle metadata does not match the installer candidate.'
 }
 
-$compiler = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-if ($null -ne $compiler) {
-    $compilerPath = $compiler.Source
+$installedCompiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+if (Test-Path -LiteralPath $installedCompiler -PathType Leaf) {
+    $compilerPath = $installedCompiler
 } else {
-    $compilerPath = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-}
-if (-not (Test-Path -LiteralPath $compilerPath -PathType Leaf)) {
-    throw 'Inno Setup compiler ISCC.exe is unavailable on this Windows runner.'
+    $compiler = Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue
+    if ($null -eq $compiler) {
+        throw 'Inno Setup compiler ISCC.exe is unavailable on this Windows runner.'
+    }
+    $compilerPath = $compiler.Source
 }
 $compilerInfo = (Get-Item -LiteralPath $compilerPath).VersionInfo
-$displayVersion = $compilerInfo.ProductVersion
+$displayVersion = [string]$compilerInfo.ProductVersion
+if ($displayVersion -match 'Chocolatey Shim') {
+    throw "ISCC on PATH points to a Chocolatey shim and the installed compiler was not found at '$installedCompiler'."
+}
 $numericVersion = [version]::new(
     $compilerInfo.FileMajorPart, $compilerInfo.FileMinorPart, $compilerInfo.FileBuildPart
 )
