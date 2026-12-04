@@ -8,6 +8,7 @@ from lineament_core.infrastructure.execution import check_cancelled
 from .postprocess import _length, _point
 
 VERSION = "1.0.0"
+FULL_VERSION = "1.1.0"
 COMPONENTS = ("I", "D", "S", "M")
 MAX_PIXELS = 1_000_000
 MAX_GROUPS = 256
@@ -184,7 +185,16 @@ def line_component(
     return np.ma.array(np.clip(score, 0, 1), mask=~valid)
 
 
-def export_project_support(root, source_id, destination, *, sigma_m, cutoff_m):
+def export_project_support(
+    root,
+    source_id,
+    destination,
+    *,
+    sigma_m,
+    cutoff_m,
+    full=False,
+    cancelled=lambda: False,
+):
     """Export a support archive for one comparable set of completed detections."""
     import json
     import os
@@ -198,14 +208,29 @@ def export_project_support(root, source_id, destination, *, sigma_m, cutoff_m):
     from rasterio.windows import Window
 
     from lineament_core.infrastructure.data.manifest import checksum
-    from lineament_core.infrastructure.gis.raster import open_tiff, read_dem_samples
+    from lineament_core.infrastructure.gis.raster import (
+        band_calibration,
+        open_tiff,
+        physical_samples,
+        read_dem_samples,
+    )
 
     from .ensemble import read_detection_runs
+    from .slope import UNITS, SlopeParameters
+    from .support_evidence import directional_groups, morphometric_support
 
     source, source_path, crs, runs, evidence, coverage, band = read_detection_runs(
         root, source_id
     )
+    if full and (
+        len({item.family for item in runs}) < 2
+        or len({item.scale for item in runs}) < 2
+    ):
+        raise ValueError(
+            "Full LSM requires at least two detector families and two scales"
+        )
     col, row, width, height = coverage
+    check_cancelled(cancelled)
     if width * height > MAX_PIXELS:
         raise ValueError(
             "Support map exceeds the bounded one-million-pixel source window"
@@ -218,10 +243,23 @@ def export_project_support(root, source_id, destination, *, sigma_m, cutoff_m):
         samples = read_dem_samples(dataset, band, Window(*coverage))
         transform = dataset.transform @ Affine.translation(col, row)
         valid = ~np.ma.getmaskarray(samples) & np.isfinite(samples.data)
+        if full:
+            if min(width, height) < 3 or not valid.all():
+                raise ValueError(
+                    "Full LSM requires a fully valid three-by-three DEM window"
+                )
+            scale, offset = band_calibration(dataset, band)
+            unit = dataset.units[band - 1]
+            vertical = UNITS.get(unit.strip().lower()) if unit else None
+            if vertical is None:
+                raise ValueError("Full LSM requires a supported source vertical unit")
+            SlopeParameters(vertical).resolve_unit(unit)
     if checksum(source_path) != source["checksum"]:
         raise ValueError("Support map source checksum changed during read")
     factor = crs.linear_units_factor[1]
     result_components = {}
+    derived = {}
+    version = FULL_VERSION if full else VERSION
     for label, attribute in (("D", "family"), ("S", "scale")):
         groups = (
             (getattr(item, attribute), (line.endpoints for line in item.candidates))
@@ -229,11 +267,53 @@ def export_project_support(root, source_id, destination, *, sigma_m, cutoff_m):
         )
         result_components[label] = Component(
             line_component(
-                valid, transform, factor, groups, sigma_m=sigma_m, cutoff_m=cutoff_m
+                valid,
+                transform,
+                factor,
+                groups,
+                sigma_m=sigma_m,
+                cutoff_m=cutoff_m,
+                cancelled=cancelled,
             ),
             transform,
             crs,
         )
+    if full:
+        derived["source_calibration"] = {
+            "scale": scale,
+            "offset_excluded_from_derivatives": offset,
+            "vertical_unit": unit,
+            "vertical_metres_per_unit": vertical,
+            "horizontal_metres_per_unit": factor,
+        }
+        interior = valid.copy()
+        interior[[0, -1], :] = False
+        interior[:, [0, -1]] = False
+        directions = derived["I"] = {}
+        direction = line_component(
+            interior,
+            transform,
+            factor,
+            directional_groups(
+                physical_samples(samples, scale, 0),
+                transform,
+                factor,
+                vertical,
+                directions,
+                cancelled,
+            ),
+            sigma_m=sigma_m,
+            cutoff_m=cutoff_m,
+            cancelled=cancelled,
+        )
+        check_cancelled(cancelled)
+        morphometric, derived["M"] = morphometric_support(
+            samples, scale, transform, factor, vertical
+        )
+        terrain = np.ma.masked_all(interior.shape, dtype=np.float64)
+        terrain[1:-1, 1:-1] = morphometric
+        result_components["I"] = Component(direction, transform, crs)
+        result_components["M"] = Component(terrain, transform, crs)
     result = combine(result_components)
     layers = {
         "LSM_DEM.tif": result.score,
@@ -248,6 +328,7 @@ def export_project_support(root, source_id, destination, *, sigma_m, cutoff_m):
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         folder = Path(temp)
         for filename, values in layers.items():
+            check_cancelled(cancelled)
             path = folder / filename
             with (
                 rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True),
@@ -271,11 +352,11 @@ def export_project_support(root, source_id, destination, *, sigma_m, cutoff_m):
                 output.write(values.astype("float32").filled(-1), 1)
                 output.write_mask(~np.ma.getmaskarray(values))
                 output.update_tags(
-                    profile="bounded-line-support", profile_version=VERSION
+                    profile="bounded-line-support", profile_version=version
                 )
         valid_scores = result.score.compressed()
         metadata = {
-            "version": VERSION,
+            "version": version,
             "profile": "bounded-line-support",
             "source_asset_id": source_id,
             "source_version_id": source["source_version_id"],
@@ -285,7 +366,9 @@ def export_project_support(root, source_id, destination, *, sigma_m, cutoff_m):
             "sigma_m": sigma_m,
             "cutoff_m": cutoff_m,
             "weights": result.weights,
-            "disabled_components": ["I", "M"],
+            "disabled_components": [
+                label for label in COMPONENTS if label not in result_components
+            ],
             "runs": evidence,
             "statistics": {
                 "count": int(valid_scores.size),
@@ -296,6 +379,8 @@ def export_project_support(root, source_id, destination, *, sigma_m, cutoff_m):
                 else None,
             },
         }
+        if full:
+            metadata["component_provenance"] = derived
         staged = folder / "support.zip"
         with zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for name in layers:
@@ -303,4 +388,5 @@ def export_project_support(root, source_id, destination, *, sigma_m, cutoff_m):
             archive.writestr(
                 "metadata.json", json.dumps(metadata, allow_nan=False, indent=2)
             )
+        check_cancelled(cancelled)
         os.link(staged, destination)
