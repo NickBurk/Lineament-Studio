@@ -13,7 +13,12 @@ from uuid import UUID
 from .application import AlgorithmRegistry, Job
 from .diagnostics import ContractError, ErrorCode
 from .domain import ArtifactRef, JobResult
-from .infrastructure.data.exchange_jobs import DATASET_EXPORT, EXCHANGES, OSM_IMPORTS
+from .infrastructure.data.exchange_jobs import (
+    DATASET_EXPORT,
+    EXCHANGES,
+    OSM_IMPORTS,
+    OSM_PBF,
+)
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
@@ -366,6 +371,7 @@ def serve(
             export_osm_context(
                 osm_source,
                 exchange_target,
+                pbf=exchange is OSM_PBF,
                 **parameters,
                 cancelled=cancelled,
                 progress=progress,

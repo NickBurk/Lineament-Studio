@@ -49,3 +49,23 @@ New GeoPackage-derived overlays use provenance version 2. Existing
 GeoJSON-derived version 1 overlays and jobs remain supported. The source
 and project remain unchanged. PBF, online queries and contextual-layer
 catalog integration remain separate.
+
+
+## PBF input
+
+The offline Worker accepts a small standalone `.osm.pbf` extract up to
+16 MiB. It copies and hashes the original file, uses the installed GDAL
+OSM driver with fixed category columns, and considers the lines,
+multilinestrings and multipolygons layers. Building ways with closed
+rings are imported as polygon outlines. Point-only tags and generic
+geometry collections are outside this context profile. The caps apply to
+the aggregate exported features, segments and bytes before publication.
+The native OSM parser may need temporary indexing space even when few
+features match. Use a small regional extract and a writable temporary
+directory. Cancellation is checked between parser calls, filtering and
+publication.
+
+The external overlay shares version 2 provenance with GeoPackage-derived
+overlays and records the source format and fixed layer list. PBF import
+uses a separate additive Worker algorithm without changing the existing
+GeoJSON and GeoPackage jobs.

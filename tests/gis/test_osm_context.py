@@ -1,5 +1,6 @@
 import json
 from hashlib import sha256
+from pathlib import Path
 
 import pytest
 
@@ -222,3 +223,53 @@ def test_osm_geopackage_requires_sqlite_header_before_native_read(tmp_path):
             categories=("roads",),
             source_layer="",
         )
+
+
+@pytest.fixture
+def osm_pbf():
+    # Synthetic PBF: one two-node highway way and one closed triangular building way.
+    return Path(__file__).parents[1] / "fixtures" / "osm-context.osm.pbf"
+
+
+def test_osm_pbf_import_recovers_tagged_ways_and_original_digest(tmp_path, osm_pbf):
+    output = tmp_path / "overlay.geojson"
+    raw = osm_pbf.read_bytes()
+    export_osm_context(
+        osm_pbf,
+        output,
+        source_label="PBF fixture",
+        acquisition_date=NOW,
+        categories=("roads", "buildings"),
+        pbf=True,
+    )
+    report = json.loads(output.read_bytes())
+    metadata = report["lineament_osm"]
+    assert metadata["source_checksum"] == "sha256:" + sha256(raw).hexdigest()
+    assert metadata["source_format"] == "OSM PBF"
+    assert metadata["source_layer"] == "lines,multilinestrings,multipolygons"
+    assert [feature["properties"] for feature in report["features"]] == [
+        {"roads": "service"},
+        {"buildings": "yes"},
+    ]
+    traces = read_osm_lines(output)
+    assert traces[0] == ((15.0, 50.0), (15.001, 50.0))
+    assert len(traces) == 4
+    assert osm_pbf.read_bytes() == raw
+
+
+def test_osm_pbf_rejects_mislabeled_data_and_total_limit(
+    tmp_path, monkeypatch, osm_pbf
+):
+    from lineament_core.infrastructure.gis import osm_context
+
+    output = tmp_path / "overlay.geojson"
+    options = dict(
+        source_label="Fixture", acquisition_date=NOW, categories=("roads",), pbf=True
+    )
+    fake = _source(tmp_path / "pretend.osm.pbf", [])
+    with pytest.raises(ValueError, match="OpenStreetMap PBF header"):
+        export_osm_context(fake, output, **options)
+    monkeypatch.setattr(osm_context, "MAX_FEATURES", 1)
+    with pytest.raises(ValueError, match="feature limit"):
+        export_osm_context(osm_pbf, output, **options)
+    assert not output.exists()

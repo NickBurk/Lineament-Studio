@@ -7,6 +7,7 @@ on:
     paths:
       - 'packaging/**'
       - 'scripts/smoke_windows_bundle.py'
+      - 'tests/fixtures/osm-context.osm.pbf'
       - 'src/**'
       - 'pyproject.toml'
       - 'uv.lock'

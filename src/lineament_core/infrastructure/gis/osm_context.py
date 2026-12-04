@@ -54,33 +54,18 @@ def _snapshot(path):
     return raw, data
 
 
-def _geopackage_snapshot(path, layer, cancelled):
-    from pyogrio import (
-        get_gdal_config_option,
-        list_layers,
-        read_info,
-        set_gdal_config_options,
-    )
-    from pyogrio.raw import read, write
-    from rasterio.crs import CRS
-
-    path = Path(path)
+def _copy_native(path, private, format_name, cancelled, *, sidecars=()):
     if not S_ISREG(path.stat().st_mode):
-        raise ValueError("OSM context requires a regular GeoPackage")
-    with TemporaryDirectory() as temp:
-        private = Path(temp) / "source.gpkg"
-        sidecars = [
-            path.with_name(path.name + suffix)
-            for suffix in ("-wal", "-shm", "-journal")
-        ]
-        with path.open("rb") as source, private.open("xb") as target:
-            original = os.fstat(source.fileno())
-            if not S_ISREG(original.st_mode) or original.st_size > MAX_INPUT_BYTES:
-                raise ValueError("OSM GeoPackage exceeds the 16 MiB profile")
-            if any(item.exists() or item.is_symlink() for item in sidecars):
-                raise ValueError(
-                    "Close/checkpoint the OSM GeoPackage and select a standalone copy without SQLite sidecars"
-                )
+        raise ValueError(f"OSM context requires a regular {format_name} file")
+    with path.open("rb") as source, private.open("xb") as target:
+        original = os.fstat(source.fileno())
+        if not S_ISREG(original.st_mode) or original.st_size > MAX_INPUT_BYTES:
+            raise ValueError(f"OSM {format_name} exceeds the 16 MiB profile")
+        if any(item.exists() or item.is_symlink() for item in sidecars):
+            raise ValueError(
+                "Close/checkpoint the OSM GeoPackage and select a standalone copy without SQLite sidecars"
+            )
+        if format_name == "GeoPackage":
             header = source.read(72)
             if header[:16] != b"SQLite format 3\x00" or header[68:72] not in {
                 b"GPKG",
@@ -88,18 +73,74 @@ def _geopackage_snapshot(path, layer, cancelled):
                 b"GP11",
             }:
                 raise ValueError("Expected a GeoPackage SQLite file header")
-            source.seek(0)
-            copy_stream(source, target, cancelled, max_bytes=MAX_INPUT_BYTES)
-            final = os.fstat(source.fileno())
-            if (final.st_size, final.st_mtime_ns, final.st_ctime_ns) != (
-                original.st_size,
-                original.st_mtime_ns,
-                original.st_ctime_ns,
-            ) or any(item.exists() or item.is_symlink() for item in sidecars):
-                raise ValueError("OSM GeoPackage changed during copying")
-        digest = digest_file(private, cancelled)
-        rows = list_layers(private)
-        candidates = [str(name) for name, kind in rows if kind is not None]
+        else:
+            length = int.from_bytes(source.read(4), "big")
+            if not 11 <= length < 64 * 1024 or not source.read(length).startswith(
+                b"\x0a\x09OSMHeader"
+            ):
+                raise ValueError("Expected a canonical OpenStreetMap PBF header")
+        source.seek(0)
+        copy_stream(source, target, cancelled, max_bytes=MAX_INPUT_BYTES)
+        final = os.fstat(source.fileno())
+        if (final.st_size, final.st_mtime_ns, final.st_ctime_ns) != (
+            original.st_size,
+            original.st_mtime_ns,
+            original.st_ctime_ns,
+        ) or any(item.exists() or item.is_symlink() for item in sidecars):
+            raise ValueError(f"OSM {format_name} changed during copying")
+    return digest_file(private, cancelled)
+
+
+def _convert_native_layer(private, layer, info, converted, cancelled, limit, **options):
+    from pyogrio.raw import read, write
+
+    columns = [field for field in _TAGS.values() if field in info["fields"]]
+    check_cancelled(cancelled)
+    meta, _, geometry, fields = read(
+        private, layer=layer, columns=columns, max_features=limit + 1, **options
+    )
+    if geometry is None or len(geometry) > limit:
+        raise ValueError("OSM input exceeds the feature limit or has no spatial layer")
+    if sum(len(item) for item in geometry if item is not None) > MAX_INPUT_BYTES:
+        raise ValueError("OSM input exceeds the geometry size limit")
+    check_cancelled(cancelled)
+    if not len(geometry):
+        return []
+    write(
+        converted,
+        geometry,
+        fields,
+        meta["fields"],
+        driver="GeoJSON",
+        geometry_type=meta["geometry_type"],
+        crs=meta["crs"],
+        layer_options={"RFC7946": "YES", "COORDINATE_PRECISION": "9"},
+    )
+    check_cancelled(cancelled)
+    document, _ = _snapshot(converted)
+    return document["features"]
+
+
+def _geopackage_snapshot(path, layer, cancelled):
+    from pyogrio import (
+        get_gdal_config_option,
+        list_layers,
+        read_info,
+        set_gdal_config_options,
+    )
+    from rasterio.crs import CRS
+
+    path = Path(path)
+    with TemporaryDirectory() as temp:
+        private = Path(temp) / "source.gpkg"
+        sidecars = [
+            path.with_name(path.name + suffix)
+            for suffix in ("-wal", "-shm", "-journal")
+        ]
+        digest = _copy_native(path, private, "GeoPackage", cancelled, sidecars=sidecars)
+        candidates = [
+            str(name) for name, kind in list_layers(private) if kind is not None
+        ]
         if not layer and len(candidates) == 1:
             layer = candidates[0]
         if (
@@ -116,38 +157,70 @@ def _geopackage_snapshot(path, layer, cancelled):
             raise ValueError(
                 "OSM GeoPackage layer requires a geographic or projected CRS"
             )
-        columns = [field for field in _TAGS.values() if field in info["fields"]]
-        converted = Path(temp) / "normalized.geojson"
         previous_network = get_gdal_config_option("PROJ_NETWORK")
         set_gdal_config_options({"PROJ_NETWORK": "OFF"})
         try:
-            check_cancelled(cancelled)
-            meta, _, geometry, fields = read(
-                private, layer=layer, columns=columns, max_features=MAX_FEATURES + 1
-            )
-            if len(geometry) > MAX_FEATURES:
-                raise ValueError("OSM GeoPackage layer exceeds the feature limit")
-            if (
-                sum(len(item) for item in geometry if item is not None)
-                > MAX_INPUT_BYTES
-            ):
-                raise ValueError("OSM GeoPackage layer exceeds the geometry size limit")
-            check_cancelled(cancelled)
-            write(
-                converted,
-                geometry,
-                fields,
-                meta["fields"],
-                driver="GeoJSON",
-                geometry_type=meta["geometry_type"],
-                crs=meta["crs"],
-                layer_options={"RFC7946": "YES", "COORDINATE_PRECISION": "9"},
+            features = _convert_native_layer(
+                private,
+                layer,
+                info,
+                Path(temp) / "normalized.geojson",
+                cancelled,
+                MAX_FEATURES,
             )
         finally:
             set_gdal_config_options({"PROJ_NETWORK": previous_network})
-        check_cancelled(cancelled)
-        document, _ = _snapshot(converted)
-        return document, digest, layer
+        return {"features": features}, digest, layer
+
+
+_PBF_LAYERS = ("lines", "multilinestrings", "multipolygons")
+
+
+def _pbf_snapshot(path, cancelled):
+    from pyogrio import get_gdal_config_option, read_info, set_gdal_config_options
+
+    with TemporaryDirectory() as temp:
+        folder = Path(temp)
+        private = folder / "source.osm.pbf"
+        digest = _copy_native(Path(path), private, "PBF", cancelled)
+        config = folder / "osmconf.ini"
+        config.write_text(
+            "[general]\nclosed_ways_are_polygons=building\n"
+            + "".join(
+                f"[{layer}]\nattributes={','.join(_TAGS.values())}\nother_tags=no\n"
+                for layer in _PBF_LAYERS
+            ),
+            encoding="ascii",
+        )
+        options = {
+            "CONFIG_FILE": str(config),
+            "USE_CUSTOM_INDEXING": "NO",
+            "MAX_TMPFILE_SIZE": "8",
+        }
+        settings = {"PROJ_NETWORK": "OFF", "CPL_TMPDIR": str(folder)}
+        previous = {key: get_gdal_config_option(key) for key in settings}
+        set_gdal_config_options(settings)
+        try:
+            features = []
+            for layer in _PBF_LAYERS:
+                check_cancelled(cancelled)
+                info = read_info(private, layer=layer, **options)
+                if info["driver"] != "OSM" or info["crs"] != "EPSG:4326":
+                    raise ValueError("Expected OpenStreetMap PBF data in WGS84")
+                features.extend(
+                    _convert_native_layer(
+                        private,
+                        layer,
+                        info,
+                        folder / f"{layer}.geojson",
+                        cancelled,
+                        MAX_FEATURES - len(features),
+                        **options,
+                    )
+                )
+        finally:
+            set_gdal_config_options(previous)
+        return {"features": features}, digest
 
 
 def _point(point):
@@ -217,6 +290,7 @@ def export_osm_context(
     acquisition_date,
     categories,
     source_layer=None,
+    pbf=False,
     cancelled=lambda: False,
     progress=lambda _: None,
     on_commit_started=lambda: None,
@@ -239,17 +313,23 @@ def export_osm_context(
         raise ValueError("Select distinct OSM context categories")
     check_cancelled(cancelled)
     kind = Path(source_path).suffix.casefold()
-    if kind == ".gpkg" and type(source_layer) is str:
+    if kind == ".pbf" and pbf is True and source_layer is None:
+        source, digest = _pbf_snapshot(source_path, cancelled)
+        format_evidence = {
+            "source_format": "OSM PBF",
+            "source_layer": ",".join(_PBF_LAYERS),
+        }
+    elif kind == ".gpkg" and not pbf and type(source_layer) is str:
         source, digest, layer = _geopackage_snapshot(
             source_path, source_layer, cancelled
         )
         format_evidence = {"source_format": "GeoPackage", "source_layer": layer}
-    elif kind in {".geojson", ".json"} and source_layer is None:
+    elif kind in {".geojson", ".json"} and not pbf and source_layer is None:
         source, raw = _snapshot(source_path)
         digest = "sha256:" + sha256(raw).hexdigest()
         format_evidence = {}
     else:
-        raise ValueError("Choose GeoJSON or a layer in a GeoPackage")
+        raise ValueError("Choose GeoJSON, OpenStreetMap PBF or a layer in a GeoPackage")
     output = []
     count = 0
     skipped_points = 0
@@ -340,13 +420,17 @@ def read_osm_lines(path):
             expected.update({"source_format", "source_layer"})
             layer = metadata["source_layer"]
             if (
-                metadata["source_format"] != "GeoPackage"
+                metadata["source_format"] not in ("GeoPackage", "OSM PBF")
                 or type(layer) is not str
                 or not layer
                 or len(layer) > 200
                 or any(ord(char) < 32 for char in layer)
+                or (
+                    metadata["source_format"] == "OSM PBF"
+                    and layer != ",".join(_PBF_LAYERS)
+                )
             ):
-                raise ValueError("Invalid OSM GeoPackage source layer")
+                raise ValueError("Invalid OSM native source layer")
         if (
             encode(document) != raw
             or type(metadata) is not dict
