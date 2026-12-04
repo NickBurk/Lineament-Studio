@@ -13,13 +13,17 @@ def check_cancelled(cancelled):
         raise Cancelled()
 
 
-def copy_stream(source, target, cancelled):
+def copy_stream(source, target, cancelled, *, max_bytes=None):
+    copied = 0
     while True:
         check_cancelled(cancelled)
         block = source.read(1024 * 1024)
         check_cancelled(cancelled)
         if not block:
             return
+        copied += len(block)
+        if max_bytes is not None and copied > max_bytes:
+            raise ValueError("Source exceeds the maximum copy size")
         target.write(block)
 
 

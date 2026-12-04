@@ -13,7 +13,14 @@ from uuid import UUID
 from .application import AlgorithmRegistry, Job
 from .diagnostics import ContractError, ErrorCode
 from .domain import ArtifactRef, JobResult
-from .infrastructure.data.manifest import ProjectError
+from .infrastructure.data.exchange_jobs import (
+    CONSENSUS,
+    CONSENSUS_PREVIEW,
+    DATASET_EXPORT,
+    EXCHANGES,
+    STANDARD_ENSEMBLE,
+)
+from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
 from .lifecycle import ExitCode, JobLifecycle, JobState
@@ -199,7 +206,15 @@ def _parameters(
         raise ContractError(ErrorCode.INVALID_PARAMETERS) from None
 
 
-def serve(project_root: Path, source, target) -> ExitCode:
+def serve(
+    project_root: Path,
+    source,
+    target,
+    *,
+    exchange_target=None,
+    review_snapshot=None,
+    consensus_sources=(),
+) -> ExitCode:
     """Consume one job and cooperative cancellation records from binary streams."""
     try:
         frame = read_frame(source)
@@ -208,7 +223,34 @@ def serve(project_root: Path, source, target) -> ExitCode:
         job = decode_command(frame)
         if not isinstance(job, Job):
             return ExitCode.INVALID_REQUEST
-        parameters, band, tile = _parameters(job)
+        exchange = EXCHANGES.get(job.algorithm.id)
+        if exchange is None:
+            if (
+                exchange_target is not None
+                or review_snapshot is not None
+                or consensus_sources
+            ):
+                return ExitCode.INVALID_REQUEST
+            parameters, band, tile = _parameters(job)
+        else:
+            if (
+                exchange_target is None
+                or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
+                or bool(consensus_sources) != (exchange in CONSENSUS)
+                or (exchange in CONSENSUS and review_snapshot is not None)
+                or exchange is DATASET_EXPORT
+                and review_snapshot is None
+            ):
+                return ExitCode.INVALID_REQUEST
+            exchange_target = external(str(exchange_target))
+            if exchange_target.resolve().is_relative_to(project_root.resolve()):
+                return ExitCode.INVALID_REQUEST
+            if review_snapshot is not None:
+                review_snapshot = external(str(review_snapshot))
+            consensus_sources = tuple(external(str(path)) for path in consensus_sources)
+            registry = AlgorithmRegistry()
+            registry.register(exchange)
+            parameters = dict(registry.validate(job))
         project = Project.open(project_root)
         try:
             snapshot = project.snapshot()
@@ -218,7 +260,7 @@ def serve(project_root: Path, source, target) -> ExitCode:
         if snapshot["project_id"] != str(job.project.id):
             project.close()
             return ExitCode.INVALID_REQUEST
-        if not any(
+        if exchange is None and not any(
             a["asset_id"] == str(job.inputs["source"].id) for a in snapshot["assets"]
         ):
             project.close()
@@ -283,36 +325,120 @@ def serve(project_root: Path, source, target) -> ExitCode:
     reader = Thread(target=commands, daemon=True)
     reader.start()
     try:
-        result_id = project.register_result(
-            source_id=str(job.inputs["source"].id),
-            job_id=str(job.id),
-            **(
-                {
-                    "curvature"
-                    if job.algorithm.id == curvature.ALGORITHM
-                    else "tpi"
-                    if job.algorithm.id == tpi.ALGORITHM
-                    else "local_relief"
-                    if job.algorithm.id == lrm.ALGORITHM
-                    else "slope": parameters
-                }
-                if isinstance(parameters, SlopeParameters)
-                else {"detection": parameters}
-                if isinstance(parameters, dict)
-                else {"light": parameters}
-            ),
-            band=band,
-            tile=tile,
-            cancelled=cancelled,
-            progress=progress,
-            on_commit_started=before_commit,
-        )
-        with lock:
-            if invalid_control:
-                return ExitCode.INVALID_REQUEST
+        if exchange is None:
+            result_id = project.register_result(
+                source_id=str(job.inputs["source"].id),
+                job_id=str(job.id),
+                **(
+                    {
+                        "curvature"
+                        if job.algorithm.id == curvature.ALGORITHM
+                        else "tpi"
+                        if job.algorithm.id == tpi.ALGORITHM
+                        else "local_relief"
+                        if job.algorithm.id == lrm.ALGORITHM
+                        else "slope": parameters
+                    }
+                    if isinstance(parameters, SlopeParameters)
+                    else {"detection": parameters}
+                    if isinstance(parameters, dict)
+                    else {"light": parameters}
+                ),
+                band=band,
+                tile=tile,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
             artifact = ArtifactRef(
                 UUID(result_id), "vector" if isinstance(parameters, dict) else "raster"
             )
+        elif exchange is DATASET_EXPORT:
+            from .infrastructure.data.dataset_export import export_dataset
+
+            export_dataset(
+                project,
+                review_snapshot,
+                exchange_target,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is STANDARD_ENSEMBLE:
+            from .science.ensemble_standard import export_standard_ensemble
+
+            export_standard_ensemble(
+                project,
+                str(job.inputs["source"].id),
+                exchange_target,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "standard_ensemble")
+        elif exchange in CONSENSUS:
+            from .infrastructure.data.consensus import (
+                Adjudication,
+                export_consensus,
+                export_consensus_preview,
+            )
+
+            if exchange is CONSENSUS_PREVIEW:
+                export_consensus_preview(
+                    project,
+                    consensus_sources,
+                    exchange_target,
+                    cancelled=cancelled,
+                    on_commit_started=before_commit,
+                )
+                artifact = ArtifactRef(job.id, "consensus_preview")
+            else:
+                selections = {}
+                for key, choice in parameters["choices"].items():
+                    fid = int(key)
+                    if (
+                        fid <= 0
+                        or str(fid) != key
+                        or choice.keys() != {"source_set", "reason"}
+                    ):
+                        raise ValueError(
+                            "Invalid consensus candidate or decision fields"
+                        )
+                    selections[fid] = Adjudication(
+                        UUID(choice["source_set"])
+                        if choice["source_set"] is not None
+                        else None,
+                        choice["reason"],
+                    )
+                export_consensus(
+                    project,
+                    consensus_sources,
+                    exchange_target,
+                    adjudicator=UUID(parameters["adjudicator"]),
+                    choices=selections,
+                    confirmed_digest=parameters["confirmed_digest"],
+                    cancelled=cancelled,
+                    on_commit_started=before_commit,
+                )
+                artifact = ArtifactRef(job.id, "consensus_snapshot")
+        else:
+            from .infrastructure.data.review_snapshot import record_review_snapshot
+
+            record_review_snapshot(
+                project,
+                destination=exchange_target,
+                previous=review_snapshot,
+                **parameters,
+                cancelled=cancelled,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "annotation_snapshot")
+        with lock:
+            if invalid_control:
+                return ExitCode.INVALID_REQUEST
             emit(EventKind.ARTIFACT_CREATED, artifact)
             emit(
                 EventKind.COMPLETED,
@@ -342,13 +468,23 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("project", nargs="?", type=Path)
     parser.add_argument("--probe", action="store_true")
+    parser.add_argument("--exchange-target", type=Path)
+    parser.add_argument("--review-snapshot", type=Path)
+    parser.add_argument("--consensus-source", type=Path, action="append", default=[])
     args = parser.parse_args()
     if args.probe:
         sys.stdout.buffer.write(encode_version_offer())
         return ExitCode.COMPLETED
     if args.project is None:
         parser.error("project path required")
-    return serve(args.project, sys.stdin.buffer.raw, sys.stdout.buffer)
+    return serve(
+        args.project,
+        sys.stdin.buffer.raw,
+        sys.stdout.buffer,
+        exchange_target=args.exchange_target,
+        review_snapshot=args.review_snapshot,
+        consensus_sources=args.consensus_source,
+    )
 
 
 if __name__ == "__main__":
