@@ -1,5 +1,6 @@
 """Application entry point composes Qt, controller and bundled Worker mode."""
 
+import gc
 import subprocess
 import sys
 
@@ -22,13 +23,22 @@ def test_worker_mode_exposes_existing_jsonl_probe():
 
 def test_composed_qt_entry_point_exits_cleanly(monkeypatch):
     application = QApplication.instance() or QApplication([])
-    monkeypatch.setattr(QApplication, "exec", lambda self: 0)
+    before = set(application.topLevelWidgets())
+    seen = []
+
+    def inspect_window(self):
+        windows = [
+            item
+            for item in self.topLevelWidgets()
+            if isinstance(item, ProjectWindow) and item not in before
+        ]
+        assert len(windows) == 1
+        assert windows[0].actions["run"].text() == "Запустить алгоритм"
+        seen.append(windows[0])
+        return 0
+
+    monkeypatch.setattr(QApplication, "exec", inspect_window)
     assert main(["--lang", "ru"]) == 0
-    windows = [
-        item
-        for item in application.topLevelWidgets()
-        if isinstance(item, ProjectWindow)
-    ]
-    assert windows
-    assert windows[-1].actions["run"].text() == "Запустить алгоритм"
-    assert windows[-1].close()
+    assert seen and seen[0] not in application.topLevelWidgets()
+    seen.clear()
+    gc.collect()
