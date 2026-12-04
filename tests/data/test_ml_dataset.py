@@ -59,7 +59,9 @@ def test_bound_project_dataset_forest_archive_and_forged_annotation(
     tmp_path, monkeypatch, training_project
 ):
     project, source, result, review, snapshot, dataset = training_project
-    output = tmp_path / "model.zip"
+    destination = tmp_path / "Модели проекта"
+    destination.mkdir()
+    output = destination / "случайный лес.zip"
     job = Job(
         uuid4(),
         ProjectRef(source.project_id),
