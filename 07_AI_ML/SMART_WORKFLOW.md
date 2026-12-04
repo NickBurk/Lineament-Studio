@@ -51,3 +51,32 @@ with sigma 1 px. The corresponding Hough votes and minimum lengths are
 after exporting the advice. It does not enqueue a detection. The first
 profile deliberately has fewer votes and a shorter cutoff to show the
 trade-off in candidate count and length.
+
+## Offline labeling and QA advice
+
+Select a published candidate layer from the current DEM and optionally a
+verified detached Annotation Set bound to that exact layer. Build one
+report in the Worker. Reuse completed Ensemble runs from the same
+source version, original-pixel footprint and band. Use the existing
+ENS-002 matcher with the user's metre tolerance, 15° axial tolerance
+and 0.5 minimum overlap. Report observed agreement and stability only
+when their denominators offer comparison with other runs. Retain the
+source, candidate, optional review checksums and all contributing runs.
+
+Check exact reversed-or-forward duplicate endpoints within the selected
+published run, endpoints within one source pixel of its footprint edge,
+and ambiguous Ensemble assignment. The edge check identifies a window
+boundary. Tile seam detection requires separate tile evidence. The
+storage and Ensemble readers validate CRS, checksums and cohort
+compatibility before suggestions can be produced. Each flag has a
+clear review reason, and the complete advisory report lists all flags.
+For candidates with no independent decision or a latest Pending
+decision, prioritize geometry flags, then lower available stability, then
+lower available family agreement, and finally ascending FID. Missing
+comparative evidence remains null. Training scores are outside this
+rule-based profile.
+
+The Desktop shows a bounded advisory table and saves a complete JSON
+report with actor, job ID, UTC time and null approval. Applying or
+discarding a decision remains a separate Review Studio action. The
+Worker preserves the existing cancellation and publication boundary.
