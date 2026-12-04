@@ -72,6 +72,20 @@ def _download(query, cancelled):
         with build_opener(_NoRedirect()).open(
             request, timeout=_SOCKET_SECONDS
         ) as response:
+            if response.status != 200 or "Content-Range" in response.headers:
+                raise ValueError("Overpass must return a complete HTTP 200 response")
+            length = response.headers.get("Content-Length")
+            if length is not None:
+                if (
+                    len(length) > 20
+                    or not length.isascii()
+                    or not length.isdecimal()
+                    or "Transfer-Encoding" in response.headers
+                ):
+                    raise ValueError("Invalid Overpass Content-Length")
+                length = int(length)
+                if length > _MAX_RESPONSE:
+                    raise ValueError("Overpass response exceeds the 4 MiB limit")
             if (
                 response.headers.get("Content-Encoding", "identity").lower()
                 != "identity"
@@ -83,6 +97,10 @@ def _download(query, cancelled):
                     raise ValueError("Overpass response timed out")
                 block = response.read1(min(64 * 1024, _MAX_RESPONSE - len(data) + 1))
                 if not block:
+                    if length is not None and len(data) != length:
+                        raise ValueError(
+                            "Overpass response ended before its declared length"
+                        )
                     return bytes(data)
                 data.extend(block)
                 if len(data) > _MAX_RESPONSE:

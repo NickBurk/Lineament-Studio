@@ -34,6 +34,7 @@ def test_overpass_request_is_fixed_post_no_redirect_and_has_provenance(
     calls = []
 
     class Response(io.BytesIO):
+        status = 200
         headers = {}
 
     class Opener:
@@ -78,6 +79,7 @@ def test_overpass_admission_rejects_bad_boxes(bounds):
 
 def test_overpass_failures_never_publish(tmp_path, monkeypatch):
     class Response(io.BytesIO):
+        status = 200
         headers = {}
 
     options = dict(bounds=BOUNDS, categories=("roads",))
@@ -123,3 +125,30 @@ def test_overpass_failures_never_publish(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="complete bounded"):
         export_online_osm_context(path, **options)
     assert not path.exists()
+
+
+@pytest.mark.parametrize(
+    ("status", "headers", "error"),
+    (
+        (206, {}, "HTTP 200"),
+        (200, {"Content-Range": "bytes 0-48/100"}, "HTTP 200"),
+        (200, {"Content-Length": "256"}, "before its declared length"),
+    ),
+)
+def test_complete_json_cannot_bypass_http_body_validation(
+    tmp_path, monkeypatch, status, headers, error
+):
+    raw = json.dumps(RESPONSE).encode()
+    assert len(raw) < 256
+    response = io.BytesIO(raw)
+    response.status = status
+    response.headers = headers
+    monkeypatch.setattr(
+        osm_online,
+        "build_opener",
+        lambda _: type("Opener", (), {"open": lambda *args, **kwargs: response})(),
+    )
+    output = tmp_path / "context.geojson"
+    with pytest.raises(ValueError, match=error):
+        export_online_osm_context(output, bounds=BOUNDS, categories=("roads",))
+    assert not output.exists()
