@@ -18,6 +18,7 @@ from .infrastructure.data.exchange_jobs import (
     CONSENSUS_PREVIEW,
     DATASET_EXPORT,
     EXCHANGES,
+    STANDARD_ENSEMBLE,
 )
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
@@ -234,6 +235,7 @@ def serve(
         else:
             if (
                 exchange_target is None
+                or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
                 or bool(consensus_sources) != (exchange in CONSENSUS)
                 or (exchange in CONSENSUS and review_snapshot is not None)
                 or exchange is DATASET_EXPORT
@@ -364,6 +366,19 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is STANDARD_ENSEMBLE:
+            from .science.ensemble_standard import export_standard_ensemble
+
+            export_standard_ensemble(
+                project,
+                str(job.inputs["source"].id),
+                exchange_target,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "standard_ensemble")
         elif exchange in CONSENSUS:
             from .infrastructure.data.consensus import (
                 Adjudication,
