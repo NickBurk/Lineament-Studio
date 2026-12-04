@@ -99,7 +99,10 @@ def _json(value):
 
 def _native_file(relative):
     path = PureWindowsPath(relative)
-    return path.suffix.casefold() in {".dll", ".exe", ".pyd"} or path.name.casefold() == "proj.db"
+    return (
+        path.suffix.casefold() in {".dll", ".exe", ".pyd"}
+        or path.name.casefold() == "proj.db"
+    )
 
 
 def _bom(inventory, commit, version, native_digests, native_versions):
@@ -134,7 +137,9 @@ def _bom(inventory, commit, version, native_digests, native_versions):
         or set(native_versions) != set(native_digests)
         or any(type(value) is not str for value in native_versions.values())
     ):
-        raise ValueError("Windows version inventory does not match packaged native files")
+        raise ValueError(
+            "Windows version inventory does not match packaged native files"
+        )
     for relative, digest in sorted(native_digests.items()):
         component = {
             "type": "file",
@@ -216,7 +221,11 @@ def create_portable(
                 inventory,
                 commit,
                 version,
-                {relative: digest for relative, digest in sums.items() if _native_file(relative)},
+                {
+                    relative: digest
+                    for relative, digest in sums.items()
+                    if _native_file(relative)
+                },
                 native_versions,
             )
             metadata = {
@@ -280,7 +289,8 @@ def main():
     inventory = json.loads(args.licenses.read_text(encoding="utf-8-sig"))
     native_versions = (
         json.loads(args.native_versions.read_text(encoding="utf-8-sig"))
-        if args.native_versions is not None else None
+        if args.native_versions is not None
+        else None
     )
     print(
         create_portable(

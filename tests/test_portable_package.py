@@ -64,10 +64,18 @@ def test_portable_archives_have_stable_bytes_and_verifiable_checksums(
         assert {
             item["name"] for item in bom["components"] if item["type"] == "library"
         } == portable._REQUIRED
-        files = {item["name"]: item for item in bom["components"] if item["type"] == "file"}
-        assert set(files) == {"LineamentStudio.exe", "_internal/python311.dll", "_internal/proj.db"}
+        files = {
+            item["name"]: item for item in bom["components"] if item["type"] == "file"
+        }
+        assert set(files) == {
+            "LineamentStudio.exe",
+            "_internal/python311.dll",
+            "_internal/proj.db",
+        }
         for name, item in files.items():
-            checksum = hashlib.sha256(archive.read("LineamentStudio/" + name)).hexdigest()
+            checksum = hashlib.sha256(
+                archive.read("LineamentStudio/" + name)
+            ).hexdigest()
             assert item["hashes"] == [{"alg": "SHA-256", "content": checksum}]
             assert "version" not in item
         info = json.loads(archive.read("LineamentStudio/BUILD.json"))
@@ -113,7 +121,11 @@ def test_native_versions_are_bound_to_actual_archive_members(candidate, tmp_path
     target = _package(candidate, tmp_path / "known-versions", versions=versions)
     with ZipFile(target) as archive:
         bom = json.loads(archive.read("LineamentStudio/SBOM.cdx.json"))
-        python = next(item for item in bom["components"] if item["name"] == "_internal/python311.dll")
+        python = next(
+            item
+            for item in bom["components"]
+            if item["name"] == "_internal/python311.dll"
+        )
         assert python["version"] == "3.11.9"
     del versions["_internal/proj.db"]
     with pytest.raises(ValueError, match="does not match"):
