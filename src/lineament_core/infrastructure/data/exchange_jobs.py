@@ -29,4 +29,18 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
-EXCHANGES = {item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT)}
+STANDARD_ENSEMBLE = AlgorithmDescriptor(
+    AlgorithmRef("standard_ensemble_export", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"standard_ensemble"}),
+    {
+        "distance_m": Parameter(ParameterType.NUMBER),
+        "band": Parameter(ParameterType.INTEGER, default=1),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
+EXCHANGES = {
+    item.algorithm.id: item
+    for item in (REVIEW_EXPORT, DATASET_EXPORT, STANDARD_ENSEMBLE)
+}

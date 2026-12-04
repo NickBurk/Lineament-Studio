@@ -36,7 +36,7 @@ Implementation/test evidence заполняются только по факти
 | POST-001 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
 | POST-002 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
 | POST-003 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
-| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests |
+| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; pre-run duration estimate and regional acceptance pending |
 | ENS-002 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests |
 | MSC-001 | MULTISCALE_ANALYSIS | multiscale | P0 | resolution/matching tests |
 | LSM-001 | LSM_SPECIFICATION | support | P0 | partial: bounded I/D/S/M archive on a common projected grid, independent calibration and regional validation pending |
