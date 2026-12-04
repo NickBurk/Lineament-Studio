@@ -30,7 +30,9 @@ def examples():
 
 def test_generated_forest_is_repeatable_and_evaluates_held_out_examples(tmp_path):
     cohort = examples()
-    first, second = tmp_path / "forest.yml", tmp_path / "repeat.yml"
+    folder = tmp_path / "Обученные модели"
+    folder.mkdir()
+    first, second = folder / "случайный лес.yml", folder / "повтор.yml"
     report = train_forest(cohort, 1, first, seed=13)
     assert train_forest(reversed(cohort), 1, second, seed=13) == report
     assert first.read_bytes() == second.read_bytes()
@@ -41,7 +43,15 @@ def test_generated_forest_is_repeatable_and_evaluates_held_out_examples(tmp_path
         "fn": 0,
     }
     assert report["metrics"]["validation"]["f1"] == 1
-    model = cv2.ml.RTrees_load(str(first))
+    storage = cv2.FileStorage(
+        first.read_text(encoding="utf-8"),
+        cv2.FILE_STORAGE_READ | cv2.FILE_STORAGE_MEMORY,
+    )
+    model = cv2.ml.RTrees_create()
+    try:
+        model.read(storage.getFirstTopLevelNode())
+    finally:
+        storage.release()
     item = next(row for row in cohort if row.split == "test" and row.label == 1)
     assert (
         model.predict(np.asarray([_features(item.geometry, 1)], dtype="float32"))[1][

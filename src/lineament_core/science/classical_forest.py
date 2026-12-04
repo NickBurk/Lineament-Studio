@@ -127,7 +127,25 @@ def train_forest(
             check_cancelled(cancelled)
             result = forest.predict(features)[1].ravel()
             report[split] = _score(labels, result)
-        forest.save(str(model_path))
+        check_cancelled(cancelled)
+        # OpenCV FileStorage narrows paths on Windows. Serialize YAML in memory
+        # and let Python write the bytes using the native Unicode path API.
+        storage = cv2.FileStorage(
+            "",
+            cv2.FILE_STORAGE_WRITE
+            | cv2.FILE_STORAGE_MEMORY
+            | cv2.FILE_STORAGE_FORMAT_YAML,
+        )
+        try:
+            forest.write(storage, forest.getDefaultName())
+            serialized = storage.releaseAndGetString()
+        finally:
+            storage.release()
+        check_cancelled(cancelled)
+        if not serialized:
+            raise ValueError("OpenCV did not serialize the fitted forest")
+        with model_path.open("xb") as target:
+            target.write(serialized.encode("utf-8"))
     finally:
         cv2.setNumThreads(threads)
     return {

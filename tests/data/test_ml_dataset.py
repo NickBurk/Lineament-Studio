@@ -136,7 +136,9 @@ def test_bound_project_dataset_forest_archive_and_forged_annotation(
         )
         snapshot = tmp_path / "snapshot.json"
         dataset = tmp_path / "dataset.zip"
-        output = tmp_path / "model.zip"
+        destination = tmp_path / "Модели проекта"
+        destination.mkdir()
+        output = destination / "случайный лес.zip"
         export_review_snapshot(project, review, snapshot)
         export_dataset(
             project, snapshot, dataset, size=8, stride=8, ratios=(60, 20, 20)

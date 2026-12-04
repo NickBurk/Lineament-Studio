@@ -53,7 +53,8 @@ predictions. Record confusion matrix, balanced accuracy, precision, recall
 and F1 separately for train, validation and test. If precision or F1 has
 a zero denominator, record a JSON null for that metric. Do not export
 calibrated probability. Publish a new model archive with generated
-OpenCV model data, serialized parameters, feature schema/version,
+OpenCV model data serialized in memory and written through the Unicode-capable
+Python filesystem API, serialized parameters, feature schema/version,
 dataset and snapshot digests, runtime version, split metrics and checksums.
 Reject missing classes, leakage, malformed manifest/chip references,
 model or input size overflow; honor cancellation before publication.
