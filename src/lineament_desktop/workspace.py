@@ -34,6 +34,37 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "consensus_preview": "Compare expert snapshots",
+        "consensus_show_geometry": "Double-click to inspect the full projected geometry",
+        "consensus_vertices": "Projected vertices",
+        "consensus_adjudicator": "Adjudicator UUID",
+        "consensus_choice": "Resolution",
+        "consensus_reason": "Reason",
+        "consensus_select": "Select resolution",
+        "consensus_agreed": "Agreement",
+        "consensus_absent": "No decision",
+        "consensus_unresolved": "Leave unresolved",
+        "consensus_required": "Choose a resolution and reason for each dispute.",
+        "consensus_count": "Select two to eight independent snapshots.",
+        "consensus_confirm": "Publish the displayed choices and reasons as a separate consensus?",
+        "consensus_save": "Save consensus",
+        "review_snapshot": "Save expert decision",
+        "review_previous": "Open review snapshot",
+        "review_title": "New set title",
+        "review_author": "Reviewer UUID (optional)",
+        "review_fid": "Candidate FID",
+        "review_status": "Decision",
+        "review_notes": "Notes",
+        "review_field": "Needs field check",
+        "review_pending": "Pending",
+        "review_accepted": "Accepted",
+        "review_rejected": "Rejected",
+        "review_uncertain": "Uncertain",
+        "review_title_required": "Enter a title for the new review set.",
+        "dataset_export": "Export training dataset",
+        "dataset_size": "Chip size (pixels)",
+        "dataset_stride": "Stride (pixels)",
+        "artifact_saved": "Artifact saved",
         "new": "New project",
         "open": "Open project",
         "import": "Import DEM",
@@ -62,6 +93,12 @@ _TEXT = {
         "unavailable": "Controller connection required",
         "missing": "Not specified",
         "run": "Run algorithm",
+        "batch": "Run on all project DEMs",
+        "batch_position": "Batch {index}/{total}",
+        "batch_limit": "Select a project with 2–{limit} DEMs.",
+        "batch_completed": "Batch completed ({done}/{total})",
+        "batch_stopped": "Batch stopped ({done}/{total})",
+        "batch_failed": "Batch failed ({done}/{total})",
         "export": "Export GeoJSON",
         "ensemble": "Export ensemble",
         "support": "Export support maps",
@@ -104,6 +141,37 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "consensus_preview": "Сравнить экспертные снимки",
+        "consensus_show_geometry": "Дважды нажмите, чтобы увидеть все вершины в проекционных координатах",
+        "consensus_vertices": "Вершины в проекционных координатах",
+        "consensus_adjudicator": "UUID арбитра",
+        "consensus_choice": "Решение",
+        "consensus_reason": "Причина",
+        "consensus_select": "Выберите решение",
+        "consensus_agreed": "Согласие",
+        "consensus_absent": "Нет решения",
+        "consensus_unresolved": "Оставить нерешённым",
+        "consensus_required": "Укажите решение и причину для каждого расхождения.",
+        "consensus_count": "Выберите от двух до восьми независимых снимков.",
+        "consensus_confirm": "Сохранить показанные решения и причины в отдельном наборе консенсуса?",
+        "consensus_save": "Сохранить консенсус",
+        "review_snapshot": "Сохранить экспертное решение",
+        "review_previous": "Открыть снимок разметки",
+        "review_title": "Название нового набора",
+        "review_author": "UUID эксперта (необязательно)",
+        "review_fid": "FID кандидата",
+        "review_status": "Решение",
+        "review_notes": "Заметки",
+        "review_field": "Нужна полевая проверка",
+        "review_pending": "Ожидает проверки",
+        "review_accepted": "Принят",
+        "review_rejected": "Отклонён",
+        "review_uncertain": "Неопределён",
+        "review_title_required": "Введите название нового набора разметки.",
+        "dataset_export": "Экспорт обучающего набора",
+        "dataset_size": "Размер чипа (пиксели)",
+        "dataset_stride": "Шаг (пиксели)",
+        "artifact_saved": "Файл сохранён",
         "new": "Новый проект",
         "open": "Открыть проект",
         "import": "Импорт DEM",
@@ -132,6 +200,12 @@ _TEXT = {
         "unavailable": "Требуется подключение контроллера",
         "missing": "Не указано",
         "run": "Запустить алгоритм",
+        "batch": "Запустить для всех DEM проекта",
+        "batch_position": "Пакет {index}/{total}",
+        "batch_limit": "Откройте проект с 2–{limit} DEM.",
+        "batch_completed": "Пакет завершён ({done}/{total})",
+        "batch_stopped": "Пакет остановлен ({done}/{total})",
+        "batch_failed": "Ошибка пакета ({done}/{total})",
         "algorithm": "Алгоритм",
         "hillshade": "Отмывка рельефа",
         "slope": "Уклон",
@@ -196,11 +270,15 @@ class ProjectWindow(QMainWindow):
     import_requested = Signal()
     cancel_requested = Signal()
     run_requested = Signal()
+    batch_requested = Signal()
     export_requested = Signal()
     ensemble_requested = Signal()
     support_requested = Signal()
     statistics_requested = Signal()
     custom_rank_requested = Signal()
+    review_requested = Signal()
+    dataset_requested = Signal()
+    consensus_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -227,6 +305,9 @@ class ProjectWindow(QMainWindow):
             ("support", self.support_requested),
             ("statistics", self.statistics_requested),
             ("custom_rank", self.custom_rank_requested),
+            ("review_snapshot", self.review_requested),
+            ("dataset_export", self.dataset_requested),
+            ("consensus_preview", self.consensus_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -240,6 +321,9 @@ class ProjectWindow(QMainWindow):
         self.actions["run"] = QAction(self.text["run"], self)
         self.actions["run"].triggered.connect(self.run_requested.emit)
         toolbar.addAction(self.actions["run"])
+        self.actions["batch"] = QAction(self.text["batch"], self)
+        self.actions["batch"].triggered.connect(self.batch_requested.emit)
+        toolbar.addAction(self.actions["batch"])
         self.message = QLabel(self.text["empty"])
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -386,15 +470,24 @@ class ProjectWindow(QMainWindow):
         self.tpi_radius.setEnabled(use_tpi)
         self.tile.setValue(256 if use_tpi else 1024 if derivative else 512)
 
-    def show_busy(self, message: str) -> None:
+    def _job_message(self, message, batch):
+        if batch is not None:
+            prefix = self.text["batch_position"].format(index=batch[0], total=batch[1])
+            return f"{prefix} — {message}"
+        return message
+
+    def show_busy(self, message: str, *, batch=None, can_cancel=False) -> None:
         self._busy = True
-        self.statusBar().showMessage(message)
+        self._cancellable = can_cancel
+        self._cancel_sent = False
+        self.statusBar().showMessage(self._job_message(message, batch))
         self.progress.setRange(0, 0)
         self.progress.show()
         self._update_actions()
 
     def finish_busy(self) -> None:
         self._busy = False
+        self._cancellable = False
         self.progress.hide()
         self._update_actions()
 
@@ -422,22 +515,28 @@ class ProjectWindow(QMainWindow):
         self._update_actions()
 
     def show_job(
-        self, lifecycle: JobLifecycle, *, process_exited: bool = False
+        self,
+        lifecycle: JobLifecycle,
+        *,
+        process_exited: bool = False,
+        batch=None,
+        can_stop_queue=False,
     ) -> None:
         """Render Core state; controller confirms process exit after lifecycle.finish()."""
         state = lifecycle.state
         terminal = state in (JobState.COMPLETED, JobState.FAILED, JobState.CANCELLED)
         self._busy = not (terminal and process_exited)
-        self._cancellable = state is JobState.RUNNING
+        self._cancellable = state is JobState.RUNNING or can_stop_queue
         if terminal or state is JobState.PENDING:
             self._cancel_sent = False
-        self.statusBar().showMessage(self.text[state.value])
+        self.statusBar().showMessage(self._job_message(self.text[state.value], batch))
         self.progress.setVisible(self._busy)
         if lifecycle.progress is None:
             self.progress.setRange(0, 0)
         else:
-            self.progress.setRange(0, 100)
-            self.progress.setValue(lifecycle.progress)
+            index, total = batch if batch else (1, 1)
+            self.progress.setRange(0, 100 * total)
+            self.progress.setValue(100 * (index - 1) + lifecycle.progress)
         self._update_actions()
 
     def show_transport_failure(self, message: str, *, process_exited: bool) -> None:
@@ -468,11 +567,17 @@ class ProjectWindow(QMainWindow):
         self.actions["support"].setEnabled(ready and self.ensemble_available)
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
         self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
+        self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
+        self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
         self.ensemble_distance.setEnabled(ready and self.ensemble_available)
         self.actions["run"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
+        )
+        self.actions["batch"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 1
         )
         self.actions["cancel"].setEnabled(
             self._controller_ready and self._cancellable and not self._cancel_sent
