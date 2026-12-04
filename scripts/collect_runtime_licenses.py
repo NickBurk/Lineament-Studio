@@ -47,6 +47,11 @@ assert {row["name"] for row in rows} >= {
     "pyside6",
     "opencv-contrib-python-headless",
     "pyogrio",
+    "scikit-learn",
+    "scipy",
+    "threadpoolctl",
+    "joblib",
+    "cloudpickle",
 }
 print(
     json.dumps(sorted(rows, key=lambda row: row["name"]), ensure_ascii=False, indent=2)

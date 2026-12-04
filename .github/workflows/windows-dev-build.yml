@@ -7,6 +7,7 @@ on:
     paths:
       - 'packaging/**'
       - 'scripts/smoke_windows_bundle.py'
+      - 'scripts/qa_training_project.py'
       - 'src/**'
       - 'pyproject.toml'
       - 'uv.lock'
@@ -41,7 +42,8 @@ jobs:
         run: |
           $target = Join-Path $env:RUNNER_TEMP 'LineamentStudio'
           Copy-Item -Recurse dist/LineamentStudio $target
-          uv run --locked --group desktop --group build python scripts/smoke_windows_bundle.py "$target/LineamentStudio.exe" "$env:RUNNER_TEMP/lineament-smoke"
+          uv run --locked --group desktop --group build python scripts/smoke_windows_bundle.py "$target/LineamentStudio.exe" "$env:RUNNER_TEMP/lineament-smoke" | Tee-Object -FilePath windows-dev-smoke.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           (Get-FileHash "$target/LineamentStudio.exe" -Algorithm SHA256).Hash | Out-File -Encoding ascii windows-dev-sha256.txt
           Get-ChildItem $target -Recurse -File | Where-Object { $_.Name -eq 'proj.db' } | ForEach-Object { $_.FullName } | Out-File -Encoding utf8 windows-dev-proj-inventory.txt
           if (-not (Get-Content windows-dev-proj-inventory.txt)) { throw 'PROJ database missing from bundle' }
@@ -62,6 +64,7 @@ jobs:
           path: |
             windows-dev-junit.xml
             windows-dev-sha256.txt
+            windows-dev-smoke.json
             windows-dev-proj-inventory.txt
             windows-dev-file-inventory.txt
             windows-dev-licenses.json

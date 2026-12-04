@@ -34,7 +34,11 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
-        "forest_train": "Train Random Forest",
+        "forest_train": "Train classical model",
+        "forest_method": "Model",
+        "train_review_forest": "Random Forest",
+        "train_review_extra_trees": "Extra Trees",
+        "train_review_gradient_boost": "Gradient Boosting",
         "forest_dataset": "Select verified training dataset",
         "forest_seed": "Random seed",
         "review_snapshot": "Save expert decision",
@@ -123,7 +127,11 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
-        "forest_train": "Обучить случайный лес",
+        "forest_train": "Обучить классическую модель",
+        "forest_method": "Модель",
+        "train_review_forest": "Случайный лес",
+        "train_review_extra_trees": "Extra Trees",
+        "train_review_gradient_boost": "Градиентный бустинг",
         "forest_dataset": "Выберите проверенный обучающий архив",
         "forest_seed": "Начальное число генератора",
         "review_snapshot": "Сохранить экспертное решение",

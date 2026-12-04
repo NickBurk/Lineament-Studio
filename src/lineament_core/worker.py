@@ -13,7 +13,11 @@ from uuid import UUID
 from .application import AlgorithmRegistry, Job
 from .diagnostics import ContractError, ErrorCode
 from .domain import ArtifactRef, JobResult
-from .infrastructure.data.exchange_jobs import DATASET_EXPORT, EXCHANGES, TRAIN_FOREST
+from .infrastructure.data.exchange_jobs import (
+    CLASSICAL_MODELS,
+    DATASET_EXPORT,
+    EXCHANGES,
+)
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
@@ -218,6 +222,7 @@ def serve(
         if not isinstance(job, Job):
             return ExitCode.INVALID_REQUEST
         exchange = EXCHANGES.get(job.algorithm.id)
+        training_job = CLASSICAL_MODELS.get(job.algorithm.id)
         if exchange is None:
             if any(
                 value is not None
@@ -229,10 +234,10 @@ def serve(
             if (
                 exchange_target is None
                 or (
-                    exchange in (DATASET_EXPORT, TRAIN_FOREST)
+                    (exchange is DATASET_EXPORT or training_job is not None)
                     and review_snapshot is None
                 )
-                or ((exchange is TRAIN_FOREST) != (dataset_archive is not None))
+                or ((training_job is not None) != (dataset_archive is not None))
             ):
                 return ExitCode.INVALID_REQUEST
             if dataset_archive is not None:
@@ -360,7 +365,7 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
-        elif exchange is TRAIN_FOREST:
+        elif training_job is not None:
             from .infrastructure.data.ml_dataset import export_trained_forest
 
             export_trained_forest(
@@ -368,12 +373,13 @@ def serve(
                 dataset_archive,
                 review_snapshot,
                 exchange_target,
+                method=training_job[1],
                 **parameters,
                 cancelled=cancelled,
                 progress=progress,
                 on_commit_started=before_commit,
             )
-            artifact = ArtifactRef(job.id, "forest_model")
+            artifact = ArtifactRef(job.id, next(iter(exchange.output_kinds)))
         else:
             from .infrastructure.data.review_snapshot import record_review_snapshot
 
