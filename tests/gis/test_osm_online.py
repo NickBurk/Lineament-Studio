@@ -1,6 +1,7 @@
 import io
 import json
 from hashlib import sha256
+from http.client import HTTPMessage
 from urllib.error import HTTPError
 
 import pytest
@@ -35,7 +36,7 @@ def test_overpass_request_is_fixed_post_no_redirect_and_has_provenance(
 
     class Response(io.BytesIO):
         status = 200
-        headers = {}
+        headers = HTTPMessage()
 
     class Opener:
         def open(self, request, *, timeout):
@@ -80,7 +81,7 @@ def test_overpass_admission_rejects_bad_boxes(bounds):
 def test_overpass_failures_never_publish(tmp_path, monkeypatch):
     class Response(io.BytesIO):
         status = 200
-        headers = {}
+        headers = HTTPMessage()
 
     options = dict(bounds=BOUNDS, categories=("roads",))
     path = tmp_path / "blocked.geojson"
@@ -142,7 +143,9 @@ def test_complete_json_cannot_bypass_http_body_validation(
     assert len(raw) < 256
     response = io.BytesIO(raw)
     response.status = status
-    response.headers = headers
+    response.headers = HTTPMessage()
+    for key, value in headers.items():
+        response.headers.add_header(key, value)
     monkeypatch.setattr(
         osm_online,
         "build_opener",
@@ -150,5 +153,23 @@ def test_complete_json_cannot_bypass_http_body_validation(
     )
     output = tmp_path / "context.geojson"
     with pytest.raises(ValueError, match=error):
+        export_online_osm_context(output, bounds=BOUNDS, categories=("roads",))
+    assert not output.exists()
+
+
+def test_overpass_rejects_duplicate_lengths_before_read(tmp_path, monkeypatch):
+    raw = json.dumps(RESPONSE).encode()
+    response = io.BytesIO(raw)
+    response.status = 200
+    response.headers = HTTPMessage()
+    response.headers.add_header("Content-Length", str(len(raw)))
+    response.headers.add_header("Content-Length", str(len(raw) + 1))
+    monkeypatch.setattr(
+        osm_online,
+        "build_opener",
+        lambda _: type("Opener", (), {"open": lambda *args, **kwargs: response})(),
+    )
+    output = tmp_path / "context.geojson"
+    with pytest.raises(ValueError, match="Ambiguous"):
         export_online_osm_context(output, bounds=BOUNDS, categories=("roads",))
     assert not output.exists()

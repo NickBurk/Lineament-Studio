@@ -74,14 +74,20 @@ def _download(query, cancelled):
         ) as response:
             if response.status != 200 or "Content-Range" in response.headers:
                 raise ValueError("Overpass must return a complete HTTP 200 response")
-            length = response.headers.get("Content-Length")
+            lengths = response.headers.get_all("Content-Length", [])
+            encodings = [
+                encoding.strip().casefold()
+                for encoding in response.headers.get_all("Transfer-Encoding", [])
+            ]
+            if (
+                len(lengths) > 1
+                or (encodings and encodings != ["chunked"])
+                or (lengths and encodings)
+            ):
+                raise ValueError("Ambiguous Overpass body framing")
+            length = lengths[0].strip() if lengths else None
             if length is not None:
-                if (
-                    len(length) > 20
-                    or not length.isascii()
-                    or not length.isdecimal()
-                    or "Transfer-Encoding" in response.headers
-                ):
+                if len(length) > 20 or not length.isascii() or not length.isdecimal():
                     raise ValueError("Invalid Overpass Content-Length")
                 length = int(length)
                 if length > _MAX_RESPONSE:
