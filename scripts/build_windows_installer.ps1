@@ -26,10 +26,17 @@ if (-not (Test-Path -LiteralPath $compilerPath -PathType Leaf)) {
     throw 'Inno Setup compiler ISCC.exe is unavailable on this Windows runner.'
 }
 $compilerInfo = (Get-Item -LiteralPath $compilerPath).VersionInfo
-$versionMatch = [regex]::Match($compilerInfo.ProductVersion, '^\d+\.\d+\.\d+')
-if (-not $versionMatch.Success -or [version]$versionMatch.Value -lt [version]'6.3.0' -or
-    [version]$versionMatch.Value -ge [version]'7.0.0') {
-    throw 'Expected Inno Setup 6.3 or later within major version 6.'
+$displayVersion = $compilerInfo.ProductVersion
+$numericVersion = [version]::new(
+    $compilerInfo.FileMajorPart, $compilerInfo.FileMinorPart, $compilerInfo.FileBuildPart
+)
+$versionMatch = [regex]::Match($displayVersion, '(?<!\d)\d+\.\d+(?:\.\d+)?')
+if ($versionMatch.Success) {
+    $declaredVersion = [version]$versionMatch.Value
+    if ($declaredVersion -gt $numericVersion) { $numericVersion = $declaredVersion }
+}
+if ($numericVersion -lt [version]'6.3.0') {
+    throw "Inno Setup 6.3 or later is required for x64compatible. Found product '$displayVersion', file '$($compilerInfo.FileVersion)'."
 }
 
 $destinationPath = [IO.Path]::GetFullPath($Destination)
@@ -75,7 +82,9 @@ $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInv
 "$hash  $($installerInfo.Name)" | Set-Content -LiteralPath "$installer.sha256" -Encoding ascii
 [ordered]@{
     commit = $Commit
-    compiler = $compilerInfo.ProductVersion
+    compiler = $displayVersion
+    compiler_numeric_version = $numericVersion.ToString()
+    compiler_file_version = $compilerInfo.FileVersion
     compiler_sha256 = (Get-FileHash -LiteralPath $compilerPath -Algorithm SHA256).Hash.ToLowerInvariant()
     installer_sha256 = $hash
     installer_bytes = $installerInfo.Length
