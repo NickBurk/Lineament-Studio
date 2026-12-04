@@ -53,7 +53,7 @@ Implementation/test evidence заполняются только по факти
 | REV-003 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-004 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-005 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| REV-006 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
+| REV-006 | INDEPENDENT_ANNOTATION | review | P1 | partial: Desktop/Worker preview and confirmed separate consensus with exact snapshot digests; production catalog pending |
 | DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot; full Dataset Builder UI pending |
 | DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending |
 | DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip |
