@@ -100,6 +100,17 @@ before the Worker can respond to cancellation. Continue the 2,000-example,
 Store each additional model as inspectable UTF-8 JSON with versioned
 method, class order, initial score where applicable and tree node
 threshold/feature/child/leaf values sufficient for binary class inference.
+Convert each input feature to a finite Float32 value, then promote for
+comparison against the Float64 threshold. Take the left branch when the
+value is less than or equal to that threshold. Accumulate in exported tree
+order using Float64. For Extra Trees average the leaf class-1 frequencies
+and compare against 0.5. For Gradient Boosting start from the training
+prior's binary log odds, add learning rate times the leaf at each stage,
+and compare the resulting score against zero. Both comparisons use strict
+greater-than for class 1. Tree thresholds and leaves are JSON finite
+numbers. This profile exports generated models only. A future importer
+must validate bounded array lengths, finite values, child and feature
+indexes and acyclic tree structure before allowing traversal.
 Avoid pickle and joblib serialization. Tree thresholds and leaves are
 JSON finite numbers. Record runtime versions, feature schema, signed and
 effective seeds, exact training parameters, split identities and metrics,
@@ -110,7 +121,8 @@ reference for each new method. No new project persistence or Wire schema.
 
 Compare independent traversal of the generated trees against library
 predictions on synthetic held-out examples, including exact threshold
-and class ties. Require repeatable result metrics and byte-identical
+and class ties, plus a Float64 input that rounds onto a Float32 threshold.
+Require repeatable result metrics and byte-identical
 model JSON in the same resolved runtime, class/split leakage rejection,
 cancellation without publication and a Qt/Worker round trip for each
 new method. Quantify Linux and Windows resolver and frozen import
