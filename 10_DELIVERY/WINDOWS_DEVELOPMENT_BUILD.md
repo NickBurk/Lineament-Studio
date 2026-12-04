@@ -39,7 +39,11 @@ timestamps. The developer build workflow checks the whole ZIP SHA-256,
 extracts it into a new temporary directory and probes Worker Wire 1.0.
 The archive includes build SHA and lockfile digest, SHA-256 for bundled
 files, Python distribution license declarations, and a CycloneDX SBOM
-for the declared Python distribution scope.
+with declared Python distributions and the exact DLL, PYD, EXE and
+PROJ database files. Each file entry uses the SHA-256 from the archive
+byte stream. Windows adds the version string where the binary reports
+one. File names and version strings alone do not identify statically
+linked transitive components or establish redistribution rights.
 
 `START_RU.txt` describes portable startup and recovery. The portable ZIP
 development profile leaves the installer, full native license notice

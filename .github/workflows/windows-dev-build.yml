@@ -61,12 +61,21 @@ jobs:
         shell: pwsh
         run: uv run --locked --group desktop --group build python scripts/collect_runtime_licenses.py | Out-File -Encoding utf8 windows-dev-licenses.json
       - name: Generate and probe portable development ZIP
-        if: inputs.portable == true || github.head_ref == 'feature/rel001-portable-evidence'
+        if: inputs.portable == true || github.head_ref == 'feature/rel001-portable-evidence' || github.head_ref == 'feature/rel003-native-inventory'
         shell: pwsh
         run: |
           $version = uv run --locked --group desktop --group build python -c "from importlib.metadata import version; print(version('lineament-core'))"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run --locked --group desktop --group build python scripts/package_portable.py --bundle dist/LineamentStudio --destination portable-output --licenses windows-dev-licenses.json --lockfile uv.lock --commit $env:GITHUB_SHA --version $version
+          $bundle = (Resolve-Path dist/LineamentStudio).Path
+          $nativeVersions = @{}
+          Get-ChildItem -LiteralPath $bundle -Recurse -File | Where-Object {
+            $_.Extension -in @('.dll', '.exe', '.pyd') -or $_.Name -eq 'proj.db'
+          } | ForEach-Object {
+            $relative = [IO.Path]::GetRelativePath($bundle, $_.FullName).Replace('\', '/')
+            $nativeVersions[$relative] = [string]$_.VersionInfo.FileVersion
+          }
+          ConvertTo-Json -InputObject $nativeVersions | Set-Content -Encoding utf8 windows-dev-native-versions.json
+          uv run --locked --group desktop --group build python scripts/package_portable.py --bundle dist/LineamentStudio --destination portable-output --licenses windows-dev-licenses.json --lockfile uv.lock --commit $env:GITHUB_SHA --version $version --native-versions windows-dev-native-versions.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $zip = Get-ChildItem portable-output/*.zip | Select-Object -First 1
           $expected = ((Get-Content "$($zip.FullName).sha256") -split ' ')[0]
@@ -77,7 +86,7 @@ jobs:
           $hello = & "$unpacked/LineamentStudio/LineamentStudio.exe" --worker --probe | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or $hello.supported_versions -notcontains '1.0') { throw 'Portable Worker handshake failed' }
       - name: Upload portable development ZIP and checksum
-        if: inputs.portable == true || github.head_ref == 'feature/rel001-portable-evidence'
+        if: inputs.portable == true || github.head_ref == 'feature/rel001-portable-evidence' || github.head_ref == 'feature/rel003-native-inventory'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: LineamentStudio-Windows-x64-portable-development-${{ github.sha }}

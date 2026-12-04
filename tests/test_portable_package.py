@@ -27,7 +27,7 @@ def candidate(tmp_path):
     return base, lock
 
 
-def _package(candidate, destination):
+def _package(candidate, destination, *, versions=None):
     base, lock = candidate
     return portable.create_portable(
         base,
@@ -39,6 +39,7 @@ def _package(candidate, destination):
         lockfile=lock,
         commit="1234567890abcdef" * 2 + "12345678",
         version="0.1.0",
+        native_versions=versions,
     )
 
 
@@ -60,7 +61,15 @@ def test_portable_archives_have_stable_bytes_and_verifiable_checksums(
             )
         bom = json.loads(archive.read("LineamentStudio/SBOM.cdx.json"))
         assert bom["bomFormat"] == "CycloneDX"
-        assert {item["name"] for item in bom["components"]} == portable._REQUIRED
+        assert {
+            item["name"] for item in bom["components"] if item["type"] == "library"
+        } == portable._REQUIRED
+        files = {item["name"]: item for item in bom["components"] if item["type"] == "file"}
+        assert set(files) == {"LineamentStudio.exe", "_internal/python311.dll", "_internal/proj.db"}
+        for name, item in files.items():
+            checksum = hashlib.sha256(archive.read("LineamentStudio/" + name)).hexdigest()
+            assert item["hashes"] == [{"alg": "SHA-256", "content": checksum}]
+            assert "version" not in item
         info = json.loads(archive.read("LineamentStudio/BUILD.json"))
         assert (
             info["uv_lock_sha256"]
@@ -93,3 +102,20 @@ def test_portable_rejects_reserved_metadata_directories(candidate, tmp_path, nam
     with pytest.raises(ValueError, match="portable metadata"):
         _package(candidate, tmp_path / "conflicting")
     assert not (tmp_path / "conflicting").exists()
+
+
+def test_native_versions_are_bound_to_actual_archive_members(candidate, tmp_path):
+    versions = {
+        "LineamentStudio.exe": "",
+        "_internal/python311.dll": "3.11.9",
+        "_internal/proj.db": "",
+    }
+    target = _package(candidate, tmp_path / "known-versions", versions=versions)
+    with ZipFile(target) as archive:
+        bom = json.loads(archive.read("LineamentStudio/SBOM.cdx.json"))
+        python = next(item for item in bom["components"] if item["name"] == "_internal/python311.dll")
+        assert python["version"] == "3.11.9"
+    del versions["_internal/proj.db"]
+    with pytest.raises(ValueError, match="does not match"):
+        _package(candidate, tmp_path / "missing-file", versions=versions)
+    assert not (tmp_path / "missing-file").exists()
