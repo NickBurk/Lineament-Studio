@@ -48,22 +48,22 @@ Implementation/test evidence заполняются только по факти
 | RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation |
 | RANK-002 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
 | RANK-003 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
-| REV-001 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
+| REV-001 | INDEPENDENT_ANNOTATION | review | P1 | partial: detached snapshots with immutable revisions, project/result binding, import and comparison. Desktop can record detached decisions; in-project catalog and full Review Studio pending. |
 | REV-002 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-003 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-004 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-005 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| REV-006 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| DS-001 | DATASET_BUILDER | datasets | P1 | chips/spatial split/provenance |
-| DS-002 | DATASET_BUILDER | datasets | P1 | chips/spatial split/provenance |
-| DS-003 | DATASET_BUILDER | datasets | P1 | chips/spatial split/provenance |
+| REV-006 | INDEPENDENT_ANNOTATION | review | P1 | partial: Desktop/Worker preview and confirmed separate consensus with exact snapshot digests; production catalog pending |
+| DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot; full Dataset Builder UI pending |
+| DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending |
+| DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip |
 | ML-001 | ML_ENGINE | ml | P1 | train/evaluate/version |
 | ML-002 | ML_ENGINE | ml | P1 | train/evaluate/version |
 | UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
 | UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
 | UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
 | UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
-| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | batch integration |
+| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | partial: Desktop serial batch over project DEMs, shared algorithm options, progress, stop-on-failure and commit-safe cancellation |
 | QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | clean QGIS execution |
 | GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test |
 | EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip |
@@ -116,7 +116,7 @@ The wheel and contract results are recorded in the [Phase 1 report](../docs/PHAS
 | RANK-001 / RANK-003 | Distinct rank and geological values in test_domain_application | IN_PROGRESS. Calculation and expert assignment pending |
 | DATA-002 / DATA-009 | Explicit CRS states and units in test_domain_application | IN_PROGRESS. Dataset preflight and transformations pending |
 | PROJ-003 / PROJ-006 / PROJ-008 | Project/source UUID references in test_domain_application | NOT_STARTED at product level. Storage remains in Phase 2 |
-| BAT-001 | One-job ordering and new UUID per retry documented in API Contracts | NOT_STARTED at product level. Batch integration remains pending |
+| BAT-001 | One-job ordering and new UUID per retry documented in API Contracts | Partial development profile. One project, 2–32 DEMs, exact Worker lifecycle and durable reopen. Cross-project and persisted plan coverage pending |
 | NFR-REPRO-001 | Exact algorithm and result versions in test_wire_lifecycle | IN_PROGRESS. Persistent provenance remains pending |
 
 ## Правило завершения
