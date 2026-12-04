@@ -105,6 +105,7 @@ _TEXT = {
         "statistics": "Export line statistics",
         "support_sigma": "Support sigma (m)",
         "support_cutoff": "Support cutoff (m)",
+        "support_full": "Include directional and morphometric support",
         "support_required": "Enter a positive support sigma and cutoff in metres.",
         "ensemble_distance": "Ensemble matching distance (m)",
         "algorithm": "Algorithm",
@@ -223,6 +224,7 @@ _TEXT = {
         "statistics": "Экспорт статистики линий",
         "support_sigma": "Сигма поддержки (м)",
         "support_cutoff": "Отсечка поддержки (м)",
+        "support_full": "Включить направленную и морфометрическую поддержку",
         "support_required": "Укажите положительные сигму и отсечку поддержки в метрах.",
         "ensemble_distance": "Дистанция сопоставления ансамбля (м)",
         "detection_limit": "Для выделения линий нужна ЦМР размером до миллиона пикселей.",
@@ -373,6 +375,7 @@ class ProjectWindow(QMainWindow):
         self.ensemble_distance.setDecimals(3)
         self.support_sigma = QDoubleSpinBox()
         self.support_cutoff = QDoubleSpinBox()
+        self.support_full = QCheckBox()
         for value in (self.support_sigma, self.support_cutoff):
             value.setRange(0, 1e9)
             value.setDecimals(3)
@@ -398,6 +401,7 @@ class ProjectWindow(QMainWindow):
             (self.text["ensemble_distance"], self.ensemble_distance),
             (self.text["support_sigma"], self.support_sigma),
             (self.text["support_cutoff"], self.support_cutoff),
+            (self.text["support_full"], self.support_full),
             (self.text["tpi_radius"], self.tpi_radius),
         ):
             options.addRow(label, widget)
@@ -567,6 +571,7 @@ class ProjectWindow(QMainWindow):
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
+        self.support_full.setEnabled(ready and self.ensemble_available)
         self.ensemble_distance.setEnabled(ready and self.ensemble_available)
         self.actions["run"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0

@@ -39,7 +39,7 @@ Implementation/test evidence заполняются только по факти
 | ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests |
 | ENS-002 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests |
 | MSC-001 | MULTISCALE_ANALYSIS | multiscale | P0 | resolution/matching tests |
-| LSM-001 | LSM_SPECIFICATION | support | P0 | range/NoData/ablation |
+| LSM-001 | LSM_SPECIFICATION | support | P0 | partial: bounded I/D/S/M archive on a common projected grid, independent calibration and regional validation pending |
 | LSM-002 | LSM_SPECIFICATION | support | P1 | range/NoData/ablation |
 | STR-001 | STRUCTURAL_ANALYSIS | structural | P0 | geometry/circular/density tests |
 | STR-002 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
