@@ -208,6 +208,7 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
         values = np.zeros((48, 64), dtype="uint8")
         values[:, 32:] = 200
         dataset.write(values, 1)
+        dataset.set_band_unit(1, "m")
     root = tmp_path / "project"
     window = ProjectWindow("en")
     controller = ProjectController(window)
@@ -317,6 +318,40 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
             assert report["count"] == 1
             assert report["rose"]["mean_bearing_deg"] == 0
             assert b"G2" in archive.read("line-geometry.csv")
+        from lineament_core.science.support_map import export_project_support
+
+        with pytest.raises(ValueError, match="two detector families and two scales"):
+            export_project_support(
+                root,
+                result["source_id"],
+                tmp_path / "insufficient.zip",
+                sigma_m=2,
+                cutoff_m=6,
+                full=True,
+            )
+        reopened.algorithm.setCurrentIndex(reopened.algorithm.findData("log_hough"))
+        second.run_selected()
+        _until(lambda: not reopened._busy and len(second.snapshot["results"]) == 2)
+        reopened.support_full.setChecked(True)
+        full_maps = tmp_path / "full-support.zip"
+        second.export_support(full_maps)
+        _until(lambda: not reopened._busy)
+        from rasterio.io import MemoryFile
+
+        with ZipFile(full_maps) as archive:
+            metadata = json.loads(archive.read("metadata.json"))
+            assert metadata["version"] == "1.1.0"
+            assert metadata["weights"] == dict.fromkeys("IDSM", 0.25)
+            assert metadata["disabled_components"] == []
+            assert len(metadata["component_provenance"]["I"]["directions"]) == 8
+            for name in ("LSM_DEM.tif", "LSM_I.tif", "LSM_M.tif"):
+                with MemoryFile(archive.read(name)) as wrapped, wrapped.open() as layer:
+                    assert layer.crs.to_epsg() == 32633
+                    data = layer.read(1, masked=True)
+                    assert data.shape == (48, 64)
+                    assert data[0].mask.all() and data[:, 0].mask.all()
+                    assert data[1:-1, 1:-1].count() == 46 * 62
+                    assert 0 <= data.min() <= data.max() <= 100
     _close(reopened, second)
 
 

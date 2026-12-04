@@ -36,10 +36,10 @@ Implementation/test evidence заполняются только по факти
 | POST-001 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
 | POST-002 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
 | POST-003 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
-| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests |
+| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; pre-run duration estimate and regional acceptance pending |
 | ENS-002 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests |
 | MSC-001 | MULTISCALE_ANALYSIS | multiscale | P0 | resolution/matching tests |
-| LSM-001 | LSM_SPECIFICATION | support | P0 | range/NoData/ablation |
+| LSM-001 | LSM_SPECIFICATION | support | P0 | partial: bounded I/D/S/M archive on a common projected grid, independent calibration and regional validation pending |
 | LSM-002 | LSM_SPECIFICATION | support | P1 | range/NoData/ablation |
 | STR-001 | STRUCTURAL_ANALYSIS | structural | P0 | geometry/circular/density tests |
 | STR-002 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
@@ -53,7 +53,7 @@ Implementation/test evidence заполняются только по факти
 | REV-003 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-004 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-005 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| REV-006 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
+| REV-006 | INDEPENDENT_ANNOTATION | review | P1 | partial: Desktop/Worker preview and confirmed separate consensus with exact snapshot digests; production catalog pending |
 | DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot; full Dataset Builder UI pending |
 | DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending |
 | DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip |

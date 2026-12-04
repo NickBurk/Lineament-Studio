@@ -34,6 +34,23 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "standard_ensemble": "Run standard Ensemble",
+        "standard_distance_required": "Enter a positive matching tolerance in metres.",
+        "standard_estimate": "24 runs: 8 azimuths and scales 1×/2×/4× at 45°. Source window {width}×{height}. Working budget: {memory} MiB RAM and up to {disk} MiB temporary disk. Duration estimate unavailable.",
+        "consensus_preview": "Compare expert snapshots",
+        "consensus_show_geometry": "Double-click to inspect the full projected geometry",
+        "consensus_vertices": "Projected vertices",
+        "consensus_adjudicator": "Adjudicator UUID",
+        "consensus_choice": "Resolution",
+        "consensus_reason": "Reason",
+        "consensus_select": "Select resolution",
+        "consensus_agreed": "Agreement",
+        "consensus_absent": "No decision",
+        "consensus_unresolved": "Leave unresolved",
+        "consensus_required": "Choose a resolution and reason for each dispute.",
+        "consensus_count": "Select two to eight independent snapshots.",
+        "consensus_confirm": "Publish the displayed choices and reasons as a separate consensus?",
+        "consensus_save": "Save consensus",
         "review_snapshot": "Save expert decision",
         "review_previous": "Open review snapshot",
         "review_title": "New set title",
@@ -91,6 +108,7 @@ _TEXT = {
         "statistics": "Export line statistics",
         "support_sigma": "Support sigma (m)",
         "support_cutoff": "Support cutoff (m)",
+        "support_full": "Include directional and morphometric support",
         "support_required": "Enter a positive support sigma and cutoff in metres.",
         "ensemble_distance": "Ensemble matching distance (m)",
         "algorithm": "Algorithm",
@@ -126,6 +144,23 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "standard_ensemble": "Запустить стандартный Ensemble",
+        "standard_distance_required": "Укажите положительный допуск сопоставления в метрах.",
+        "standard_estimate": "24 прогона: 8 азимутов и масштабы 1×/2×/4× при 45°. Окно {width}×{height}. Рабочий бюджет: {memory} МиБ памяти и до {disk} МиБ временного диска. Оценка времени пока недоступна.",
+        "consensus_preview": "Сравнить экспертные снимки",
+        "consensus_show_geometry": "Дважды нажмите, чтобы увидеть все вершины в проекционных координатах",
+        "consensus_vertices": "Вершины в проекционных координатах",
+        "consensus_adjudicator": "UUID арбитра",
+        "consensus_choice": "Решение",
+        "consensus_reason": "Причина",
+        "consensus_select": "Выберите решение",
+        "consensus_agreed": "Согласие",
+        "consensus_absent": "Нет решения",
+        "consensus_unresolved": "Оставить нерешённым",
+        "consensus_required": "Укажите решение и причину для каждого расхождения.",
+        "consensus_count": "Выберите от двух до восьми независимых снимков.",
+        "consensus_confirm": "Сохранить показанные решения и причины в отдельном наборе консенсуса?",
+        "consensus_save": "Сохранить консенсус",
         "review_snapshot": "Сохранить экспертное решение",
         "review_previous": "Открыть снимок разметки",
         "review_title": "Название нового набора",
@@ -195,6 +230,7 @@ _TEXT = {
         "statistics": "Экспорт статистики линий",
         "support_sigma": "Сигма поддержки (м)",
         "support_cutoff": "Отсечка поддержки (м)",
+        "support_full": "Включить направленную и морфометрическую поддержку",
         "support_required": "Укажите положительные сигму и отсечку поддержки в метрах.",
         "ensemble_distance": "Дистанция сопоставления ансамбля (м)",
         "detection_limit": "Для выделения линий нужна ЦМР размером до миллиона пикселей.",
@@ -243,10 +279,12 @@ class ProjectWindow(QMainWindow):
     batch_requested = Signal()
     export_requested = Signal()
     ensemble_requested = Signal()
+    standard_ensemble_requested = Signal()
     support_requested = Signal()
     statistics_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    consensus_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -270,10 +308,12 @@ class ProjectWindow(QMainWindow):
             ("import", self.import_requested),
             ("export", self.export_requested),
             ("ensemble", self.ensemble_requested),
+            ("standard_ensemble", self.standard_ensemble_requested),
             ("support", self.support_requested),
             ("statistics", self.statistics_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("consensus_preview", self.consensus_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -343,6 +383,7 @@ class ProjectWindow(QMainWindow):
         self.ensemble_distance.setDecimals(3)
         self.support_sigma = QDoubleSpinBox()
         self.support_cutoff = QDoubleSpinBox()
+        self.support_full = QCheckBox()
         for value in (self.support_sigma, self.support_cutoff):
             value.setRange(0, 1e9)
             value.setDecimals(3)
@@ -368,6 +409,7 @@ class ProjectWindow(QMainWindow):
             (self.text["ensemble_distance"], self.ensemble_distance),
             (self.text["support_sigma"], self.support_sigma),
             (self.text["support_cutoff"], self.support_cutoff),
+            (self.text["support_full"], self.support_full),
             (self.text["tpi_radius"], self.tpi_radius),
         ):
             options.addRow(label, widget)
@@ -534,9 +576,16 @@ class ProjectWindow(QMainWindow):
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
-        self.ensemble_distance.setEnabled(ready and self.ensemble_available)
+        self.support_full.setEnabled(ready and self.ensemble_available)
+        self.ensemble_distance.setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
+        self.actions["standard_ensemble"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
         self.actions["run"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
         )
