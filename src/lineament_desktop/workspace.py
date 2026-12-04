@@ -106,6 +106,7 @@ _TEXT = {
         "ensemble": "Export ensemble",
         "support": "Export support maps",
         "statistics": "Export line statistics",
+        "custom_rank": "Export with ranking profile",
         "support_sigma": "Support sigma (m)",
         "support_cutoff": "Support cutoff (m)",
         "support_full": "Include directional and morphometric support",
@@ -228,6 +229,7 @@ _TEXT = {
         "ensemble": "Экспорт ансамбля",
         "support": "Экспорт карт поддержки",
         "statistics": "Экспорт статистики линий",
+        "custom_rank": "Экспорт с профилем ранжирования",
         "support_sigma": "Сигма поддержки (м)",
         "support_cutoff": "Отсечка поддержки (м)",
         "support_full": "Включить направленную и морфометрическую поддержку",
@@ -282,6 +284,7 @@ class ProjectWindow(QMainWindow):
     standard_ensemble_requested = Signal()
     support_requested = Signal()
     statistics_requested = Signal()
+    custom_rank_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
     consensus_requested = Signal()
@@ -311,6 +314,7 @@ class ProjectWindow(QMainWindow):
             ("standard_ensemble", self.standard_ensemble_requested),
             ("support", self.support_requested),
             ("statistics", self.statistics_requested),
+            ("custom_rank", self.custom_rank_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
             ("consensus_preview", self.consensus_requested),
@@ -574,6 +578,7 @@ class ProjectWindow(QMainWindow):
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
         self.actions["support"].setEnabled(ready and self.ensemble_available)
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
+        self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)

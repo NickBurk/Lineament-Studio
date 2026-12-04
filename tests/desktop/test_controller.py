@@ -187,7 +187,7 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
     "algorithm",
     ["canny_hough", "log_hough", "lsd", "edlines", "canny_refined", "canny_scale"],
 )
-def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
+def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm, monkeypatch):
     import json
 
     from PySide6.QtCore import Qt
@@ -318,6 +318,54 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
             assert report["count"] == 1
             assert report["rose"]["mean_bearing_deg"] == 0
             assert b"G2" in archive.read("line-geometry.csv")
+        from csv import DictReader
+        from hashlib import sha256
+        from uuid import uuid4
+
+        from PySide6.QtWidgets import QFileDialog
+
+        from lineament_core.infrastructure.data.manifest import encode
+
+        profile = tmp_path / "rank.json"
+        rule = {
+            "schema_version": 1,
+            "id": str(uuid4()),
+            "revision": 3,
+            "title": "Field cohort",
+            "criteria": [
+                {
+                    "feature": "length_m",
+                    "normalization": "fixed",
+                    "direction": "benefit",
+                    "weight": 4,
+                    "bounds": [0, 100],
+                }
+            ],
+            "thresholds": [0.2, 0.6],
+        }
+        profile.write_text(json.dumps(rule), encoding="utf-8")
+        custom = tmp_path / "custom.zip"
+        monkeypatch.setattr(
+            QFileDialog, "getOpenFileName", lambda *args: (str(profile), "")
+        )
+        monkeypatch.setattr(
+            QFileDialog, "getSaveFileName", lambda *args: (str(custom), "")
+        )
+        assert reopened.actions["custom_rank"].isEnabled()
+        reopened.actions["custom_rank"].trigger()
+        _until(lambda: not reopened._busy)
+        with ZipFile(custom) as archive:
+            report = json.loads(archive.read("statistics.json"))
+            assert report["user_rank_profile"] == rule
+            assert (
+                report["user_rank_profile_checksum"]
+                == "sha256:" + sha256(encode(rule)).hexdigest()
+            )
+            (row,) = DictReader(archive.read("line-geometry.csv").decode().splitlines())
+            assert row["geometric_class"] == "G2" and row["user_rank"] == "high"
+            assert float(row["user_score"]) == pytest.approx(
+                float(row["length_m"]) / 100
+            )
         from lineament_core.science.support_map import export_project_support
 
         with pytest.raises(ValueError, match="two detector families and two scales"):
