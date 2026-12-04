@@ -14,8 +14,11 @@ from .application import AlgorithmRegistry, Job
 from .diagnostics import ContractError, ErrorCode
 from .domain import ArtifactRef, JobResult
 from .infrastructure.data.exchange_jobs import (
+    CONSENSUS,
+    CONSENSUS_PREVIEW,
     DATASET_EXPORT,
     EXCHANGES,
+    STANDARD_ENSEMBLE,
     SCIENTIFIC_REPORTS,
     SCIENTIFIC_REPORT_PDF,
 )
@@ -212,6 +215,7 @@ def serve(
     *,
     exchange_target=None,
     review_snapshot=None,
+    consensus_sources=(),
     pdf_writer=None,
 ) -> ExitCode:
     """Consume one job and cooperative cancellation records from binary streams."""
@@ -224,7 +228,11 @@ def serve(
             return ExitCode.INVALID_REQUEST
         exchange = EXCHANGES.get(job.algorithm.id)
         if exchange is None:
-            if exchange_target is not None or review_snapshot is not None:
+            if (
+                exchange_target is not None
+                or review_snapshot is not None
+                or consensus_sources
+            ):
                 return ExitCode.INVALID_REQUEST
             parameters, band, tile = _parameters(job)
         else:
@@ -232,6 +240,9 @@ def serve(
                 exchange_target is None
                 or (exchange is SCIENTIFIC_REPORT_PDF and pdf_writer is None)
                 or (exchange in SCIENTIFIC_REPORTS and review_snapshot is not None)
+                or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
+                or bool(consensus_sources) != (exchange in CONSENSUS)
+                or (exchange in CONSENSUS and review_snapshot is not None)
                 or exchange is DATASET_EXPORT
                 and review_snapshot is None
             ):
@@ -241,6 +252,7 @@ def serve(
                 return ExitCode.INVALID_REQUEST
             if review_snapshot is not None:
                 review_snapshot = external(str(review_snapshot))
+            consensus_sources = tuple(external(str(path)) for path in consensus_sources)
             registry = AlgorithmRegistry()
             registry.register(exchange)
             parameters = dict(registry.validate(job))
@@ -374,6 +386,64 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "scientific_report")
+        elif exchange is STANDARD_ENSEMBLE:
+            from .science.ensemble_standard import export_standard_ensemble
+
+            export_standard_ensemble(
+                project,
+                str(job.inputs["source"].id),
+                exchange_target,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "standard_ensemble")
+        elif exchange in CONSENSUS:
+            from .infrastructure.data.consensus import (
+                Adjudication,
+                export_consensus,
+                export_consensus_preview,
+            )
+
+            if exchange is CONSENSUS_PREVIEW:
+                export_consensus_preview(
+                    project,
+                    consensus_sources,
+                    exchange_target,
+                    cancelled=cancelled,
+                    on_commit_started=before_commit,
+                )
+                artifact = ArtifactRef(job.id, "consensus_preview")
+            else:
+                selections = {}
+                for key, choice in parameters["choices"].items():
+                    fid = int(key)
+                    if (
+                        fid <= 0
+                        or str(fid) != key
+                        or choice.keys() != {"source_set", "reason"}
+                    ):
+                        raise ValueError(
+                            "Invalid consensus candidate or decision fields"
+                        )
+                    selections[fid] = Adjudication(
+                        UUID(choice["source_set"])
+                        if choice["source_set"] is not None
+                        else None,
+                        choice["reason"],
+                    )
+                export_consensus(
+                    project,
+                    consensus_sources,
+                    exchange_target,
+                    adjudicator=UUID(parameters["adjudicator"]),
+                    choices=selections,
+                    confirmed_digest=parameters["confirmed_digest"],
+                    cancelled=cancelled,
+                    on_commit_started=before_commit,
+                )
+                artifact = ArtifactRef(job.id, "consensus_snapshot")
         else:
             from .infrastructure.data.review_snapshot import record_review_snapshot
 
@@ -420,6 +490,7 @@ def main(*, pdf_writer=None) -> int:
     parser.add_argument("--probe", action="store_true")
     parser.add_argument("--exchange-target", type=Path)
     parser.add_argument("--review-snapshot", type=Path)
+    parser.add_argument("--consensus-source", type=Path, action="append", default=[])
     args = parser.parse_args()
     if args.probe:
         sys.stdout.buffer.write(encode_version_offer())
@@ -432,6 +503,7 @@ def main(*, pdf_writer=None) -> int:
         sys.stdout.buffer,
         exchange_target=args.exchange_target,
         review_snapshot=args.review_snapshot,
+        consensus_sources=args.consensus_source,
         pdf_writer=pdf_writer,
     )
 
