@@ -1,0 +1,156 @@
+"""Storage-neutral independent review history for an immutable candidate layer."""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from enum import StrEnum
+from math import isfinite
+from re import fullmatch
+from uuid import UUID, uuid5
+
+from .domain import require_id, require_label
+
+MAX_REVISIONS = 50_000
+MAX_VERTICES = 4_096
+
+
+class ReviewStatus(StrEnum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    UNCERTAIN = "uncertain"
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewSource:
+    project_id: UUID
+    result_id: UUID
+    result_checksum: str
+    source_checksum: str
+    projected_crs: str
+
+    def __post_init__(self):
+        require_id(self.project_id)
+        require_id(self.result_id)
+        require_label(self.projected_crs)
+        for digest in (self.result_checksum, self.source_checksum):
+            if type(digest) is not str or not fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                raise ValueError("Invalid source or result checksum")
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewDecision:
+    candidate_id: int
+    status: ReviewStatus
+    revision: int
+    geometry_version: int
+    recorded_at: datetime
+    notes: str = ""
+    feature_type: str | None = None
+    expert_confidence: int | None = None
+    needs_field_check: bool = False
+    geometry: tuple[tuple[float, float], ...] | None = None
+    geometry_reason: str | None = None
+
+    def __post_init__(self):
+        for value in (self.candidate_id, self.revision, self.geometry_version):
+            if type(value) is not int or value < 0:
+                raise ValueError("Invalid candidate or revision number")
+        if not self.candidate_id or not self.revision:
+            raise ValueError("Candidate and revision numbers must be positive")
+        if (
+            not isinstance(self.status, ReviewStatus)
+            or not isinstance(self.recorded_at, datetime)
+            or self.recorded_at.utcoffset() != timedelta(0)
+            or type(self.notes) is not str
+            or type(self.needs_field_check) is not bool
+        ):
+            raise ValueError("Invalid decision status, notes, field check or UTC time")
+        if self.feature_type is not None:
+            require_label(self.feature_type)
+        if self.expert_confidence is not None and (
+            type(self.expert_confidence) is not int
+            or not 1 <= self.expert_confidence <= 5
+        ):
+            raise ValueError("Expert confidence must be an integer from 1 to 5")
+        if self.geometry is None:
+            if self.geometry_reason is not None:
+                raise ValueError("Geometry reason requires edited geometry")
+            return
+        require_label(self.geometry_reason)
+        if (
+            type(self.geometry) is not tuple
+            or not 2 <= len(self.geometry) <= MAX_VERTICES
+            or any(
+                type(point) is not tuple
+                or len(point) != 2
+                or any(
+                    type(value) not in (int, float)
+                    or abs(value) > 1e15
+                    or not isfinite(value)
+                    for value in point
+                )
+                for point in self.geometry
+            )
+            or any(a == b for a, b in zip(self.geometry, self.geometry[1:]))
+        ):
+            raise ValueError("Expected bounded finite projected line geometry")
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewSet:
+    id: UUID
+    reviewer_id: UUID
+    title: str
+    source: ReviewSource
+    created_at: datetime
+    decisions: tuple[ReviewDecision, ...] = ()
+
+    def __post_init__(self):
+        require_id(self.id)
+        require_id(self.reviewer_id)
+        require_label(self.title)
+        if (
+            not isinstance(self.source, ReviewSource)
+            or not isinstance(self.created_at, datetime)
+            or self.created_at.utcoffset() != timedelta(0)
+            or type(self.decisions) is not tuple
+            or len(self.decisions) > MAX_REVISIONS
+        ):
+            raise ValueError("Invalid source, creation time or history")
+        previous_time = self.created_at
+        geometry_versions: dict[int, int] = {}
+        for expected, decision in enumerate(self.decisions, 1):
+            if not isinstance(decision, ReviewDecision):
+                raise ValueError("Expected an immutable decision")
+            expected_geometry = (
+                expected
+                if decision.geometry is not None
+                else geometry_versions.get(decision.candidate_id, 0)
+            )
+            if (
+                decision.revision != expected
+                or decision.recorded_at < previous_time
+                or decision.geometry_version != expected_geometry
+            ):
+                raise ValueError("Decision history fails revision or geometry replay")
+            geometry_versions[decision.candidate_id] = expected_geometry
+            previous_time = decision.recorded_at
+
+    def annotation_id(self, candidate_id: int) -> UUID:
+        return uuid5(self.id, str(candidate_id))
+
+
+def compare_reviews(*sets: ReviewSet) -> dict[int, tuple[ReviewDecision | None, ...]]:
+    """Return each candidate's latest reviews in caller order, retaining absences."""
+    if len(sets) < 2 or len({item.id for item in sets}) != len(sets):
+        raise ValueError("Select distinct review sets")
+    if any(item.source != sets[0].source for item in sets):
+        raise ValueError("Review sets refer to different candidate publications")
+    latest = [
+        {decision.candidate_id: decision for decision in item.decisions}
+        for item in sets
+    ]
+    return {
+        candidate: tuple(index.get(candidate) for index in latest)
+        for candidate in sorted({candidate for index in latest for candidate in index})
+    }
