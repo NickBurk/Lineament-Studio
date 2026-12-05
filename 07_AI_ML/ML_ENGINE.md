@@ -72,3 +72,60 @@ profile accepts the stored (uncompressed) Dataset Builder ZIP only,
 up to 256 MiB in total, and a per-chip GeoTIFF member up to 16 MiB.
 The generated forest is capped at 16 MiB before publication. The model stores class metrics and
 the input digests. A fit without both classes in each split is refused.
+
+## Extra Trees and Gradient Boosting development profiles
+
+Use the verified geometry examples, projected metre units, six features,
+spatial partitions, binary labels, class requirements and leakage checks
+from the Random Forest profile. A user selects one method before training.
+Keep OpenCV Random Forest 1.0.0 and its artifact unchanged. Train the
+additional methods against the identical rows sorted by identity. No fit
+or hyperparameter choice uses validation or test rows.
+
+Use the scikit-learn ExtraTreesClassifier and GradientBoostingClassifier
+implementations. Extra Trees uses 64 trees, max depth 12, minimum leaf
+size two, square-root feature sampling and no bootstrap; average the leaf
+class frequencies across trees. Gradient Boosting uses binary log loss,
+64 depth-three regression trees, minimum leaf size two, learning rate
+0.1, the training class prior as initial raw score and all training rows
+at each stage. The class prediction is chosen with positive score strictly
+above the decision boundary; ties select class 0. These fixed small
+development profiles are starting points, with no claimed calibration or
+comparative accuracy. Map the existing signed 32-bit seed deterministically
+to unsigned using its 32-bit representation and set a single training
+thread. Respect cancellation before native fit, after fit, during
+serialization and before publication. A running native fit completes
+before the Worker can respond to cancellation. Continue the 2,000-example,
+16 MiB generated model and existing input limits.
+
+Store each additional model as inspectable UTF-8 JSON with versioned
+method, class order, initial score where applicable and tree node
+threshold/feature/child/leaf values sufficient for binary class inference.
+Convert each input feature to a finite Float32 value, then promote for
+comparison against the Float64 threshold. Take the left branch when the
+value is less than or equal to that threshold. Accumulate in exported tree
+order using Float64. For Extra Trees average the leaf class-1 frequencies
+and compare against 0.5. For Gradient Boosting start from the training
+prior's binary log odds, add learning rate times the leaf at each stage,
+and compare the resulting score against zero. Both comparisons use strict
+greater-than for class 1. Tree thresholds and leaves are JSON finite
+numbers. This profile exports generated models only. A future importer
+must validate bounded array lengths, finite values, child and feature
+indexes and acyclic tree structure before allowing traversal.
+Avoid pickle and joblib serialization. Tree thresholds and leaves are
+JSON finite numbers. Record runtime versions, feature schema, signed and
+effective seeds, exact training parameters, split identities and metrics,
+input hashes and model checksum in the existing model archive.
+Preserve separate metrics and do not expose a probability. Keep the
+existing external exchange flow and use a separate registered algorithm
+reference for each new method. No new project persistence or Wire schema.
+
+Compare independent traversal of the generated trees against library
+predictions on synthetic held-out examples, including exact threshold
+and class ties, plus a Float64 input that rounds onto a Float32 threshold.
+Require repeatable result metrics and byte-identical
+model JSON in the same resolved runtime, class/split leakage rejection,
+cancellation without publication and a Qt/Worker round trip for each
+new method. Quantify Linux and Windows resolver and frozen import
+compatibility with the locked candidate. Regional performance, richer
+context features and a project model registry remain separate.

@@ -3,6 +3,15 @@
 import json
 from importlib.metadata import distributions
 
+ML_RUNTIME = {"scikit-learn", "scipy", "threadpoolctl", "joblib", "cloudpickle"}
+REQUIRED = {
+    "numpy",
+    "rasterio",
+    "pyside6",
+    "opencv-contrib-python-headless",
+    "pyogrio",
+} | ML_RUNTIME
+
 NAMES = {
     "lineament-core",
     "numpy",
@@ -21,7 +30,7 @@ NAMES = {
     "click-plugins",
     "cligj",
     "pyparsing",
-}
+} | REQUIRED
 rows = []
 for item in distributions():
     name = item.metadata.get("Name", "").lower()
@@ -41,13 +50,11 @@ for item in distributions():
             ],
         )
     )
-assert {row["name"] for row in rows} >= {
-    "numpy",
-    "rasterio",
-    "pyside6",
-    "opencv-contrib-python-headless",
-    "pyogrio",
-}
+missing = REQUIRED - {row["name"] for row in rows}
+if missing:
+    raise ValueError(
+        f"Missing runtime license metadata for: {', '.join(sorted(missing))}"
+    )
 print(
     json.dumps(sorted(rows, key=lambda row: row["name"]), ensure_ascii=False, indent=2)
 )
