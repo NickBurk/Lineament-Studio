@@ -1,6 +1,7 @@
 """Run the installed qgis_process with a fresh profile and isolated Core runtime."""
 
 import argparse
+import json
 import os
 import shlex
 import shutil
@@ -11,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 import rasterio
+from pyogrio import read_info
 from rasterio.crs import CRS
 from rasterio.transform import Affine
 
@@ -67,14 +69,14 @@ def main():
         assert "Candidate GeoPackage" in process("help", "lineamentstudio:lineaments")
         source = scratch / "terrain.tif"
         output = scratch / "candidates.gpkg"
-        values = np.zeros((80, 64), dtype="int16")
-        values[:, 32:] = 200
+        values = np.zeros((128, 128), dtype="int16")
+        values[:, 64:] = 200
         with rasterio.open(
             source,
             "w",
             driver="GTiff",
-            width=64,
-            height=80,
+            width=128,
+            height=128,
             count=1,
             dtype="int16",
             crs="EPSG:32633",
@@ -82,21 +84,45 @@ def main():
         ) as layer:
             layer.write(values, 1)
             layer.set_band_unit(1, "m")
-        print(
+
+        def run(algorithm, output, *parameters):
             process(
                 "--json",
                 "run",
-                "lineamentstudio:lineaments",
+                f"lineamentstudio:{algorithm}",
                 "--",
                 f"DEM={source}",
                 f"RUNTIME={runtime.absolute()}",
                 f"OUTPUT={output}",
                 "MODE=0",
+                *parameters,
             )
-        )
+
+        run("lineaments", output)
         crs, segments = read_candidate_lines(output)
         assert CRS.from_wkt(crs).to_epsg() == 32633
         assert segments and all(row[1] > 0 for row in segments)
+
+        hillshade = scratch / "hillshade.tif"
+        assert "Hillshade GeoTIFF" in process("help", "lineamentstudio:hillshade")
+        run("hillshade", hillshade)
+        with rasterio.open(hillshade) as layer:
+            assert layer.crs.to_epsg() == 32633
+            assert layer.dtypes == ("float32",) and layer.nodata == -1
+            shaded = layer.read(1, masked=True)
+            assert shaded.mask[0].all() and not shaded.mask[40, 16]
+            assert 0 <= shaded.min() <= shaded.max() <= 1
+
+        ensemble = scratch / "ensemble.gpkg"
+        assert "Ensemble GeoPackage" in process("help", "lineamentstudio:ensemble")
+        run("ensemble", ensemble, "DISTANCE_M=8")
+        info = read_info(ensemble)
+        assert info["layer_name"] == "ensemble_candidates"
+        assert CRS.from_string(info["crs"]).to_epsg() == 32633
+        metadata = json.loads(info["dataset_metadata"]["LINEAMENT_ENSEMBLE"])
+        assert metadata["eligible_runs"] == 24
+        assert info["features"] > 0
+        print("QGIS Processing SINGLE, Hillshade and Ensemble passed.")
 
 
 if __name__ == "__main__":

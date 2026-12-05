@@ -18,25 +18,35 @@ ZIP-плагин плюс совместимый Core Runtime, если он н�
 ## Тесты
 Загрузка Provider; запуск из Toolbox; Batch; Modeler; `qgis_process`, если поддерживается выбранной версией; отмена; CRS; ошибки Worker; чистый профиль QGIS.
 
-## Local SINGLE bridge development profile
+## Development processing profile
 
-The first provider runs the existing bounded SINGLE Canny/Hough profile
-against a local projected GeoTIFF and publishes a new native GeoPackage.
-The QGIS plugin calls a versioned launcher operation in the selected
-standalone runtime. The launcher creates an isolated short-lived project
-so the same JSONL Worker handles validation, execution, progress and
-cancellation. It publishes only a completed, verified self-contained
-result. The plugin and QGIS do not import the Core or PySide6 modules.
-The bounded detection and NoData restrictions of Canny 1.0 remain.
-The current input cap is one million source cells and 256 MiB.
-The development test checks a clean-profile Linux QGIS with a separate
-CPython runtime. Windows LTR selection, Ensemble and GeoTIFF Processing
-outputs remain to be verified under OQ-02.
+The provider offers three Processing algorithms for a local projected GeoTIFF:
+
+- `lineamentstudio:lineaments` runs the existing bounded SINGLE Canny/Hough
+  profile and writes its native candidate GeoPackage.
+- `lineamentstudio:hillshade` uses azimuth 315°, altitude 45°, and z-factor
+  1 with the DEM's declared vertical units. It writes a masked Float32 GeoTIFF.
+- `lineamentstudio:ensemble` runs the existing eight-azimuth, three-scale
+  Canny/Hough cohort. Set a positive matching tolerance in metres. The
+  GeoPackage preserves the native projected representative geometries,
+  run/family/scale support, member identifiers, and cohort provenance.
+  The source requires at least 96 cells per side and an observed search footprint.
+
+All three use the versioned standalone launcher and the existing JSONL Worker
+for validation, progress and cancellation in an isolated project. The common
+input cap is one million source cells and 256 MiB. Select a new output file on
+a filesystem that supports hard links. QGIS does not load Core, GDAL wheels or
+PySide6 from the standalone runtime into its own process. Candidate traces
+require independent interpretation.
 
 For a development installation, ZIP the `integrations/qgis/lineament_studio`
-folder and use **Install from ZIP**. Set the algorithm's Runtime parameter
-to `LineamentStudio.exe` or configure `LINEAMENT_STUDIO_RUNTIME` before
-starting QGIS. Select an eligible GeoTIFF and a new GeoPackage path.
-`scripts/smoke_qgis_adapter.py` exercises provider enablement, help,
-version handshake and `qgis_process run` with a fresh profile. On Windows,
-pass the selected development bundle with `--runtime`.
+folder and use **Install from ZIP**. Set the algorithm's Runtime parameter to
+`LineamentStudio.exe` or configure `LINEAMENT_STUDIO_RUNTIME` before starting
+QGIS. Use a standalone runtime from the same development version for all three
+algorithms. The original SINGLE arguments remain compatible.
+
+`scripts/smoke_qgis_adapter.py` exercises provider enablement, help, version
+handshake, and all three algorithms with a clean Linux QGIS 3.40.6 profile.
+Windows QGIS LTR, Modeler, Batch and distribution installation still need
+acceptance evidence under OQ-02. For Windows testing, pass the target standalone
+bundle with `--runtime`.

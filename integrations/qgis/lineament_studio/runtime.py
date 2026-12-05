@@ -59,28 +59,32 @@ def _verify_runtime(runtime):
 
 
 def run_single(runtime, dem, output, feedback):
+    return run_processing(runtime, dem, output, feedback, mode="SINGLE")
+
+
+def run_processing(runtime, dem, output, feedback, *, mode, distance_m=0):
     if feedback.isCanceled():
         return False
     _verify_runtime(runtime)
     if output.exists() or output.is_symlink():
-        raise ValueError("Select a new GeoPackage output.")
+        raise ValueError("Select a new processing output file.")
     job = str(uuid4())
-    process = _process(
-        runtime,
-        [
-            "--qgis-process",
-            "--version",
-            "1",
-            "--job-id",
-            job,
-            "--mode",
-            "SINGLE",
-            "--dem",
-            str(dem.absolute()),
-            "--output",
-            str(output.absolute()),
-        ],
-    )
+    arguments = [
+        "--qgis-process",
+        "--version",
+        "1",
+        "--job-id",
+        job,
+        "--mode",
+        mode,
+        "--dem",
+        str(dem.absolute()),
+        "--output",
+        str(output.absolute()),
+    ]
+    if mode == "ENSEMBLE":
+        arguments.extend(("--distance-m", str(distance_m)))
+    process = _process(runtime, arguments)
     sequence = 0
     terminal = None
     deadline = None

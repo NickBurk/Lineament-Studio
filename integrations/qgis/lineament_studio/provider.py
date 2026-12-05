@@ -10,13 +10,18 @@ from qgis.core import (
     QgsProcessingParameterEnum,
     QgsProcessingParameterFile,
     QgsProcessingParameterFileDestination,
+    QgsProcessingParameterNumber,
     QgsProcessingProvider,
 )
 
-from .runtime import run_single
+from .runtime import run_processing
 
 
 class SingleAlgorithm(QgsProcessingAlgorithm):
+    mode = "SINGLE"
+    output_label = "Candidate GeoPackage"
+    output_filter = "GeoPackage (*.gpkg)"
+
     def name(self):
         return "lineaments"
 
@@ -30,7 +35,7 @@ class SingleAlgorithm(QgsProcessingAlgorithm):
         return "lineament_studio"
 
     def createInstance(self):
-        return SingleAlgorithm()
+        return type(self)()
 
     def shortHelpString(self):
         return (
@@ -47,7 +52,7 @@ class SingleAlgorithm(QgsProcessingAlgorithm):
         )
         self.addParameter(
             QgsProcessingParameterEnum(
-                "MODE", "Processing mode", ["SINGLE"], defaultValue=0
+                "MODE", "Processing mode", [self.mode], defaultValue=0
             )
         )
         self.addParameter(
@@ -57,7 +62,7 @@ class SingleAlgorithm(QgsProcessingAlgorithm):
         )
         self.addParameter(
             QgsProcessingParameterFileDestination(
-                "OUTPUT", "Candidate GeoPackage", "GeoPackage (*.gpkg)"
+                "OUTPUT", self.output_label, self.output_filter
             )
         )
 
@@ -72,10 +77,72 @@ class SingleAlgorithm(QgsProcessingAlgorithm):
         dem = Path(self.parameterAsFile(parameters, "DEM", context))
         output = Path(self.parameterAsFileOutput(parameters, "OUTPUT", context))
         try:
-            completed = run_single(Path(runtime), dem, output, feedback)
+            distance = (
+                self.parameterAsDouble(parameters, "DISTANCE_M", context)
+                if self.mode == "ENSEMBLE"
+                else 0
+            )
+            completed = run_processing(
+                Path(runtime),
+                dem,
+                output,
+                feedback,
+                mode=self.mode,
+                distance_m=distance,
+            )
         except (OSError, ValueError) as error:
             raise QgsProcessingException(str(error)) from error
         return {"OUTPUT": str(output)} if completed else {}
+
+
+class HillshadeAlgorithm(SingleAlgorithm):
+    mode = "HILLSHADE"
+    output_label = "Hillshade GeoTIFF"
+    output_filter = "GeoTIFF (*.tif)"
+
+    def name(self):
+        return "hillshade"
+
+    def displayName(self):
+        return "Calculate Lineament Studio Hillshade"
+
+    def shortHelpString(self):
+        return (
+            "Runs the Hillshade Worker on a small projected GeoTIFF with declared "
+            "vertical units. Uses azimuth 315°, altitude 45°, and z-factor 1."
+        )
+
+
+class EnsembleAlgorithm(SingleAlgorithm):
+    mode = "ENSEMBLE"
+    output_label = "Ensemble GeoPackage"
+
+    def name(self):
+        return "ensemble"
+
+    def displayName(self):
+        return "Compare 24 lineament configurations"
+
+    def shortHelpString(self):
+        return (
+            "Runs eight azimuths and three spatial scales of the bounded "
+            "Canny/Hough development profile. Specify the matching tolerance "
+            "in metres and supply a DEM with at least 96 cells per side. "
+            "Outputs projected candidate traces and support evidence."
+        )
+
+    def initAlgorithm(self, configuration=None):
+        super().initAlgorithm(configuration)
+        self.addParameter(
+            QgsProcessingParameterNumber(
+                "DISTANCE_M",
+                "Matching tolerance in metres",
+                QgsProcessingParameterNumber.Double,
+                8.0,
+                False,
+                0.0,
+            )
+        )
 
 
 class Provider(QgsProcessingProvider):
@@ -86,7 +153,8 @@ class Provider(QgsProcessingProvider):
         return "Lineament Studio"
 
     def loadAlgorithms(self):
-        self.addAlgorithm(SingleAlgorithm())
+        for algorithm in (SingleAlgorithm, HillshadeAlgorithm, EnsembleAlgorithm):
+            self.addAlgorithm(algorithm())
 
 
 class Plugin:

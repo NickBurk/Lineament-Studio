@@ -1,9 +1,12 @@
+import json
 import subprocess
 import sys
 from uuid import uuid4
 
 import numpy as np
+import pytest
 import rasterio
+from pyogrio import read_info
 from rasterio.crs import CRS
 from rasterio.transform import Affine
 
@@ -122,3 +125,69 @@ def test_qgis_bridge_rejects_network_paths_before_processing(tmp_path, monkeypat
             )
             is ExitCode.FAILED
         )
+
+
+@pytest.mark.parametrize(
+    ("mode", "suffix"), [("HILLSHADE", ".tif"), ("ENSEMBLE", ".gpkg")]
+)
+def test_qgis_bridge_publishes_hillshade_and_projected_ensemble(tmp_path, mode, suffix):
+    source = tmp_path / "рельеф.tif"
+    output = tmp_path / f"результат{suffix}"
+    data = np.zeros((128, 128), dtype="int16")
+    data[:, 64:] = 200
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=128,
+        height=128,
+        count=1,
+        dtype="int16",
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as layer:
+        layer.write(data, 1)
+        layer.set_band_unit(1, "m")
+    command = [
+        sys.executable,
+        "-m",
+        "lineament_desktop",
+        "--qgis-process",
+        "--version",
+        "1",
+        "--job-id",
+        str(uuid4()),
+        "--mode",
+        mode,
+        "--dem",
+        str(source),
+        "--output",
+        str(output),
+    ]
+    if mode == "ENSEMBLE":
+        invalid = subprocess.run(
+            [*command, "--distance-m", "0"], input=b"", capture_output=True, timeout=30
+        )
+        assert invalid.returncode != 0 and not output.exists()
+        assert b"finite and positive" in invalid.stderr
+        command.extend(["--distance-m", "8"])
+    result = subprocess.run(command, input=b"", capture_output=True, timeout=30)
+    assert result.returncode == 0, result.stderr.decode(errors="replace")
+    events = [decode_event(line) for line in result.stdout.splitlines(keepends=True)]
+    assert events[-1].kind.value == "completed"
+    assert any(event.kind.value == "commit_started" for event in events)
+    if mode == "HILLSHADE":
+        with rasterio.open(output) as layer:
+            assert layer.crs.to_epsg() == 32633
+            assert layer.nodata == -1 and layer.dtypes == ("float32",)
+            assert layer.read(1, masked=True)[40, 16] == pytest.approx(2**-0.5)
+            assert not layer.read_masks(1)[0].any()
+    else:
+        info = read_info(output)
+        assert info["layer_name"] == "ensemble_candidates"
+        assert CRS.from_string(info["crs"]).to_epsg() == 32633
+        assert info["features"] > 0
+        assert info["total_bounds"][0] >= 500000
+        metadata = json.loads(info["dataset_metadata"]["LINEAMENT_ENSEMBLE"])
+        assert metadata["eligible_runs"] == 24
+        assert metadata["mode"] == "standard-24"
