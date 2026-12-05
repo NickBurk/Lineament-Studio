@@ -31,3 +31,16 @@ it does not validate rendering or interaction visually on a native display.
 Large DEM latency, memory, native license notices, signature, installer,
 Windows 10 clean-machine acceptance, and OQ-29 remain open. Do not publish
 this artifact as a release or claim Windows 10 compatibility from CI alone.
+
+## Portable archive
+
+The portable option packages the already-built Onedir tree with fixed ZIP
+timestamps. The developer build workflow checks the whole ZIP SHA-256,
+extracts it into a new temporary directory and probes Worker Wire 1.0.
+The archive includes build SHA and lockfile digest, SHA-256 for bundled
+files, Python distribution license declarations, and a CycloneDX SBOM
+for the declared Python distribution scope.
+
+`START_RU.txt` describes portable startup and recovery. The portable ZIP
+development profile leaves the installer, full native license notice
+inventory, signing, and testing on clean Windows 10 under release gates.

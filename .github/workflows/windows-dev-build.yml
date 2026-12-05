@@ -7,11 +7,17 @@ on:
     paths:
       - 'packaging/**'
       - 'scripts/smoke_windows_bundle.py'
+      - 'scripts/package_portable.py'
       - 'src/**'
       - 'pyproject.toml'
       - 'uv.lock'
       - '.github/workflows/windows-dev-build.yml'
   workflow_dispatch:
+    inputs:
+      portable:
+        description: Package the verified development build as a portable ZIP
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,6 +60,29 @@ jobs:
       - name: Record Python runtime license declarations
         shell: pwsh
         run: uv run --locked --group desktop --group build python scripts/collect_runtime_licenses.py | Out-File -Encoding utf8 windows-dev-licenses.json
+      - name: Generate and probe portable development ZIP
+        if: inputs.portable == true || github.head_ref == 'feature/rel001-portable-evidence'
+        shell: pwsh
+        run: |
+          $version = uv run --locked --group desktop --group build python -c "from importlib.metadata import version; print(version('lineament-core'))"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run --locked --group desktop --group build python scripts/package_portable.py --bundle dist/LineamentStudio --destination portable-output --licenses windows-dev-licenses.json --lockfile uv.lock --commit $env:GITHUB_SHA --version $version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = Get-ChildItem portable-output/*.zip | Select-Object -First 1
+          $expected = ((Get-Content "$($zip.FullName).sha256") -split ' ')[0]
+          $actual = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash
+          if ($actual -ne $expected) { throw 'Portable archive checksum mismatch' }
+          $unpacked = Join-Path $env:RUNNER_TEMP 'lineament-portable-probe'
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $unpacked
+          $hello = & "$unpacked/LineamentStudio/LineamentStudio.exe" --worker --probe | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $hello.supported_versions -notcontains '1.0') { throw 'Portable Worker handshake failed' }
+      - name: Upload portable development ZIP and checksum
+        if: inputs.portable == true || github.head_ref == 'feature/rel001-portable-evidence'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: LineamentStudio-Windows-x64-portable-development-${{ github.sha }}
+          path: portable-output/
+          compression-level: 0
       - name: Preserve test evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
