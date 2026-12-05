@@ -128,6 +128,34 @@ def main(arguments):
         second.export_scientific_report(report)
         _until(application, lambda: not reopened._busy, "PDF report")
         assert report.read_bytes().startswith(b"%PDF-")
+
+        previous_results = {row["id"] for row in second.snapshot["results"]}
+        second.import_dem(source, "reference")
+        _until(
+            application,
+            lambda: not reopened._busy and reopened.dem.count() == 2,
+            "reference DEM",
+        )
+        reopened.algorithm.setCurrentIndex(reopened.algorithm.findData("slope"))
+        reopened.tile.setValue(64)
+        reopened.actions["batch"].trigger()
+        _until(application, lambda: not reopened._busy, "batch complete")
+        second.open_project(root)
+        _until(application, lambda: not reopened._busy, "batch project reopen")
+        batch = [
+            row
+            for row in second.snapshot["results"]
+            if row["id"] not in previous_results
+        ]
+        assert len(batch) == 2
+        assert {row["provenance"]["algorithm"] for row in batch} == {"slope"}
+        assert {row["source_id"] for row in batch} == {
+            item["asset_id"] for item in second.snapshot["assets"]
+        }
+        assert {item["storage_mode"] for item in second.snapshot["assets"]} == {
+            "copy",
+            "reference",
+        }
         assert reopened.close()
     finally:
         second.shutdown()
@@ -139,6 +167,7 @@ def main(arguments):
                 "preview": "passed",
                 "review_dataset": "passed",
                 "pdf_report": "passed",
+                "batch_results": len(batch),
             }
         )
     )

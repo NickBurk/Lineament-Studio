@@ -118,10 +118,12 @@ def main():
     assert evidence["results"] == 6 and evidence["preview"] == "passed"
     assert evidence["review_dataset"] == "passed"
     assert evidence["pdf_report"] == "passed"
+    assert evidence["batch_results"] == 2
 
     # Independently inspect the bundled app's persisted output from the runner.
     reopened = Project.open(root)
     results = reopened.snapshot()["results"]
+    assert len(results) == 8
     reopened.close()
     assert {item["provenance"]["algorithm"] for item in results} == {
         "hillshade",
