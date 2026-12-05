@@ -36,6 +36,7 @@ from lineament_core.science.detection import (
     export_project_detection,
 )
 from lineament_core.science.density import export_project_density
+from lineament_core.science.nodes import export_project_nodes
 from lineament_core.science.statistics import export_project_statistics
 from lineament_core.science.support_map import export_project_support
 from lineament_core.science.ensemble import export_project_ensemble
@@ -114,6 +115,7 @@ class ProjectController(QObject):
         window.standard_ensemble_requested.connect(self._standard_ensemble_dialog)
         window.support_requested.connect(self._support_dialog)
         window.statistics_requested.connect(self._statistics_dialog)
+        window.nodes_requested.connect(self._nodes_dialog)
         window.density_requested.connect(self._density_dialog)
         window.custom_rank_requested.connect(self._custom_rank_dialog)
         window.review_requested.connect(self._review_dialog)
@@ -163,7 +165,7 @@ class ProjectController(QObject):
             )
             self.window.show_problem(str(result))
             return
-        if kind in {"export", "ensemble", "support", "statistics", "density"}:
+        if kind in {"export", "ensemble", "support", "statistics", "density", "nodes"}:
             return
         self.root = root
         self.snapshot = result
@@ -584,6 +586,39 @@ class ProjectController(QObject):
         if path:
             self.export_density(
                 path if path.lower().endswith(".zip") else path + ".zip"
+            )
+
+    def export_nodes(self, destination):
+        if (
+            not self.window.ensemble_available
+            or self.window._busy
+            or self._process is not None
+        ):
+            raise ValueError(self.window.text["nodes"])
+        self.window.show_busy(self.window.text["nodes"])
+        self._operation_context = ("nodes", self.root)
+        self._future = self._pool.submit(
+            export_project_nodes,
+            self.root,
+            self.window.dem.currentData(),
+            destination,
+            min_angle_deg=self.window.nodes_angle.value(),
+            convergence_m=self.window.nodes_convergence.value(),
+            merge_m=self.window.nodes_merge.value(),
+        )
+        self._poll.start()
+
+    def _nodes_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["nodes"],
+            "",
+            "GeoJSON (*.geojson)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_nodes(
+                path if path.lower().endswith(".geojson") else path + ".geojson"
             )
 
     def _layer_changed(self, item, column):
