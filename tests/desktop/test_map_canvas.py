@@ -3,11 +3,12 @@
 import numpy as np
 import rasterio
 import time
-from PySide6.QtCore import QRectF
-from PySide6.QtTest import QTest
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import QApplication
 from rasterio.transform import Affine
 
+from lineament_core.infrastructure.gis.vector import write_candidate_lines
 from lineament_desktop.map_canvas import MapCanvas, RasterLayer, _grid, _render
 
 
@@ -126,3 +127,72 @@ def test_canvas_visibility_opacity_and_reopen(tmp_path):
     assert canvas.sceneRect().height() == 8
     canvas.close()
     app.processEvents()
+
+
+def test_shift_click_picks_native_candidate_and_clears_on_layer_change(tmp_path):
+    app = QApplication.instance() or QApplication([])
+    dem = tmp_path / "dem.tif"
+    source = tmp_path / "candidates.gpkg"
+    transform = Affine(2, 0, 500000, 0, -2, 5500000)
+    with rasterio.open(
+        dem,
+        "w",
+        driver="GTiff",
+        width=64,
+        height=64,
+        count=1,
+        dtype="float32",
+        crs="EPSG:32633",
+        transform=transform,
+    ) as dataset:
+        dataset.write(np.ones((64, 64), dtype="float32"), 1)
+        crs = dataset.crs.to_wkt()
+    write_candidate_lines(
+        source,
+        crs,
+        tuple(
+            ((transform @ (x, 12), transform @ (x, 52)), 80.0, 0.0) for x in (16, 48)
+        ),
+    )
+    canvas = MapCanvas()
+    try:
+        canvas.resize(500, 500)
+        canvas.show()
+        canvas.set_layers((RasterLayer(dem, "dem"), RasterLayer(source, "canny_hough")))
+        canvas.select_review_layer(1)
+        deadline = time.monotonic() + 5
+        while canvas._items[1].path().isEmpty() and time.monotonic() < deadline:
+            app.processEvents()
+            QTest.qWait(10)
+        assert not canvas._items[1].path().isEmpty()
+        selected = QSignalSpy(canvas.candidate_selected)
+
+        def click(x, y, modifier=Qt.KeyboardModifier.ShiftModifier):
+            QTest.mouseClick(
+                canvas.viewport(),
+                Qt.MouseButton.LeftButton,
+                modifier,
+                canvas.mapFromScene(QPointF(x, y)),
+            )
+
+        click(48, 32, Qt.KeyboardModifier.NoModifier)
+        assert selected.count() == 0
+        click(48, 32)
+        assert selected.at(0) == [2]
+        assert not canvas._highlight.path().isEmpty()
+        click(32, 32)
+        assert selected.at(1) == [None]
+        click(16, 32)
+        assert selected.at(2) == [1]
+
+        canvas.set_visible(1, False)
+        assert selected.at(3) == [None] and canvas._highlight.path().isEmpty()
+        click(16, 32)
+        assert selected.count() == 4
+        canvas.select_review_layer(None)
+        assert canvas._highlight.path().isEmpty()
+    finally:
+        canvas.shutdown()
+        canvas.close()
+        canvas.deleteLater()
+        app.processEvents()

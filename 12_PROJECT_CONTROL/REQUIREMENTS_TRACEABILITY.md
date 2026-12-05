@@ -49,7 +49,7 @@ Implementation/test evidence заполняются только по факти
 | RANK-002 | RANKING_SYSTEM | ranking | P1 | partial: versioned JSON profiles with user metrics, bounds, weights and thresholds exported from Desktop; visual profile editor pending |
 | RANK-003 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
 | REV-001 | INDEPENDENT_ANNOTATION | review | P1 | partial: detached snapshots with immutable revisions, project/result binding, import and comparison. Desktop can record detached decisions; in-project catalog and full Review Studio pending. |
-| REV-002 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
+| REV-002 | INDEPENDENT_ANNOTATION | review | P1 | independent review with candidate pick on a selected map layer, existing detached snapshot and consensus workflows; full candidate queue and catalog pending |
 | REV-003 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-004 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
 | REV-005 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
