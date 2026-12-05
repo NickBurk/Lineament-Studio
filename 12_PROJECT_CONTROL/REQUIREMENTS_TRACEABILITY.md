@@ -18,7 +18,7 @@ Implementation/test evidence заполняются только по факти
 | DATA-002 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
 | DATA-008 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
 | DATA-009 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
-| DATA-003 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Raster import integration |
+| DATA-003 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | IN_PROGRESS: external georeferenced palette/RGB(A) GeoTIFF overlay, source unchanged; catalog and clean Windows acceptance pending |
 | DATA-004 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Vector import integration |
 | DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged |
 | DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
