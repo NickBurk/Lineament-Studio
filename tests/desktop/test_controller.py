@@ -516,8 +516,9 @@ def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome):
         project.close()
 
 
+@pytest.mark.parametrize("factor", [1, 2])
 def test_desktop_subset_detection_on_a_dem_larger_than_worker_window(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, factor
 ):
     from PySide6.QtWidgets import QDialog, QSpinBox
 
@@ -545,7 +546,7 @@ def test_desktop_subset_detection_on_a_dem_larger_than_worker_window(
     root = tmp_path / "project"
     view = ProjectWindow("en")
     controller = ProjectController(view)
-    expected = [640, 200, 80, 64]
+    expected = [value // factor for value in (640, 200, 80, 64)]
     try:
         controller.new_project(root)
         _until(lambda: not view._busy)
@@ -554,10 +555,13 @@ def test_desktop_subset_detection_on_a_dem_larger_than_worker_window(
         assert not view.actions["detection_window"].isEnabled()
         view.algorithm.setCurrentIndex(view.algorithm.findData("canny_hough"))
         assert view.actions["detection_window"].isEnabled()
-        with pytest.raises(ValueError, match="one million pixels"):
-            controller.run_selected()
+        if factor == 1:
+            with pytest.raises(ValueError, match="one million pixels"):
+                controller.run_selected()
+        else:
+            view.scale_factor.setValue(factor)
         with pytest.raises(ValueError, match="in-bounds"):
-            controller.run_selected(window=[width - 1, 200, 80, 64])
+            controller.run_selected(window=[width // factor - 1, 200, 80, 64])
 
         def pick(dialog):
             keys = ("column", "row", "width", "height")
