@@ -2,6 +2,7 @@
 
 from lineament_core.application import AlgorithmDescriptor, Parameter, ParameterType
 from lineament_core.domain import AlgorithmRef
+from lineament_core.science.classical_ensembles import EXTRA_TREES, GRADIENT_BOOST
 
 REVIEW_EXPORT = AlgorithmDescriptor(
     AlgorithmRef("expert_review_snapshot", "1.0.0"),
@@ -70,13 +71,39 @@ OSM_CONTEXT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+TRAIN_FOREST = AlgorithmDescriptor(
+    AlgorithmRef("train_review_forest", "1.0.0"),
+    frozenset(),
+    frozenset({"forest_model"}),
+    {"seed": Parameter(ParameterType.INTEGER, default=1)},
+    supports_progress=True,
+    supports_cancellation=True,
+)
+CLASSICAL_MODELS = {
+    TRAIN_FOREST.algorithm.id: (TRAIN_FOREST, None),
+    **{
+        algorithm_id: (
+            AlgorithmDescriptor(
+                AlgorithmRef(algorithm_id, "1.0.0"),
+                frozenset(),
+                frozenset({"classical_model"}),
+                {"seed": Parameter(ParameterType.INTEGER, default=1)},
+                supports_progress=True,
+                supports_cancellation=True,
+            ),
+            method,
+        )
+        for algorithm_id, method in (
+            ("train_review_extra_trees", EXTRA_TREES),
+            ("train_review_gradient_boost", GRADIENT_BOOST),
+        )
+    },
+}
 EXCHANGES = {
-    item.algorithm.id: item
-    for item in (
-        REVIEW_EXPORT,
-        DATASET_EXPORT,
-        STANDARD_ENSEMBLE,
-        OSM_CONTEXT,
-        *CONSENSUS,
-    )
+    REVIEW_EXPORT.algorithm.id: REVIEW_EXPORT,
+    DATASET_EXPORT.algorithm.id: DATASET_EXPORT,
+    **{key: descriptor for key, (descriptor, _) in CLASSICAL_MODELS.items()},
+    STANDARD_ENSEMBLE.algorithm.id: STANDARD_ENSEMBLE,
+    **{entry.algorithm.id: entry for entry in CONSENSUS},
+    OSM_CONTEXT.algorithm.id: OSM_CONTEXT,
 }
