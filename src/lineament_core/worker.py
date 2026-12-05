@@ -19,6 +19,8 @@ from .infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     STANDARD_ENSEMBLE,
+    SCIENTIFIC_REPORTS,
+    SCIENTIFIC_REPORT_PDF,
 )
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
@@ -214,6 +216,7 @@ def serve(
     exchange_target=None,
     review_snapshot=None,
     consensus_sources=(),
+    pdf_writer=None,
 ) -> ExitCode:
     """Consume one job and cooperative cancellation records from binary streams."""
     try:
@@ -235,6 +238,8 @@ def serve(
         else:
             if (
                 exchange_target is None
+                or (exchange is SCIENTIFIC_REPORT_PDF and pdf_writer is None)
+                or (exchange in SCIENTIFIC_REPORTS and review_snapshot is not None)
                 or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
                 or bool(consensus_sources) != (exchange in CONSENSUS)
                 or (exchange in CONSENSUS and review_snapshot is not None)
@@ -366,6 +371,21 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange in SCIENTIFIC_REPORTS:
+            from .science.report import export_scientific_report
+
+            export_scientific_report(
+                project_root,
+                str(job.inputs["source"].id),
+                exchange_target,
+                output_format="pdf" if exchange is SCIENTIFIC_REPORT_PDF else "html",
+                pdf_writer=pdf_writer,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "scientific_report")
         elif exchange is STANDARD_ENSEMBLE:
             from .science.ensemble_standard import export_standard_ensemble
 
@@ -464,7 +484,7 @@ def serve(
         reader.join()
 
 
-def main() -> int:
+def main(*, pdf_writer=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("project", nargs="?", type=Path)
     parser.add_argument("--probe", action="store_true")
@@ -484,6 +504,7 @@ def main() -> int:
         exchange_target=args.exchange_target,
         review_snapshot=args.review_snapshot,
         consensus_sources=args.consensus_source,
+        pdf_writer=pdf_writer,
     )
 
 

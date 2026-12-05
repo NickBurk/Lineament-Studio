@@ -34,6 +34,7 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "scientific_report": "Export scientific report",
         "standard_ensemble": "Run standard Ensemble",
         "standard_distance_required": "Enter a positive matching tolerance in metres.",
         "standard_estimate": "24 runs: 8 azimuths and scales 1×/2×/4× at 45°. Source window {width}×{height}. Working budget: {memory} MiB RAM and up to {disk} MiB temporary disk. Duration estimate unavailable.",
@@ -152,6 +153,7 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "scientific_report": "Экспорт научного отчёта",
         "standard_ensemble": "Запустить стандартный Ensemble",
         "standard_distance_required": "Укажите положительный допуск сопоставления в метрах.",
         "standard_estimate": "24 прогона: 8 азимутов и масштабы 1×/2×/4× при 45°. Окно {width}×{height}. Рабочий бюджет: {memory} МиБ памяти и до {disk} МиБ временного диска. Оценка времени пока недоступна.",
@@ -303,10 +305,12 @@ class ProjectWindow(QMainWindow):
     custom_rank_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    report_requested = Signal()
     consensus_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
+        self.language = language
         self.text = _TEXT[language]
         self.project: ProjectRef | None = None
         self._controller_ready = False
@@ -335,6 +339,7 @@ class ProjectWindow(QMainWindow):
             ("custom_rank", self.custom_rank_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("scientific_report", self.report_requested),
             ("consensus_preview", self.consensus_requested),
         ):
             action = QAction(self.text[key], self)
@@ -619,6 +624,7 @@ class ProjectWindow(QMainWindow):
         self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["scientific_report"].setEnabled(ready and self.ensemble_available)
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)

@@ -43,3 +43,4 @@ def test_smoke_desktop_creates_runs_and_reopens(tmp_path):
     assert run.returncode == 0, run.stderr.decode(errors="replace")
     evidence = json.loads(run.stdout.decode().splitlines()[-1])
     assert evidence["results"] == 6 and evidence["preview"] == "passed"
+    assert evidence["pdf_report"] == "passed"

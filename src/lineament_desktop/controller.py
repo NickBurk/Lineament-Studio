@@ -24,6 +24,8 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     REVIEW_EXPORT,
+    SCIENTIFIC_REPORT,
+    SCIENTIFIC_REPORT_PDF,
     STANDARD_ENSEMBLE,
 )
 from lineament_core.lifecycle import JobLifecycle, JobState
@@ -97,7 +99,8 @@ class ProjectController(QObject):
         self._worker_command = worker_command or (
             sys.executable,
             "-m",
-            "lineament_core.worker",
+            "lineament_desktop",
+            "--worker",
         )
         self.map = MapCanvas(window)
         self.map.preview_error.connect(window.show_problem)
@@ -120,6 +123,7 @@ class ProjectController(QObject):
         window.custom_rank_requested.connect(self._custom_rank_dialog)
         window.review_requested.connect(self._review_dialog)
         window.dataset_requested.connect(self._dataset_dialog)
+        window.report_requested.connect(self._report_dialog)
         window.consensus_requested.connect(self._consensus_dialog)
         window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
@@ -412,6 +416,43 @@ class ProjectController(QObject):
             destination,
             review,
         )
+
+    def export_scientific_report(self, destination):
+        source = self.window.dem.currentData()
+        if (
+            self.root is None
+            or self.window._busy
+            or self._process is not None
+            or not source
+            or not self.window.ensemble_available
+        ):
+            raise ValueError(self.window.text["scientific_report"])
+        report = (
+            SCIENTIFIC_REPORT_PDF
+            if Path(destination).suffix.casefold() == ".pdf"
+            else SCIENTIFIC_REPORT
+        )
+        self._run_exchange(
+            report.algorithm,
+            {"language": self.window.language},
+            destination,
+            None,
+            inputs={"source": SourceAssetRef(UUID(source))},
+        )
+
+    def _report_dialog(self):
+        path, selected = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["scientific_report"],
+            "",
+            "HTML (*.html);;PDF (*.pdf)",
+            options=QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            extension = ".pdf" if selected == "PDF (*.pdf)" else ".html"
+            if Path(path).suffix.casefold() != extension:
+                path += extension
+            self.export_scientific_report(path)
 
     def _run_exchange(
         self, algorithm, parameters, destination, review, *, inputs=None, consensus=()
