@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - 'packaging/**'
+      - 'scripts/build_windows_installer.ps1'
       - 'scripts/smoke_windows_bundle.py'
       - 'scripts/package_portable.py'
       - 'src/**'
@@ -16,6 +17,10 @@ on:
     inputs:
       portable:
         description: Package the verified development build as a portable ZIP
+        type: boolean
+        default: false
+      installer:
+        description: Build and verify a development Inno Setup installer
         type: boolean
         default: false
 
@@ -61,7 +66,7 @@ jobs:
         shell: pwsh
         run: uv run --locked --group desktop --group build python scripts/collect_runtime_licenses.py | Out-File -Encoding utf8 windows-dev-licenses.json
       - name: Generate and probe portable development ZIP
-        if: inputs.portable == true || github.head_ref == 'feature/rel001-portable-evidence'
+        if: inputs.portable == true || inputs.installer == true || github.head_ref == 'feature/rel001-portable-evidence' || github.head_ref == 'feature/rel002-inno-installer'
         shell: pwsh
         run: |
           $version = uv run --locked --group desktop --group build python -c "from importlib.metadata import version; print(version('lineament-core'))"
@@ -77,11 +82,25 @@ jobs:
           $hello = & "$unpacked/LineamentStudio/LineamentStudio.exe" --worker --probe | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or $hello.supported_versions -notcontains '1.0') { throw 'Portable Worker handshake failed' }
       - name: Upload portable development ZIP and checksum
-        if: inputs.portable == true || github.head_ref == 'feature/rel001-portable-evidence'
+        if: inputs.portable == true || inputs.installer == true || github.head_ref == 'feature/rel001-portable-evidence' || github.head_ref == 'feature/rel002-inno-installer'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: LineamentStudio-Windows-x64-portable-development-${{ github.sha }}
           path: portable-output/
+          compression-level: 0
+      - name: Build and verify Inno Setup development installer
+        if: inputs.installer == true || github.head_ref == 'feature/rel002-inno-installer'
+        shell: pwsh
+        run: |
+          $unpacked = Join-Path $env:RUNNER_TEMP 'lineament-portable-probe/LineamentStudio'
+          $probe = Join-Path $env:RUNNER_TEMP 'lineament-installer-evidence'
+          ./scripts/build_windows_installer.ps1 -Bundle $unpacked -Destination installer-output -ProbeDirectory $probe -Commit $env:GITHUB_SHA
+      - name: Upload development installer and evidence
+        if: inputs.installer == true || github.head_ref == 'feature/rel002-inno-installer'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: LineamentStudio-Windows-x64-installer-development-${{ github.sha }}
+          path: installer-output/
           compression-level: 0
       - name: Preserve test evidence
         if: always()
