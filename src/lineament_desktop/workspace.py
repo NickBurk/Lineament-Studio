@@ -51,6 +51,13 @@ _TEXT = {
         "osm_power": "Power",
         "osm_buildings": "Buildings",
         "osm_required": "Enter the source and choose categories.",
+        "forest_train": "Train classical model",
+        "forest_method": "Model",
+        "train_review_forest": "Random Forest",
+        "train_review_extra_trees": "Extra Trees",
+        "train_review_gradient_boost": "Gradient Boosting",
+        "forest_dataset": "Select verified training dataset",
+        "forest_seed": "Random seed",
         "standard_ensemble": "Run standard Ensemble",
         "standard_distance_required": "Enter a positive matching tolerance in metres.",
         "standard_estimate": "24 runs: 8 azimuths and scales 1×/2×/4× at 45°. Source window {width}×{height}. Working budget: {memory} MiB RAM and up to {disk} MiB temporary disk. Duration estimate unavailable.",
@@ -186,6 +193,13 @@ _TEXT = {
         "osm_power": "Электросети",
         "osm_buildings": "Здания",
         "osm_required": "Укажите источник и выберите категории.",
+        "forest_train": "Обучить классическую модель",
+        "forest_method": "Модель",
+        "train_review_forest": "Случайный лес",
+        "train_review_extra_trees": "Extra Trees",
+        "train_review_gradient_boost": "Градиентный бустинг",
+        "forest_dataset": "Выберите проверенный обучающий архив",
+        "forest_seed": "Начальное число генератора",
         "standard_ensemble": "Запустить стандартный Ensemble",
         "standard_distance_required": "Укажите положительный допуск сопоставления в метрах.",
         "standard_estimate": "24 прогона: 8 азимутов и масштабы 1×/2×/4× при 45°. Окно {width}×{height}. Рабочий бюджет: {memory} МиБ памяти и до {disk} МиБ временного диска. Оценка времени пока недоступна.",
@@ -340,6 +354,7 @@ class ProjectWindow(QMainWindow):
     osm_import_requested = Signal()
     osm_open_requested = Signal()
     osm_online_requested = Signal()
+    forest_requested = Signal()
     consensus_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
@@ -375,6 +390,7 @@ class ProjectWindow(QMainWindow):
             ("osm_import", self.osm_import_requested),
             ("osm_open", self.osm_open_requested),
             ("osm_online", self.osm_online_requested),
+            ("forest_train", self.forest_requested),
             ("consensus_preview", self.consensus_requested),
         ):
             action = QAction(self.text[key], self)
@@ -663,6 +679,7 @@ class ProjectWindow(QMainWindow):
             self.actions[action].setEnabled(
                 ready and self.project is not None and self.dem.count() > 0
             )
+        self.actions["forest_train"].setEnabled(ready and self.project is not None)
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
