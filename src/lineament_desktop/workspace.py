@@ -40,6 +40,9 @@ _TEXT = {
         "source_unavailable": "{name} · Unavailable",
         "source_changed": "{name} · Changed checksum",
         "source_unsupported_sidecars": "{name} · External sidecar",
+        "forest_train": "Train Random Forest",
+        "forest_dataset": "Select verified training dataset",
+        "forest_seed": "Random seed",
         "standard_ensemble": "Run standard Ensemble",
         "standard_distance_required": "Enter a positive matching tolerance in metres.",
         "standard_estimate": "24 runs: 8 azimuths and scales 1×/2×/4× at 45°. Source window {width}×{height}. Working budget: {memory} MiB RAM and up to {disk} MiB temporary disk. Duration estimate unavailable.",
@@ -112,6 +115,10 @@ _TEXT = {
         "ensemble": "Export ensemble",
         "support": "Export support maps",
         "statistics": "Export line statistics",
+        "nodes": "Export geometric nodes",
+        "nodes_angle": "Minimum node angle (°)",
+        "nodes_convergence": "Convergence distance (m)",
+        "nodes_merge": "Node grouping distance (m)",
         "density": "Export line density",
         "density_radius": "Density radius (m)",
         "density_required": "Enter a positive density radius in metres.",
@@ -160,6 +167,9 @@ _TEXT = {
         "source_unavailable": "{name} · Файл недоступен",
         "source_changed": "{name} · Checksum изменился",
         "source_unsupported_sidecars": "{name} · Внешний sidecar",
+        "forest_train": "Обучить случайный лес",
+        "forest_dataset": "Выберите проверенный обучающий архив",
+        "forest_seed": "Начальное число генератора",
         "standard_ensemble": "Запустить стандартный Ensemble",
         "standard_distance_required": "Укажите положительный допуск сопоставления в метрах.",
         "standard_estimate": "24 прогона: 8 азимутов и масштабы 1×/2×/4× при 45°. Окно {width}×{height}. Рабочий бюджет: {memory} МиБ памяти и до {disk} МиБ временного диска. Оценка времени пока недоступна.",
@@ -244,6 +254,10 @@ _TEXT = {
         "ensemble": "Экспорт ансамбля",
         "support": "Экспорт карт поддержки",
         "statistics": "Экспорт статистики линий",
+        "nodes": "Экспорт геометрических узлов",
+        "nodes_angle": "Минимальный угол узла (°)",
+        "nodes_convergence": "Расстояние сближения (м)",
+        "nodes_merge": "Расстояние группировки узлов (м)",
         "density": "Экспорт плотности линий",
         "density_radius": "Радиус плотности (м)",
         "density_required": "Укажите положительный радиус плотности в метрах.",
@@ -303,10 +317,12 @@ class ProjectWindow(QMainWindow):
     standard_ensemble_requested = Signal()
     support_requested = Signal()
     statistics_requested = Signal()
+    nodes_requested = Signal()
     density_requested = Signal()
     custom_rank_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    forest_requested = Signal()
     consensus_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
@@ -337,10 +353,12 @@ class ProjectWindow(QMainWindow):
             ("standard_ensemble", self.standard_ensemble_requested),
             ("support", self.support_requested),
             ("statistics", self.statistics_requested),
+            ("nodes", self.nodes_requested),
             ("density", self.density_requested),
             ("custom_rank", self.custom_rank_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("forest_train", self.forest_requested),
             ("consensus_preview", self.consensus_requested),
         ):
             action = QAction(self.text[key], self)
@@ -411,6 +429,14 @@ class ProjectWindow(QMainWindow):
         self.ensemble_distance.setDecimals(3)
         self.support_sigma = QDoubleSpinBox()
         self.support_cutoff = QDoubleSpinBox()
+        self.nodes_angle = QDoubleSpinBox()
+        self.nodes_angle.setRange(0.01, 90)
+        self.nodes_angle.setValue(15)
+        self.nodes_convergence = QDoubleSpinBox()
+        self.nodes_merge = QDoubleSpinBox()
+        for value in (self.nodes_convergence, self.nodes_merge):
+            value.setRange(0, 1e9)
+            value.setDecimals(3)
         self.density_radius = QDoubleSpinBox()
         self.density_radius.setRange(0, 1e9)
         self.density_radius.setDecimals(3)
@@ -440,6 +466,9 @@ class ProjectWindow(QMainWindow):
             (self.text["ensemble_distance"], self.ensemble_distance),
             (self.text["support_sigma"], self.support_sigma),
             (self.text["support_cutoff"], self.support_cutoff),
+            (self.text["nodes_angle"], self.nodes_angle),
+            (self.text["nodes_convergence"], self.nodes_convergence),
+            (self.text["nodes_merge"], self.nodes_merge),
             (self.text["density_radius"], self.density_radius),
             (self.text["support_full"], self.support_full),
             (self.text["tpi_radius"], self.tpi_radius),
@@ -607,11 +636,15 @@ class ProjectWindow(QMainWindow):
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
         self.actions["support"].setEnabled(ready and self.ensemble_available)
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
+        self.actions["nodes"].setEnabled(ready and self.ensemble_available)
+        for value in (self.nodes_angle, self.nodes_convergence, self.nodes_merge):
+            value.setEnabled(ready and self.ensemble_available)
         self.actions["density"].setEnabled(ready and self.ensemble_available)
         self.density_radius.setEnabled(ready and self.ensemble_available)
         self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["forest_train"].setEnabled(ready and self.project is not None)
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
