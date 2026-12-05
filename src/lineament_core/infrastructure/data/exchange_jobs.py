@@ -58,7 +58,21 @@ CONSENSUS_EXPORT = AlgorithmDescriptor(
     supports_cancellation=True,
 )
 CONSENSUS = (CONSENSUS_PREVIEW, CONSENSUS_EXPORT)
+TRAIN_FOREST = AlgorithmDescriptor(
+    AlgorithmRef("train_review_forest", "1.0.0"),
+    frozenset(),
+    frozenset({"forest_model"}),
+    {"seed": Parameter(ParameterType.INTEGER, default=1)},
+    supports_progress=True,
+    supports_cancellation=True,
+)
 EXCHANGES = {
     item.algorithm.id: item
-    for item in (REVIEW_EXPORT, DATASET_EXPORT, STANDARD_ENSEMBLE, *CONSENSUS)
+    for item in (
+        REVIEW_EXPORT,
+        DATASET_EXPORT,
+        STANDARD_ENSEMBLE,
+        TRAIN_FOREST,
+        *CONSENSUS,
+    )
 }
