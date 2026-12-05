@@ -17,6 +17,11 @@ from lineament_core.application import Job
 from lineament_core.science import curvature, lrm, tpi
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
+from lineament_core.infrastructure.data.review_snapshot import (
+    encode_review_snapshot,
+    import_review_snapshot,
+)
+from lineament_core.review import ReviewStatus
 from lineament_core.infrastructure.data.consensus import confirmation_fingerprint
 from lineament_core.infrastructure.data.exchange_jobs import (
     CONSENSUS_EXPORT,
@@ -51,7 +56,7 @@ from lineament_core.wire import Cancel, encode_command
 
 from .consensus_dialog import consensus_choices
 from .map_canvas import MapCanvas, RasterLayer
-from .review_dialog import ReviewEntry, chip_settings, review_entry
+from .review_dialog import DatasetSnapshot, ReviewEntry, chip_settings, review_entry
 from .workspace import LayerDisplay, ProjectWindow
 
 MAX_BATCH_SOURCES = 32
@@ -70,6 +75,27 @@ def _project_operation(kind, root, source=None, mode=None):
         project.close()
 
 
+def _stage_dataset_snapshot(root, source, staged):
+    project = Project.open(root)
+    try:
+        review = import_review_snapshot(project, source)
+        with staged.open("xb") as stream:
+            stream.write(encode_review_snapshot(review))
+    finally:
+        project.close()
+    latest = {entry.candidate_id: entry for entry in review.decisions}
+    statuses = {status: 0 for status in ReviewStatus}
+    for entry in latest.values():
+        statuses[entry.status] += 1
+    return DatasetSnapshot(
+        source.name,
+        review.title,
+        len(review.decisions),
+        statuses,
+        sum(entry.needs_field_check for entry in latest.values()),
+    )
+
+
 class ProjectController(QObject):
     """Bind user intents without running storage or raster work on the GUI thread."""
 
@@ -81,6 +107,7 @@ class ProjectController(QObject):
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="project-io")
         self._future = None
         self._consensus_preview = None
+        self._dataset_snapshot = None
         self._closing = False
         self._operation_context = None
         self._poll = QTimer(self)
@@ -160,6 +187,14 @@ class ProjectController(QObject):
     def _operation_finished(self, context, result):
         kind, root = context
         self.window.finish_busy()
+        if kind == "dataset_snapshot":
+            if self._closing or isinstance(result, Exception):
+                self._discard_dataset_snapshot()
+            else:
+                self._choose_dataset_output(result)
+                return
+        if self._closing:
+            return
         if isinstance(result, Exception):
             logging.getLogger(__name__).exception(
                 "Project %s failed", kind, exc_info=result
@@ -452,25 +487,55 @@ class ProjectController(QObject):
             )
 
     def _dataset_dialog(self):
+        if self.root is None or self.window._busy or self._process is not None:
+            return
         source, _ = QFileDialog.getOpenFileName(
             self.window, self.window.text["review_previous"], "", "JSON (*.json)"
         )
-        if not source or (settings := chip_settings(self.window)) is None:
+        if not source:
             return
-        path, _ = QFileDialog.getSaveFileName(
-            self.window,
-            self.window.text["dataset_export"],
-            "",
-            "ZIP (*.zip)",
-            QFileDialog.Option.DontConfirmOverwrite,
+        try:
+            self._dataset_snapshot = TemporaryDirectory(prefix="lineament-dataset-")
+        except OSError as exc:
+            self.window.show_problem(str(exc))
+            return
+        self.window.show_busy(self.window.text["dataset_inspecting"])
+        self._operation_context = ("dataset_snapshot", self.root)
+        self._future = self._pool.submit(
+            _stage_dataset_snapshot,
+            self.root,
+            Path(source),
+            Path(self._dataset_snapshot.name) / "snapshot.json",
         )
-        if path:
-            self.export_review_dataset(
-                source,
-                path if path.lower().endswith(".zip") else path + ".zip",
-                size=settings[0],
-                stride=settings[1],
+        self._poll.start()
+
+    def _choose_dataset_output(self, summary: DatasetSnapshot):
+        try:
+            settings = chip_settings(self.window, summary)
+            if settings is None:
+                return
+            path, _ = QFileDialog.getSaveFileName(
+                self.window,
+                self.window.text["dataset_export"],
+                "",
+                "ZIP (*.zip)",
+                QFileDialog.Option.DontConfirmOverwrite,
             )
+            if path:
+                self.export_review_dataset(
+                    Path(self._dataset_snapshot.name) / "snapshot.json",
+                    path if path.lower().endswith(".zip") else path + ".zip",
+                    size=settings[0],
+                    stride=settings[1],
+                )
+        finally:
+            if self._process is None:
+                self._discard_dataset_snapshot()
+
+    def _discard_dataset_snapshot(self):
+        if self._dataset_snapshot is not None:
+            self._dataset_snapshot.cleanup()
+            self._dataset_snapshot = None
 
     def _consensus_dialog(self):
         if self.root is None or self.window._busy or self._process is not None:
@@ -918,6 +983,7 @@ class ProjectController(QObject):
     def _process_error(self, error):
         logging.getLogger(__name__).error("Worker process error: %s", error)
         if error == QProcess.ProcessError.FailedToStart:
+            self._discard_dataset_snapshot()
             self._process.deleteLater()
             self._process = None
             self._discard_consensus_preview()
@@ -937,6 +1003,7 @@ class ProjectController(QObject):
         process = self._process
         self._process = None
         process.deleteLater()
+        self._discard_dataset_snapshot()
         try:
             if self._buffer:
                 raise ValueError("Incomplete Worker frame")
@@ -1028,4 +1095,5 @@ class ProjectController(QObject):
                 self._process.waitForFinished(5000)
         self._discard_consensus_preview()
         self._pool.shutdown(wait=True, cancel_futures=False)
+        self._discard_dataset_snapshot()
         self.map.shutdown()
