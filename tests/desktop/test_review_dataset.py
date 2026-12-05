@@ -110,7 +110,18 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
     monkeypatch.setattr(
         presentation.QFileDialog, "getOpenFileName", lambda *args: (str(updated), "")
     )
-    monkeypatch.setattr(presentation, "chip_settings", lambda _: (4, 4))
+
+    def inspect(_, snapshot):
+        assert snapshot.filename == updated.name
+        assert snapshot.title == "Экспертная проверка"
+        assert snapshot.revision == 2
+        assert snapshot.statuses[ReviewStatus.ACCEPTED] == 1
+        assert snapshot.statuses[ReviewStatus.UNCERTAIN] == 0
+        assert snapshot.field_check_count == 0
+        updated.write_text("changed after verification", encoding="utf-8")
+        return 4, 4
+
+    monkeypatch.setattr(presentation, "chip_settings", inspect)
     try:
         window.actions["review_snapshot"].trigger()
         _wait(window)
@@ -131,9 +142,12 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             ]
         finally:
             project.close()
+        verified_snapshot = updated.read_bytes()
         window.actions["dataset_export"].trigger()
-        assert controller._process is not None
+        assert controller._future is not None
         _wait(window)
+        assert controller._dataset_snapshot is None
+        updated.write_bytes(verified_snapshot)
         assert not window.actions["cancel"].isEnabled()
         assert window.statusBar().currentMessage() == "Файл сохранён"
         with ZipFile(archive) as bundle:
@@ -142,6 +156,12 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             assert {item["status"] for item in manifest["annotations"].values()} == {
                 "accepted"
             }
+        updated.write_text("invalid snapshot", encoding="utf-8")
+        window.actions["dataset_export"].trigger()
+        _wait(window)
+        assert "Invalid detached review snapshot" in window.statusBar().currentMessage()
+        assert controller._process is None and controller._dataset_snapshot is None
+        updated.write_bytes(verified_snapshot)
         # The Desktop action launches the comparison and confirmation Workers.
         peer_path = tmp_path / "peer.json"
         project = Project.open(root)
