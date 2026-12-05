@@ -47,7 +47,7 @@ def _score(observed, inferred):
     tp = fp = tn = fn = 0
     for truth, guess in zip(observed, inferred, strict=True):
         if guess not in (0, 1):
-            raise ValueError("Forest produced an invalid class")
+            raise ValueError("Training produced an invalid class")
         if truth:
             tp += int(guess)
             fn += 1 - int(guess)
@@ -63,21 +63,11 @@ def _score(observed, inferred):
     }
 
 
-def train_forest(
-    examples,
-    metres_per_unit,
-    model_path,
-    *,
-    seed=1,
-    cancelled=lambda: False,
-    progress=lambda _: None,
-):
-    """Fit once on train, evaluate each split once and save the generated model."""
-    import cv2
+def training_arrays(examples, metres_per_unit, seed, cancelled):
     import numpy as np
 
     if type(seed) is not int or not -(2**31) <= seed < 2**31:
-        raise ValueError("Forest seed must be a signed 32-bit integer")
+        raise ValueError("Training seed must be a signed 32-bit integer")
     rows = {key: [] for key in SPLITS}
     seen = set()
     traces = {}
@@ -108,6 +98,24 @@ def train_forest(
             raise ValueError("Training features exceed Float32 range")
         labels = np.asarray([label for _, _, label in samples], dtype="int32")
         arrays[split] = features, labels
+    return arrays, {
+        split: [name for name, _, _ in values] for split, values in rows.items()
+    }
+
+
+def train_forest(
+    examples,
+    metres_per_unit,
+    model_path,
+    *,
+    seed=1,
+    cancelled=lambda: False,
+    progress=lambda _: None,
+):
+    """Fit once on train, evaluate each split once and save the generated model."""
+    import cv2
+
+    arrays, identities = training_arrays(examples, metres_per_unit, seed, cancelled)
     check_cancelled(cancelled)
     forest = cv2.ml.RTrees_create()
     forest.setMaxDepth(PARAMETERS["max_depth"])
@@ -158,7 +166,5 @@ def train_forest(
         "parameters": {**PARAMETERS, "active_feature_count": math.isqrt(len(FEATURES))},
         "metrics": report,
         "confidence": "uncalibrated-classification",
-        "examples": {
-            split: [name for name, _, _ in values] for split, values in rows.items()
-        },
+        "examples": identities,
     }

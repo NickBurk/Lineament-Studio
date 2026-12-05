@@ -19,6 +19,7 @@ from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.infrastructure.data.consensus import confirmation_fingerprint
 from lineament_core.infrastructure.data.exchange_jobs import (
+    CLASSICAL_MODELS,
     CONSENSUS_EXPORT,
     CONSENSUS_PREVIEW,
     DATASET_EXPORT,
@@ -415,11 +416,20 @@ class ProjectController(QObject):
             review,
         )
 
-    def train_review_forest(self, dataset, review, destination, *, seed=1):
+    def train_review_forest(
+        self,
+        dataset,
+        review,
+        destination,
+        *,
+        seed=1,
+        algorithm_id=TRAIN_FOREST.algorithm.id,
+    ):
         if self.root is None or self.window._busy or self._process is not None:
             raise ValueError(self.window.text["forest_train"])
+        descriptor, _ = CLASSICAL_MODELS[algorithm_id]
         self._run_exchange(
-            TRAIN_FOREST.algorithm,
+            descriptor.algorithm,
             {"seed": seed},
             destination,
             review,
@@ -496,6 +506,17 @@ class ProjectController(QObject):
 
     def _forest_dialog(self):
         text = self.window.text
+        labels = {text[key]: key for key in CLASSICAL_MODELS}
+        choice, accepted = QInputDialog.getItem(
+            self.window,
+            text["forest_train"],
+            text["forest_method"],
+            list(labels),
+            0,
+            False,
+        )
+        if not accepted:
+            return
         dataset, _ = QFileDialog.getOpenFileName(
             self.window, text["forest_dataset"], "", "ZIP (*.zip)"
         )
@@ -529,6 +550,7 @@ class ProjectController(QObject):
                 review,
                 output if output.lower().endswith(".zip") else output + ".zip",
                 seed=seed,
+                algorithm_id=labels[choice],
             )
 
     def _consensus_dialog(self):
