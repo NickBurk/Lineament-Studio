@@ -56,3 +56,10 @@ release gates.
 `START_RU.txt` describes portable startup and recovery. The portable ZIP
 development profile leaves the installer, full native license notice
 inventory, signing, and testing on clean Windows 10 under release gates.
+
+The Installer option compiles the verified portable tree with the approved
+Inno Setup family. The development workflow records the exact compiler
+version and SHA-256. It checks a per-user silent install into a Unicode
+path, the installed Worker handshake, silent uninstall and preservation
+of user-owned files. The development installer is unsigned and does not
+claim a clean Windows 10 upgrade result.
