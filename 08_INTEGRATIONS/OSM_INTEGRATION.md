@@ -76,3 +76,29 @@ The external overlay shares version 2 provenance with GeoPackage-derived
 overlays and records the source format and fixed layer list. PBF import
 uses a separate additive Worker algorithm without changing the existing
 GeoJSON and GeoPackage jobs.
+
+
+## Online context
+
+Choose **Query OSM online**, enter bounds in WGS84 south/west/north/east
+order, and choose categories. Confirm transmission of those coordinates
+and category filters to the fixed public Overpass endpoint
+`https://overpass-api.de/api/interpreter`. The request contains only
+the selected bounds and category filters. It runs in the Worker.
+Use a regional box up to 0.2° per axis without antimeridian crossing.
+The server query requests tagged ways and their geometry. Closed building
+ways display as outlines. Relation-derived and user-defined categories
+remain separate.
+
+Each confirmed operation makes one HTTPS request. The client refuses
+redirects, uses a 12-second socket timeout and a 30-second deadline
+checked between reads. It accepts up to 5,000 ways and 4 MiB of response
+data. A provider timeout, rate limit or partial response aborts the
+export. Follow the [Overpass public service limits](https://dev.overpass-api.de/overpass-doc/en/preface/commons.html)
+and use the offline profiles for large extracts or repeated queries.
+
+Version 3 overlay provenance records the endpoint, exact query and box,
+provider snapshot timestamp, raw response SHA-256, retrieval date and
+OpenStreetMap attribution. Existing v1/v2 external overlays reopen
+through the same map action. No ongoing network connection is needed
+to reopen an exported context.

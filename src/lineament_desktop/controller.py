@@ -26,6 +26,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     OSM_CONTEXT,
     OSM_GEOPACKAGE,
     OSM_IMPORTS,
+    OSM_ONLINE,
     OSM_PBF,
     REVIEW_EXPORT,
     STANDARD_ENSEMBLE,
@@ -133,6 +134,7 @@ class ProjectController(QObject):
         window.dataset_requested.connect(self._dataset_dialog)
         window.osm_import_requested.connect(self._osm_import_dialog)
         window.osm_open_requested.connect(self._osm_open_dialog)
+        window.osm_online_requested.connect(self._osm_online_dialog)
         window.consensus_requested.connect(self._consensus_dialog)
         window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
@@ -503,6 +505,48 @@ class ProjectController(QObject):
                 if destination.lower().endswith(".geojson")
                 else destination + ".geojson",
                 parameters,
+            )
+
+    def _osm_online_dialog(self):
+        from lineament_core.infrastructure.gis.osm_context import plan_online_osm
+
+        text = self.window.text
+        settings = osm_settings(self.window, online=True)
+        if settings is None:
+            return
+        try:
+            categories = settings["categories"]
+            bounds, _ = plan_online_osm(
+                [float(value) for value in settings["bounds"]], categories
+            )
+        except (ValueError, KeyError):
+            self.window.show_problem(text["osm_online_invalid"])
+            return
+        consent = QMessageBox.question(
+            self.window,
+            text["osm_online"],
+            text["osm_online_consent"],
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if consent != QMessageBox.StandardButton.Yes:
+            return
+        destination, _ = QFileDialog.getSaveFileName(
+            self.window,
+            text["osm_online"],
+            "",
+            "GeoJSON (*.geojson)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if destination:
+            if not destination.lower().endswith(".geojson"):
+                destination += ".geojson"
+            self._osm_output = Path(destination).absolute()
+            self._run_exchange(
+                OSM_ONLINE.algorithm,
+                {"bounds": bounds, "categories": categories},
+                destination,
+                None,
             )
 
     def _osm_open_dialog(self):
@@ -1076,7 +1120,7 @@ class ProjectController(QObject):
                     if (
                         any(
                             self._job.algorithm == entry.algorithm
-                            for entry in OSM_IMPORTS
+                            for entry in (*OSM_IMPORTS, OSM_ONLINE)
                         )
                         and osm_output is not None
                     ):
