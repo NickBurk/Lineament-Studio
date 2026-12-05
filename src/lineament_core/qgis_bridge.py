@@ -99,38 +99,36 @@ def _write_ensemble_geopackage(report, destination, source_crs):
     ):
         raise ValueError("Unexpected Ensemble Worker report")
     geometry = []
-    fields = {
-        "run_support": [],
-        "family_support": [],
-        "scale_support": [],
-        "stability": [],
-        "detector_agreement": [],
-        "scale_persistence": [],
-        "members_json": [],
-    }
+    counts = (
+        "run_support",
+        "run_count",
+        "family_support",
+        "family_count",
+        "scale_support",
+        "scale_count",
+        "ambiguous_count",
+    )
+    fields = dict.fromkeys(counts, "int32")
+    fields.update(
+        stability="float64",
+        detector_agreement="float64",
+        scale_persistence="float64",
+        members_json="object",
+    )
+    values = {key: [] for key in fields}
     for feature in document["features"]:
         properties = feature["properties"]
         start, end = properties["projected_representative"]
         if start == end or not all(map(math.isfinite, (*start, *end))):
             raise ValueError("Invalid projected Ensemble representative")
         geometry.append(struct.pack("<BII4d", 1, 2, 2, *start, *end))
-        for key in fields:
-            fields[key].append(
+        for key in values:
+            values[key].append(
                 json.dumps(properties["members"], separators=(",", ":"))
                 if key == "members_json"
                 else properties[key]
             )
-    columns = [
-        np.asarray(
-            values,
-            dtype="object"
-            if key == "members_json"
-            else "int32"
-            if key.endswith("_support")
-            else "float64",
-        )
-        for key, values in fields.items()
-    ]
+    columns = [np.asarray(values[key], dtype=dtype) for key, dtype in fields.items()]
     write(
         destination,
         np.asarray(geometry, dtype="object"),

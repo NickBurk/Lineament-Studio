@@ -29,7 +29,8 @@ The provider offers three Processing algorithms for a local projected GeoTIFF:
 - `lineamentstudio:ensemble` runs the existing eight-azimuth, three-scale
   Canny/Hough cohort. Set a positive matching tolerance in metres. The
   GeoPackage preserves the native projected representative geometries,
-  run/family/scale support, member identifiers, and cohort provenance.
+  run/family/scale support and denominators, ambiguity counts, member
+  identifiers, and cohort provenance.
   The source requires at least 96 cells per side and an observed search footprint.
 
 All three use the versioned standalone launcher and the existing JSONL Worker

@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 import rasterio
 from pyogrio import read_info
+from pyogrio.raw import read
 from rasterio.crs import CRS
 from rasterio.transform import Affine
 
@@ -188,6 +189,14 @@ def test_qgis_bridge_publishes_hillshade_and_projected_ensemble(tmp_path, mode, 
         assert CRS.from_string(info["crs"]).to_epsg() == 32633
         assert info["features"] > 0
         assert info["total_bounds"][0] >= 500000
+        _, _, _, columns = read(
+            output,
+            columns=["run_count", "family_count", "scale_count", "ambiguous_count"],
+        )
+        assert set(columns[0]) == {24}
+        assert set(columns[1]) == {1}
+        assert set(columns[2]) == {3}
+        assert all(columns[3] >= 0)
         metadata = json.loads(info["dataset_metadata"]["LINEAMENT_ENSEMBLE"])
         assert metadata["eligible_runs"] == 24
         assert metadata["mode"] == "standard-24"
