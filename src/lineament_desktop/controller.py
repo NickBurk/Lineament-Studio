@@ -47,10 +47,12 @@ from lineament_core.science.hillshade import (
 )
 from lineament_core.science.hillshade import VERSION as HILLSHADE_VERSION
 from lineament_core.science.slope import VERSION as SLOPE_VERSION
+from lineament_core.science.user_ranking import save_profile
 from lineament_core.wire import Cancel, encode_command
 
 from .consensus_dialog import consensus_choices
 from .map_canvas import MapCanvas, RasterLayer
+from .ranking_dialog import edit_rank_profile
 from .review_dialog import ReviewEntry, chip_settings, review_entry
 from .workspace import LayerDisplay, ProjectWindow
 
@@ -118,6 +120,7 @@ class ProjectController(QObject):
         window.nodes_requested.connect(self._nodes_dialog)
         window.density_requested.connect(self._density_dialog)
         window.custom_rank_requested.connect(self._custom_rank_dialog)
+        window.rank_profile_requested.connect(self._rank_profile_dialog)
         window.review_requested.connect(self._review_dialog)
         window.dataset_requested.connect(self._dataset_dialog)
         window.consensus_requested.connect(self._consensus_dialog)
@@ -164,6 +167,9 @@ class ProjectController(QObject):
                 "Project %s failed", kind, exc_info=result
             )
             self.window.show_problem(str(result))
+            return
+        if kind == "rank_profile_editor":
+            self.window.statusBar().showMessage(self.window.text["artifact_saved"])
             return
         if kind in {"export", "ensemble", "support", "statistics", "density", "nodes"}:
             return
@@ -366,6 +372,28 @@ class ProjectController(QObject):
             user_profile=user_profile,
         )
         self._poll.start()
+
+    def _rank_profile_dialog(self):
+        if self.window._busy or self._process is not None:
+            return
+        profile = edit_rank_profile(self.window)
+        if profile is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["rank_profile_editor"],
+            "",
+            "JSON (*.json)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            destination = Path(
+                path if path.lower().endswith(".json") else path + ".json"
+            )
+            self.window.show_busy(self.window.text["rank_profile_editor"])
+            self._operation_context = ("rank_profile_editor", self.root)
+            self._future = self._pool.submit(save_profile, destination, profile)
+            self._poll.start()
 
     def _custom_rank_dialog(self):
         path, _ = QFileDialog.getOpenFileName(
