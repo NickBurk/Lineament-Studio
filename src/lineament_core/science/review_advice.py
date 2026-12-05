@@ -71,7 +71,7 @@ def build_review_advice(
         candidates.append(
             {
                 "fid": fid,
-                "status": review_statuses.get(fid, "pending"),
+                "status": review_statuses.get(fid),
                 "flags": flags,
                 "run_support": agreement.run_support,
                 "run_count": agreement.run_count,
@@ -95,7 +95,11 @@ def build_review_advice(
         )
 
     pending = sorted(
-        (candidate for candidate in candidates if candidate["status"] == "pending"),
+        (
+            candidate
+            for candidate in candidates
+            if candidate["status"] in (None, "pending")
+        ),
         key=priority,
     )
     return candidates, [candidate["fid"] for candidate in pending]

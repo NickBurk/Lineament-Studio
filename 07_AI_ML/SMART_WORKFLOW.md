@@ -80,7 +80,8 @@ within the selected run. The storage and Ensemble readers validate
 CRS, checksums and cohort compatibility before producing suggestions.
 
 Rank candidates with no independent decision or latest Pending
-decision. Sort by presence of each flag in this order: outside
+decision. Record absent decisions as null and display them separately from
+explicit Pending. Sort by presence of each flag in this order: outside
 coverage, exact duplicate, window edge, ambiguous cluster. Next sort
 by ascending available stability and then ascending available family
 agreement. For each statistic, place null after available values.

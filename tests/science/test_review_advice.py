@@ -17,7 +17,7 @@ def test_advice_prioritizes_pending_without_changing_review_decisions():
     peer = Run(
         "z-peer", "log", "1", "completed", (Line("42", candidates[0].endpoints),)
     )
-    reviews = {1: "accepted", 5: "uncertain"}
+    reviews = {1: "accepted", 2: "pending", 5: "uncertain"}
     arguments = dict(
         affine=Affine.identity(),
         coverage=(0, 0, 12, 12),
@@ -27,8 +27,9 @@ def test_advice_prioritizes_pending_without_changing_review_decisions():
     rows, order = build_review_advice(
         (peer, selected), "selected", reviews, **arguments
     )
-    assert reviews == {1: "accepted", 5: "uncertain"}
+    assert reviews == {1: "accepted", 2: "pending", 5: "uncertain"}
     assert order == [4, 2, 3]
+    assert rows[1]["status"] == "pending" and rows[2]["status"] is None
     assert rows[0]["flags"] == ["duplicate_geometry", "ambiguous_cluster"]
     assert rows[1]["flags"] == ["duplicate_geometry"]
     assert rows[2]["flags"] == ["window_edge"]

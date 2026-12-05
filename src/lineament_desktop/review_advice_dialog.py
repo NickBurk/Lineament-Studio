@@ -62,7 +62,7 @@ def show_review_advice(window, report_path):
         flags = ", ".join(text[f"review_advice_{flag}"] for flag in row["flags"])
         values = (
             str(row["fid"]),
-            text[f"review_{row['status']}"],
+            text[f"review_{row['status'] or 'unreviewed'}"],
             flags or "—",
             *(
                 f"{row[key]:.2f}" if row[key] is not None else "—"
