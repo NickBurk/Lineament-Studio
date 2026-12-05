@@ -24,6 +24,9 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QToolBar,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
     QSpinBox,
     QTreeWidget,
     QTreeWidgetItem,
@@ -51,6 +54,9 @@ _TEXT = {
         "consensus_count": "Select two to eight independent snapshots.",
         "consensus_confirm": "Publish the displayed choices and reasons as a separate consensus?",
         "consensus_save": "Save consensus",
+        "review_studio": "Review Studio",
+        "review_pick_candidate": "Select a candidate layer, then Shift+click a line on the map.",
+        "review_map_candidate": "Selected candidate FID {fid}",
         "review_snapshot": "Save expert decision",
         "review_previous": "Open review snapshot",
         "review_title": "New set title",
@@ -169,6 +175,9 @@ _TEXT = {
         "consensus_count": "Выберите от двух до восьми независимых снимков.",
         "consensus_confirm": "Сохранить показанные решения и причины в отдельном наборе консенсуса?",
         "consensus_save": "Сохранить консенсус",
+        "review_studio": "Экспертная проверка",
+        "review_pick_candidate": "Выберите слой кандидатов и щёлкните по линии на карте с Shift.",
+        "review_map_candidate": "Выбран кандидат FID {fid}",
         "review_snapshot": "Сохранить экспертное решение",
         "review_previous": "Открыть снимок разметки",
         "review_title": "Название нового набора",
@@ -312,6 +321,7 @@ class ProjectWindow(QMainWindow):
         self._controller_ready = False
         self._busy = False
         self.vector_selected = False
+        self.review_candidate_fid: int | None = None
         self.ensemble_available = False
         self._cancellable = False
         self._cancel_sent = False
@@ -475,11 +485,35 @@ class ProjectWindow(QMainWindow):
             dock.setObjectName(name)
             dock.setWidget(widget)
             self.addDockWidget(area, dock)
+        review_dock = QDockWidget(self.text["review_studio"], self)
+        review_dock.setObjectName("reviewStudio")
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, review_dock)
+        review_panel = QWidget(review_dock)
+        review_box = QVBoxLayout(review_panel)
+        self.review_candidate = QLabel(self.text["review_pick_candidate"])
+        self.review_candidate.setWordWrap(True)
+        review_box.addWidget(self.review_candidate)
+        for key in ("review_snapshot", "consensus_preview", "dataset_export"):
+            button = QToolButton(review_panel)
+            button.setDefaultAction(self.actions[key])
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+            review_box.addWidget(button)
+        review_dock.setWidget(review_panel)
+        self.menuBar().addAction(review_dock.toggleViewAction())
+        review_dock.hide()
         self.progress = QProgressBar()
         self.progress.hide()
         self.statusBar().addPermanentWidget(self.progress)
         self.statusBar().addPermanentWidget(self.opacity)
         self._update_actions()
+
+    def set_review_candidate(self, fid: int | None) -> None:
+        self.review_candidate_fid = fid
+        self.review_candidate.setText(
+            self.text["review_map_candidate"].format(fid=fid)
+            if fid is not None
+            else self.text["review_pick_candidate"]
+        )
 
     def set_map_canvas(self, canvas) -> None:
         self.central.addWidget(canvas)

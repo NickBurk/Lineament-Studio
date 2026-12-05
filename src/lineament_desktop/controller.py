@@ -101,6 +101,7 @@ class ProjectController(QObject):
         )
         self.map = MapCanvas(window)
         self.map.preview_error.connect(window.show_problem)
+        self.map.candidate_selected.connect(window.set_review_candidate)
         window.set_map_canvas(self.map)
         window.layers.itemChanged.connect(self._layer_changed)
         window.layers.currentItemChanged.connect(self._layer_selected)
@@ -635,10 +636,9 @@ class ProjectController(QObject):
 
     def _layer_selected(self, item, previous):
         self.window.vector_selected = self._selected_vector() is not None
+        index = self.window.layers.indexOfTopLevelItem(item) if item else -1
+        self.map.select_review_layer(index if self.window.vector_selected else None)
         self.window._update_actions()
-        if item is None:
-            return
-        index = self.window.layers.indexOfTopLevelItem(item)
         if 0 <= index < len(self.map._layers):
             self.window.opacity.blockSignals(True)
             self.window.opacity.setValue(round(self.map._layers[index].opacity * 100))
