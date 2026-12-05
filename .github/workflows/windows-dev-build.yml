@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - 'packaging/**'
+      - 'integrations/qgis/**'
+      - 'scripts/package_qgis_plugin.py'
       - 'scripts/build_windows_installer.ps1'
       - 'scripts/smoke_windows_bundle.py'
       - 'scripts/package_portable.py'
@@ -128,6 +130,15 @@ jobs:
           name: LineamentStudio-Windows-x64-installer-development-${{ github.sha }}
           path: installer-output/
           compression-level: 0
+      - name: Package the QGIS Processing adapter ZIP
+        shell: pwsh
+        run: python scripts/package_qgis_plugin.py lineament_studio-qgis.zip
+      - name: Upload the QGIS Processing adapter ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: LineamentStudio-QGIS-development-${{ github.sha }}
+          path: lineament_studio-qgis.zip
+          if-no-files-found: error
       - name: Preserve test evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
