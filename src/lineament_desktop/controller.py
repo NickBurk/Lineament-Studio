@@ -30,6 +30,7 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
     DETECTORS,
     DIRECT_METHODS,
+    MAX_WINDOW_PIXELS,
     METRIC_HOUGH_DESCRIPTORS,
     POST_DESCRIPTOR,
     SCALE_DESCRIPTOR,
@@ -50,6 +51,7 @@ from lineament_core.science.slope import VERSION as SLOPE_VERSION
 from lineament_core.wire import Cancel, encode_command
 
 from .consensus_dialog import consensus_choices
+from .detection_window import detection_window
 from .map_canvas import MapCanvas, RasterLayer
 from .review_dialog import ReviewEntry, chip_settings, review_entry
 from .workspace import LayerDisplay, ProjectWindow
@@ -109,6 +111,7 @@ class ProjectController(QObject):
         window.open_requested.connect(self._open_dialog)
         window.import_requested.connect(self._import_dialog)
         window.run_requested.connect(self._run_from_view)
+        window.detection_window_requested.connect(self._run_detection_window)
         window.batch_requested.connect(self._batch_from_view)
         window.export_requested.connect(self._export_dialog)
         window.ensemble_requested.connect(self._ensemble_dialog)
@@ -704,12 +707,12 @@ class ProjectController(QObject):
         ):
             raise RuntimeError("No idle project")
 
-    def run_selected(self) -> None:
+    def run_selected(self, *, window=None) -> None:
         self._require_idle_project()
         source_id = self.window.dem.currentData()
         if source_id is None:
             raise ValueError("Select a DEM")
-        self._start_job(self._configured_job(source_id))
+        self._start_job(self._configured_job(source_id, window=window))
 
     def run_batch(self) -> None:
         """Run the selected method on all DEMs serially with frozen settings."""
@@ -726,8 +729,40 @@ class ProjectController(QObject):
         self._batch_pending = jobs
         self._start_job(self._batch_pending.popleft())
 
-    def _configured_job(self, source_id: str) -> Job:
+    def _detection_extent(self, source_id, algorithm):
+        asset = next(
+            item for item in self.snapshot["assets"] if item["asset_id"] == source_id
+        )
+        width, height = (asset["metadata"][key] for key in ("width", "height"))
+        factor = (
+            self.window.scale_factor.value()
+            if algorithm == SCALE_DESCRIPTOR.algorithm.id
+            else 0
+        )
+        if factor:
+            width, height = width // factor, height // factor
+        return width, height, factor
+
+    def _run_detection_window(self):
+        try:
+            self._require_idle_project()
+            source_id = self.window.dem.currentData()
+            algorithm = self.window.algorithm.currentData()
+            if source_id is None or algorithm not in DETECTORS:
+                raise ValueError(self.window.text["detection_window"])
+            width, height, factor = self._detection_extent(source_id, algorithm)
+            if not width or not height:
+                raise ValueError(self.window.text["detection_limit"])
+            selected = detection_window(self.window, width, height, factor)
+            if selected is not None:
+                self.run_selected(window=selected)
+        except (RuntimeError, ValueError) as exc:
+            self.window.show_problem(str(exc))
+
+    def _configured_job(self, source_id: str, *, window=None) -> Job:
         algorithm = self.window.algorithm.currentData()
+        if window is not None and algorithm not in DETECTORS:
+            raise ValueError(self.window.text["detection_window"])
         parameters = {
             "vertical_metres_per_unit": self.window.vertical_factor.value(),
             "tile": self.window.tile.value(),
@@ -746,28 +781,25 @@ class ProjectController(QObject):
             )
             version = MULTIDIRECTIONAL_VERSION
         elif algorithm in DETECTORS:
-            asset = next(
-                item
-                for item in self.snapshot["assets"]
-                if item["asset_id"] == source_id
-            )
-            width, height = (asset["metadata"][key] for key in ("width", "height"))
-            factor = (
-                self.window.scale_factor.value()
-                if algorithm == SCALE_DESCRIPTOR.algorithm.id
-                else 0
-            )
+            width, height, factor = self._detection_extent(source_id, algorithm)
             if factor and (
                 self.window.refine_lines.isChecked()
                 or self.window.hough_length.value() > 0
             ):
                 raise ValueError(self.window.text["scale_conflict"])
-            if factor:
-                width, height = width // factor, height // factor
-            if not width or not height or width * height > 1_000_000:
+            bounds = [0, 0, width, height] if window is None else window
+            col, row, cols, rows = bounds
+            if (
+                any(type(value) is not int for value in bounds)
+                or min(col, row) < 0
+                or min(cols, rows) <= 0
+                or col + cols > width
+                or row + rows > height
+                or cols * rows > MAX_WINDOW_PIXELS
+            ):
                 raise ValueError(self.window.text["detection_limit"])
             parameters = {
-                "window": [0, 0, width, height],
+                "window": list(bounds),
                 "canny": {"sigma": 1, "low": 20, "high": 60},
                 "hough": {
                     "rho": 1,

@@ -514,3 +514,74 @@ def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome):
         }
     finally:
         project.close()
+
+
+def test_desktop_subset_detection_on_a_dem_larger_than_worker_window(
+    tmp_path, monkeypatch
+):
+    from PySide6.QtWidgets import QDialog, QSpinBox
+
+    from lineament_core.infrastructure.gis.vector import read_candidate_lines
+
+    app = QApplication.instance() or QApplication([])
+    dem = tmp_path / "большой рельеф.tif"
+    width, height = 1200, 900
+    transform = Affine(2, 0, 500000, 0, -2, 5500000)
+    with rasterio.open(
+        dem,
+        "w",
+        driver="GTiff",
+        width=width,
+        height=height,
+        count=1,
+        dtype="uint8",
+        crs="EPSG:32633",
+        transform=transform,
+    ) as layer:
+        pixels = np.zeros((height, width), dtype="uint8")
+        pixels[:, 680:] = 200
+        layer.write(pixels, 1)
+        layer.set_band_unit(1, "m")
+    root = tmp_path / "project"
+    view = ProjectWindow("en")
+    controller = ProjectController(view)
+    expected = [640, 200, 80, 64]
+    try:
+        controller.new_project(root)
+        _until(lambda: not view._busy)
+        controller.import_dem(dem, "copy")
+        _until(lambda: not view._busy)
+        assert not view.actions["detection_window"].isEnabled()
+        view.algorithm.setCurrentIndex(view.algorithm.findData("canny_hough"))
+        assert view.actions["detection_window"].isEnabled()
+        with pytest.raises(ValueError, match="one million pixels"):
+            controller.run_selected()
+        with pytest.raises(ValueError, match="in-bounds"):
+            controller.run_selected(window=[width - 1, 200, 80, 64])
+
+        def pick(dialog):
+            keys = ("column", "row", "width", "height")
+            fields = [dialog.findChild(QSpinBox, f"detection_{key}") for key in keys]
+            for field, value in zip(fields, expected, strict=True):
+                field.setValue(value)
+            assert [field.value() for field in fields] == expected
+            return QDialog.DialogCode.Accepted
+
+        monkeypatch.setattr(QDialog, "exec", pick)
+        view.actions["detection_window"].trigger()
+        _until(lambda: not view._busy)
+        (result,) = controller.snapshot["results"]
+        assert result["provenance"]["parameters"]["window"] == expected
+        crs, segments = read_candidate_lines(root / result["path"])
+        assert rasterio.crs.CRS.from_wkt(crs).to_epsg() == 32633
+        assert segments
+        for line, _, _ in segments:
+            for x, y in line:
+                col, row = (~transform) @ (x, y)
+                assert 640 <= col < 720 and 200 <= row < 264
+        controller.open_project(root)
+        _until(lambda: not view._busy)
+        assert controller.snapshot["results"][0]["id"] == result["id"]
+    finally:
+        _close(view, controller)
+    assert app

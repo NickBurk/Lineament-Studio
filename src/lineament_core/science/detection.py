@@ -30,6 +30,9 @@ from .canny import (
 )
 
 
+MAX_WINDOW_PIXELS = 1_000_000
+
+
 DESCRIPTOR = AlgorithmDescriptor(
     algorithm=AlgorithmRef("canny_hough", "1.0.0"),
     input_names=frozenset({"source"}),
@@ -166,7 +169,11 @@ def validate_options(
     if len(window) != 4 or any(type(value) is not int for value in window):
         raise ValueError("Detection requires four integer window coordinates")
     col, row, width, height = window
-    if min(col, row) < 0 or min(width, height) <= 0 or width * height > 1_000_000:
+    if (
+        min(col, row) < 0
+        or min(width, height) <= 0
+        or width * height > MAX_WINDOW_PIXELS
+    ):
         raise ValueError("Detection window is empty, oversized or outside raster")
     if type(percentile) is not bool:
         raise ValueError("Invalid threshold mode")
