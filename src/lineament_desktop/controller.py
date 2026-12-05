@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4
 
 from PySide6.QtCore import QObject, QProcess, Qt, QTimer
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
 from lineament_core.application import Job
 from lineament_core.science import curvature, lrm, tpi
@@ -19,6 +19,7 @@ from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.infrastructure.data.consensus import confirmation_fingerprint
 from lineament_core.infrastructure.data.exchange_jobs import (
+    CLASSICAL_MODELS,
     CONSENSUS_EXPORT,
     CONSENSUS_PREVIEW,
     DATASET_EXPORT,
@@ -28,6 +29,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     OSM_IMPORTS,
     OSM_PBF,
     REVIEW_EXPORT,
+    TRAIN_FOREST,
     STANDARD_ENSEMBLE,
 )
 from lineament_core.infrastructure.gis.osm_context import ATTRIBUTION, read_osm_lines
@@ -133,6 +135,7 @@ class ProjectController(QObject):
         window.dataset_requested.connect(self._dataset_dialog)
         window.osm_import_requested.connect(self._osm_import_dialog)
         window.osm_open_requested.connect(self._osm_open_dialog)
+        window.forest_requested.connect(self._forest_dialog)
         window.consensus_requested.connect(self._consensus_dialog)
         window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
@@ -512,6 +515,26 @@ class ProjectController(QObject):
         if path:
             self.open_osm_context(path)
 
+    def train_review_forest(
+        self,
+        dataset,
+        review,
+        destination,
+        *,
+        seed=1,
+        algorithm_id=TRAIN_FOREST.algorithm.id,
+    ):
+        if self.root is None or self.window._busy or self._process is not None:
+            raise ValueError(self.window.text["forest_train"])
+        descriptor, _ = CLASSICAL_MODELS[algorithm_id]
+        self._run_exchange(
+            descriptor.algorithm,
+            {"seed": seed},
+            destination,
+            review,
+            dataset=dataset,
+        )
+
     def _run_exchange(
         self,
         algorithm,
@@ -522,6 +545,7 @@ class ProjectController(QObject):
         inputs=None,
         consensus=(),
         osm_source=None,
+        dataset=None,
     ):
         job = Job(
             uuid4(),
@@ -536,6 +560,8 @@ class ProjectController(QObject):
             flags.extend(("--review-snapshot", str(Path(review).absolute())))
         if osm_source is not None:
             flags.extend(("--osm-source", str(Path(osm_source).absolute())))
+        if dataset is not None:
+            flags.extend(("--dataset-archive", str(Path(dataset).absolute())))
         for path in consensus:
             flags.extend(("--consensus-source", str(Path(path).absolute())))
         self._start_job(job, exchange_args=flags)
@@ -578,6 +604,55 @@ class ProjectController(QObject):
                 path if path.lower().endswith(".zip") else path + ".zip",
                 size=settings[0],
                 stride=settings[1],
+            )
+
+    def _forest_dialog(self):
+        text = self.window.text
+        labels = {text[key]: key for key in CLASSICAL_MODELS}
+        choice, accepted = QInputDialog.getItem(
+            self.window,
+            text["forest_train"],
+            text["forest_method"],
+            list(labels),
+            0,
+            False,
+        )
+        if not accepted:
+            return
+        dataset, _ = QFileDialog.getOpenFileName(
+            self.window, text["forest_dataset"], "", "ZIP (*.zip)"
+        )
+        if not dataset:
+            return
+        review, _ = QFileDialog.getOpenFileName(
+            self.window, text["review_previous"], "", "JSON (*.json)"
+        )
+        if not review:
+            return
+        seed, accepted = QInputDialog.getInt(
+            self.window,
+            text["forest_train"],
+            text["forest_seed"],
+            1,
+            -(2**31),
+            2**31 - 1,
+        )
+        if not accepted:
+            return
+        output, _ = QFileDialog.getSaveFileName(
+            self.window,
+            text["forest_train"],
+            "",
+            "ZIP (*.zip)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if output:
+            self.train_review_forest(
+                dataset,
+                review,
+                output if output.lower().endswith(".zip") else output + ".zip",
+                seed=seed,
+                algorithm_id=labels[choice],
             )
 
     def _consensus_dialog(self):
