@@ -45,7 +45,9 @@ Build the adapter with
 **Install from ZIP** in QGIS. Set the algorithm's Runtime parameter to
 `LineamentStudio.exe` or configure `LINEAMENT_STUDIO_RUNTIME` before starting
 QGIS. Use a standalone runtime from the same development version for all three
-algorithms. The original SINGLE arguments remain compatible.
+algorithms. The original SINGLE arguments remain compatible. The package
+uses four UTF-8 text files with normalized LF endings, so Git checkout
+newline settings do not alter its bytes.
 
 `scripts/smoke_qgis_adapter.py` exercises provider enablement, help, version
 handshake, and all three algorithms from the packaged ZIP in a clean Linux

@@ -2,7 +2,7 @@
 
 import argparse
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zipfile import ZipFile, ZipInfo
 
 
 PLUGIN_ROOT = (
@@ -15,10 +15,9 @@ def package_plugin(destination: Path) -> None:
     with ZipFile(destination, "x") as archive:
         for name in PLUGIN_FILES:
             entry = ZipInfo(f"{PLUGIN_ROOT.name}/{name}")
-            entry.compress_type = ZIP_DEFLATED
             entry.create_system = 3
             entry.external_attr = 0o100644 << 16
-            archive.writestr(entry, (PLUGIN_ROOT / name).read_bytes())
+            archive.writestr(entry, (PLUGIN_ROOT / name).read_text(encoding="utf-8"))
 
 
 def main():
