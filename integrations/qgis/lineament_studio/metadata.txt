@@ -1,0 +1,11 @@
+[general]
+name=Lineament Studio
+description=Run Lineament Studio in an external native runtime
+version=0.1.0
+qgisMinimumVersion=3.40
+author=Lineament Studio
+email=
+repository=https://github.com/NickBurk/Lineament-Studio
+tracker=https://github.com/NickBurk/Lineament-Studio/issues
+hasProcessingProvider=yes
+experimental=True
