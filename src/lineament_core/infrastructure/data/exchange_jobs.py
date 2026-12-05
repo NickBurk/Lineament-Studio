@@ -29,6 +29,25 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+TUNING_PREVIEW = AlgorithmDescriptor(
+    AlgorithmRef("dem_tuning_preview", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"tuning_preview"}),
+    {"band": Parameter(ParameterType.INTEGER, default=1)},
+    supports_progress=True,
+    supports_cancellation=True,
+)
+REVIEW_ADVICE = AlgorithmDescriptor(
+    AlgorithmRef("review_candidate_advice", "1.0.0"),
+    frozenset(),
+    frozenset({"review_advice"}),
+    {
+        "result_id": Parameter(ParameterType.STRING),
+        "distance_m": Parameter(ParameterType.NUMBER),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
 STANDARD_ENSEMBLE = AlgorithmDescriptor(
     AlgorithmRef("standard_ensemble_export", "1.0.0"),
     frozenset({"source"}),
@@ -60,5 +79,12 @@ CONSENSUS_EXPORT = AlgorithmDescriptor(
 CONSENSUS = (CONSENSUS_PREVIEW, CONSENSUS_EXPORT)
 EXCHANGES = {
     item.algorithm.id: item
-    for item in (REVIEW_EXPORT, DATASET_EXPORT, STANDARD_ENSEMBLE, *CONSENSUS)
+    for item in (
+        REVIEW_EXPORT,
+        DATASET_EXPORT,
+        STANDARD_ENSEMBLE,
+        TUNING_PREVIEW,
+        REVIEW_ADVICE,
+        *CONSENSUS,
+    )
 }

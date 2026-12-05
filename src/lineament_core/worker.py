@@ -19,6 +19,8 @@ from .infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     STANDARD_ENSEMBLE,
+    REVIEW_ADVICE,
+    TUNING_PREVIEW,
 )
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
@@ -235,6 +237,7 @@ def serve(
         else:
             if (
                 exchange_target is None
+                or (exchange is TUNING_PREVIEW and review_snapshot is not None)
                 or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
                 or bool(consensus_sources) != (exchange in CONSENSUS)
                 or (exchange in CONSENSUS and review_snapshot is not None)
@@ -366,6 +369,36 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is REVIEW_ADVICE:
+            from .infrastructure.data.review_advice_export import export_review_advice
+
+            export_review_advice(
+                project,
+                review_path=review_snapshot,
+                destination=exchange_target,
+                actor_id="desktop-user",
+                job_id=str(job.id),
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "review_advice")
+        elif exchange is TUNING_PREVIEW:
+            from .infrastructure.data.tuning_export import export_tuning_preview
+
+            export_tuning_preview(
+                project,
+                str(job.inputs["source"].id),
+                exchange_target,
+                actor_id="desktop-user",
+                job_id=str(job.id),
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "tuning_preview")
         elif exchange is STANDARD_ENSEMBLE:
             from .science.ensemble_standard import export_standard_ensemble
 

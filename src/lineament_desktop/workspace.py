@@ -34,6 +34,22 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "review_advice": "Labeling and QA suggestions",
+        "review_advice_use_snapshot": "Use a saved expert Annotation Set to identify pending candidates?",
+        "review_advice_summary": "Pending: {pending}. Flagged: {flagged}. Showing {shown} rows. Save decisions in Review Studio.",
+        "review_advice_flags": "QA flags",
+        "review_advice_stability": "Run stability",
+        "review_advice_agreement": "Detector-family agreement",
+        "review_advice_outside_coverage": "Outside the recorded footprint",
+        "review_advice_duplicate_geometry": "Exact duplicate",
+        "review_advice_window_edge": "Near the experiment window border",
+        "review_advice_ambiguous_cluster": "Ambiguous match cluster",
+        "tuning_advisory": "Same DEM window. Results are advisory.",
+        "tuning_sensitive": "Sensitive",
+        "tuning_balanced": "Balanced",
+        "tuning_conservative": "Conservative",
+        "tuning_metrics": "{count} lines · {length:.1f} m · {density:.1f} m/km²",
+        "tuning_preview": "Export parameter preview",
         "standard_ensemble": "Run standard Ensemble",
         "standard_distance_required": "Enter a positive matching tolerance in metres.",
         "standard_estimate": "24 runs: 8 azimuths and scales 1×/2×/4× at 45°. Source window {width}×{height}. Working budget: {memory} MiB RAM and up to {disk} MiB temporary disk. Duration estimate unavailable.",
@@ -60,6 +76,7 @@ _TEXT = {
         "review_notes": "Notes",
         "review_field": "Needs field check",
         "review_pending": "Pending",
+        "review_unreviewed": "No expert decision",
         "review_accepted": "Accepted",
         "review_rejected": "Rejected",
         "review_uncertain": "Uncertain",
@@ -152,6 +169,22 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "review_advice": "Подсказки разметки и QA",
+        "review_advice_use_snapshot": "Использовать сохранённый экспертный набор для отбора кандидатов на проверку?",
+        "review_advice_summary": "Ожидают проверки: {pending}. С замечаниями: {flagged}. Показано строк: {shown}. Решения сохраняются в окне экспертной проверки.",
+        "review_advice_flags": "Замечания QA",
+        "review_advice_stability": "Устойчивость по прогонам",
+        "review_advice_agreement": "Согласие семейств детекторов",
+        "review_advice_outside_coverage": "Вне области прогона",
+        "review_advice_duplicate_geometry": "Точный дубликат",
+        "review_advice_window_edge": "У границы окна прогона",
+        "review_advice_ambiguous_cluster": "Неоднозначная группа сопоставления",
+        "tuning_advisory": "Одно окно DEM. Результаты для сравнения.",
+        "tuning_sensitive": "Чувствительный",
+        "tuning_balanced": "Сбалансированный",
+        "tuning_conservative": "Консервативный",
+        "tuning_metrics": "{count} линий · {length:.1f} м · {density:.1f} м/км²",
+        "tuning_preview": "Экспорт предпросмотра параметров",
         "standard_ensemble": "Запустить стандартный Ensemble",
         "standard_distance_required": "Укажите положительный допуск сопоставления в метрах.",
         "standard_estimate": "24 прогона: 8 азимутов и масштабы 1×/2×/4× при 45°. Окно {width}×{height}. Рабочий бюджет: {memory} МиБ памяти и до {disk} МиБ временного диска. Оценка времени пока недоступна.",
@@ -178,6 +211,7 @@ _TEXT = {
         "review_notes": "Заметки",
         "review_field": "Нужна полевая проверка",
         "review_pending": "Ожидает проверки",
+        "review_unreviewed": "Без экспертного решения",
         "review_accepted": "Принят",
         "review_rejected": "Отклонён",
         "review_uncertain": "Неопределён",
@@ -303,6 +337,8 @@ class ProjectWindow(QMainWindow):
     custom_rank_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    tuning_requested = Signal()
+    review_advice_requested = Signal()
     consensus_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
@@ -335,6 +371,8 @@ class ProjectWindow(QMainWindow):
             ("custom_rank", self.custom_rank_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("tuning_preview", self.tuning_requested),
+            ("review_advice", self.review_advice_requested),
             ("consensus_preview", self.consensus_requested),
         ):
             action = QAction(self.text[key], self)
@@ -618,7 +656,11 @@ class ProjectWindow(QMainWindow):
         self.density_radius.setEnabled(ready and self.ensemble_available)
         self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
+        self.actions["review_advice"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["tuning_preview"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
