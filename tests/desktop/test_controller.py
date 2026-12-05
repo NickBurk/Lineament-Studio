@@ -187,7 +187,7 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
     "algorithm",
     ["canny_hough", "log_hough", "lsd", "edlines", "canny_refined", "canny_scale"],
 )
-def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
+def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm, monkeypatch):
     import json
 
     from PySide6.QtCore import Qt
@@ -208,6 +208,7 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
         values = np.zeros((48, 64), dtype="uint8")
         values[:, 32:] = 200
         dataset.write(values, 1)
+        dataset.set_band_unit(1, "m")
     root = tmp_path / "project"
     window = ProjectWindow("en")
     controller = ProjectController(window)
@@ -317,6 +318,122 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
             assert report["count"] == 1
             assert report["rose"]["mean_bearing_deg"] == 0
             assert b"G2" in archive.read("line-geometry.csv")
+        assert reopened.actions["nodes"].isEnabled()
+        node_path = tmp_path / "nodes.geojson"
+        second.export_nodes(node_path)
+        _until(lambda: not reopened._busy)
+        data = json.loads(node_path.read_text(encoding="utf-8"))
+        assert data["features"] == []
+        assert (
+            data["lineament_geometric_nodes"]["geological_interpretation"]
+            == "not-assigned"
+        )
+        assert data["lineament_geometric_nodes"]["coverage_source_pixels"] == [
+            0,
+            0,
+            64,
+            48,
+        ]
+        from rasterio.io import MemoryFile
+
+        assert reopened.actions["density"].isEnabled()
+        reopened.density_radius.setValue(6)
+        profile = tmp_path / "line-density.zip"
+        second.export_density(profile)
+        _until(lambda: not reopened._busy)
+        with ZipFile(profile) as archive:
+            metadata = json.loads(archive.read("metadata.json"))
+            assert metadata["coverage_source_pixels"] == [0, 0, 64, 48]
+            assert metadata["radius_m"] == 6 and metadata["unobserved_disk"] == "masked"
+            assert metadata["resolution_m"] == [2, 2]
+            for name, unit in metadata["products"].items():
+                with MemoryFile(archive.read(name)) as wrapped, wrapped.open() as layer:
+                    assert layer.crs.to_epsg() == 32633 and layer.units == (unit,)
+                    data = layer.read(1, masked=True)
+                    assert data.shape == (48, 64)
+                    assert data[0].mask.all() and data[:, 0].mask.all()
+                    assert 0 == data.min() < data.max()
+        from csv import DictReader
+        from hashlib import sha256
+        from uuid import uuid4
+
+        from PySide6.QtWidgets import QFileDialog
+
+        from lineament_core.infrastructure.data.manifest import encode
+
+        profile = tmp_path / "rank.json"
+        rule = {
+            "schema_version": 1,
+            "id": str(uuid4()),
+            "revision": 3,
+            "title": "Field cohort",
+            "criteria": [
+                {
+                    "feature": "length_m",
+                    "normalization": "fixed",
+                    "direction": "benefit",
+                    "weight": 4,
+                    "bounds": [0, 100],
+                }
+            ],
+            "thresholds": [0.2, 0.6],
+        }
+        profile.write_text(json.dumps(rule), encoding="utf-8")
+        custom = tmp_path / "custom.zip"
+        monkeypatch.setattr(
+            QFileDialog, "getOpenFileName", lambda *args: (str(profile), "")
+        )
+        monkeypatch.setattr(
+            QFileDialog, "getSaveFileName", lambda *args: (str(custom), "")
+        )
+        assert reopened.actions["custom_rank"].isEnabled()
+        reopened.actions["custom_rank"].trigger()
+        _until(lambda: not reopened._busy)
+        with ZipFile(custom) as archive:
+            report = json.loads(archive.read("statistics.json"))
+            assert report["user_rank_profile"] == rule
+            assert (
+                report["user_rank_profile_checksum"]
+                == "sha256:" + sha256(encode(rule)).hexdigest()
+            )
+            (row,) = DictReader(archive.read("line-geometry.csv").decode().splitlines())
+            assert row["geometric_class"] == "G2" and row["user_rank"] == "high"
+            assert float(row["user_score"]) == pytest.approx(
+                float(row["length_m"]) / 100
+            )
+        from lineament_core.science.support_map import export_project_support
+
+        with pytest.raises(ValueError, match="two detector families and two scales"):
+            export_project_support(
+                root,
+                result["source_id"],
+                tmp_path / "insufficient.zip",
+                sigma_m=2,
+                cutoff_m=6,
+                full=True,
+            )
+        reopened.algorithm.setCurrentIndex(reopened.algorithm.findData("log_hough"))
+        second.run_selected()
+        _until(lambda: not reopened._busy and len(second.snapshot["results"]) == 2)
+        reopened.support_full.setChecked(True)
+        full_maps = tmp_path / "full-support.zip"
+        second.export_support(full_maps)
+        _until(lambda: not reopened._busy)
+
+        with ZipFile(full_maps) as archive:
+            metadata = json.loads(archive.read("metadata.json"))
+            assert metadata["version"] == "1.1.0"
+            assert metadata["weights"] == dict.fromkeys("IDSM", 0.25)
+            assert metadata["disabled_components"] == []
+            assert len(metadata["component_provenance"]["I"]["directions"]) == 8
+            for name in ("LSM_DEM.tif", "LSM_I.tif", "LSM_M.tif"):
+                with MemoryFile(archive.read(name)) as wrapped, wrapped.open() as layer:
+                    assert layer.crs.to_epsg() == 32633
+                    data = layer.read(1, masked=True)
+                    assert data.shape == (48, 64)
+                    assert data[0].mask.all() and data[:, 0].mask.all()
+                    assert data[1:-1, 1:-1].count() == 46 * 62
+                    assert 0 <= data.min() <= data.max() <= 100
     _close(reopened, second)
 
 
