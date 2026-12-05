@@ -18,7 +18,7 @@ Implementation/test evidence заполняются только по факти
 | DATA-002 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
 | DATA-008 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
 | DATA-009 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
-| DATA-003 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | IN_PROGRESS: external georeferenced palette/RGB(A) GeoTIFF overlay, source unchanged; catalog and clean Windows acceptance pending |
+| DATA-003 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | IN_PROGRESS: external palette/RGB(A) GeoTIFF and RFC 7946 geological fault outlines; context catalog and clean Windows acceptance pending |
 | DATA-004 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Vector import integration |
 | DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged |
 | DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
@@ -154,7 +154,7 @@ Windows standalone GIS bundle compatibility or product acceptance.
 | DATA-001 | P0 | Self-contained GeoTIFF DEM import | src/lineament_core/infrastructure/data/project.py; src/lineament_core/infrastructure/gis/raster.py | tests/integration/test_vertical_slice.py::test_smoke_reopens_in_fresh_process | Previous Push/PR CI JUnit | Other reader profiles | VERIFIED_IN_SUPPORTED_PROFILE |
 | DATA-002 | P0 | Preflight grid, units, NoData, statistics | src/lineament_core/infrastructure/gis/raster.py | tests/gis/test_raster.py::test_preflight | Previous Push/PR CI JUnit | More CRS/unit profiles | VERIFIED_IN_SUPPORTED_PROFILE |
 | DATA-003 | P1 | No geology raster importer | — | — | — | Full geologic raster import | NOT_STARTED |
-| DATA-004 | P1 | GeoPackage driver smoke | — (production vector import adapter not implemented) | tests/gis/test_runtime.py::test_vector_geopackage_with_same_gdal | Previous Push/PR CI JUnit | Geology vector project import | IN_PROGRESS |
+| DATA-004 | P1 | Bounded fault GeoJSON overlay; GeoPackage driver smoke | src/lineament_core/infrastructure/gis/geological_faults.py | tests/gis/test_runtime.py::test_vector_geopackage_with_same_gdal | Previous Push/PR CI JUnit | Geology vector project import | IN_PROGRESS |
 | DATA-005 | P1 | No OSM import | — | — | — | Local and online OSM import | NOT_STARTED |
 | DATA-006 | P0 | Hillshade keeps CRS; candidate coordinate transform verified only in runtime tests | src/lineament_core/science/hillshade.py | tests/gis/test_runtime.py::test_offline_runtime_inventory_and_geopackage | Previous Push/PR CI JUnit | Explicit product reprojection/grid cases | IN_PROGRESS |
 | DATA-007 | P0 | Bounded window and halo processing | src/lineament_core/science/hillshade.py | tests/science/test_hillshade.py::test_analytic_oracle_and_tile_equivalence | Previous Push/PR CI JUnit | 20k × 20k performance/peak RAM | IN_PROGRESS |

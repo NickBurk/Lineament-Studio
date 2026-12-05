@@ -1,17 +1,20 @@
 """A geological map retains its colors and registration in the project view."""
 
+import json
 from pathlib import Path
 
 import numpy as np
 import pytest
 import rasterio
-from PySide6.QtCore import QCoreApplication, QEvent, QRectF
+from PySide6.QtCore import QCoreApplication, QEvent, QRectF, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog
 from rasterio.enums import ColorInterp
 from rasterio.transform import Affine
+from rasterio.warp import transform
 
 from lineament_core.infrastructure.data.project import Project
+from lineament_core.infrastructure.gis.geological_faults import read_fault_traces
 from lineament_core.infrastructure.gis.geological_raster import (
     inspect_geological_raster,
 )
@@ -142,6 +145,44 @@ def test_desktop_attaches_external_map_without_changing_project(tmp_path, monkey
         )
         assert controller.map._layers[1].kind == "geology_raster"
         assert controller.map._items[1].opacity() == 0.55
+        faults = tmp_path / "разломы.geojson"
+        coordinates = [
+            TRANSFORM @ (2, 2),
+            TRANSFORM @ (4, 3),
+            TRANSFORM @ (6, 5),
+        ]
+        x, y = zip(*coordinates, strict=True)
+        lon, lat = transform("EPSG:32633", "EPSG:4326", x, y)
+        _write_faults(
+            faults,
+            {
+                "type": "MultiLineString",
+                "coordinates": [list(zip(lon, lat, strict=True))],
+            },
+        )
+        monkeypatch.setattr(
+            QFileDialog, "getOpenFileName", lambda *_, **__: (str(faults), "")
+        )
+        window.actions["geology_raster"].trigger()
+        _wait(window)
+        assert window.layers.topLevelItemCount() == 3
+        assert (
+            window.layers.topLevelItem(2).text(0)
+            == "Геологические разломы: разломы.geojson"
+        )
+        assert controller.map._layers[2].kind == "geology_faults"
+        for _ in range(250):
+            if not controller.map._items[2].path().isEmpty():
+                break
+            QTest.qWait(20)
+        rendered = controller.map._items[2].path()
+        ends = [
+            (rendered.elementAt(i).x, rendered.elementAt(i).y)
+            for i in range(rendered.elementCount())
+        ]
+        np.testing.assert_allclose(ends, [(2, 2), (4, 3), (4, 3), (6, 5)], atol=1e-6)
+        window.layers.topLevelItem(2).setCheckState(0, Qt.CheckState.Unchecked)
+        assert not controller.map._items[2].isVisible()
         assert (root / "project.lspx").read_bytes() == original
     finally:
         controller.shutdown()
@@ -261,3 +302,48 @@ def test_rgba_geology_combines_alpha_internal_mask_and_nodata(tmp_path):
     pixels = np.frombuffer(raw, dtype="uint8").reshape(height, width, 4)
     assert pixels[0, 0].tolist() == [220, 30, 14, 160]
     assert (pixels[(1, 2, 3, 7), (1, 2, 3, 7)] == 0).all()
+
+
+def _write_faults(path, geometry, **members):
+    path.write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {"type": "Feature", "geometry": geometry, "properties": {}}
+                ],
+                **members,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+@pytest.mark.parametrize(
+    ("geometry", "members", "message"),
+    [
+        ({"type": "Point", "coordinates": [15, 50]}, {}, "must contain lines"),
+        (
+            {"type": "LineString", "coordinates": [[15, 50], [500000, 5500000]]},
+            {},
+            "position",
+        ),
+        (
+            {"type": "LineString", "coordinates": [[179, 50], [-179, 50]]},
+            {},
+            "antimeridian",
+        ),
+        (
+            {"type": "LineString", "coordinates": [[15, 50], [16, 51]]},
+            {"crs": {}},
+            "RFC 7946",
+        ),
+    ],
+)
+def test_fault_adapter_rejects_unsupported_geometry_or_crs(
+    tmp_path, geometry, members, message
+):
+    path = tmp_path / "faults.geojson"
+    _write_faults(path, geometry, **members)
+    with pytest.raises(ValueError, match=message):
+        read_fault_traces(path)

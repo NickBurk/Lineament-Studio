@@ -20,6 +20,10 @@ from rasterio.vrt import WarpedVRT
 from rasterio.warp import transform as transform_points
 from rasterio.windows import Window
 
+from lineament_core.infrastructure.gis.geological_faults import (
+    CRS as FAULT_CRS,
+    read_fault_traces,
+)
 from lineament_core.infrastructure.gis.geological_raster import render_geological_raster
 from lineament_core.infrastructure.gis.vector import read_candidate_lines
 from lineament_core.science.detection import DETECTORS
@@ -49,6 +53,27 @@ def _grid_from_metadata(metadata):
         metadata["width"],
         metadata["height"],
     )
+
+
+def _aligned_line_points(layer, crs, transform):
+    if layer.kind == "geology_faults":
+        _, traces = read_fault_traces(layer.path)
+        source_crs = FAULT_CRS
+    else:
+        source_crs, candidates = read_candidate_lines(layer.path)
+        traces = (geometry for geometry, _, _ in candidates)
+    points = [point for trace in traces for point in trace]
+    if not points:
+        return points
+    x, y = zip(*points, strict=True)
+    if rasterio.crs.CRS.from_user_input(source_crs) != crs:
+        with rasterio.Env(PROJ_NETWORK="OFF"):
+            x, y = transform_points(source_crs, crs, x, y)
+    inverse = ~transform
+    aligned = [inverse @ point for point in zip(x, y, strict=True)]
+    if not np.isfinite(aligned).all():
+        raise ValueError("Vector traces cannot be aligned to the project grid")
+    return aligned
 
 
 def _render(layers, grid, rect, pixels):
@@ -82,17 +107,11 @@ def _render(layers, grid, rect, pixels):
             except (OSError, ValueError, rasterio.errors.RasterioError) as error:
                 output.append(error)
             continue
-        if layer.kind in DETECTORS:
-            source_crs, segments = read_candidate_lines(layer.path)
-            points = [point for geometry, _, _ in segments for point in geometry]
-            if points:
-                x, y = zip(*points, strict=True)
-                if rasterio.crs.CRS.from_wkt(source_crs) != crs:
-                    with rasterio.Env(PROJ_NETWORK="OFF"):
-                        x, y = transform_points(source_crs, crs, x, y)
-                inverse = ~transform
-                points = [inverse @ point for point in zip(x, y, strict=True)]
-            output.append(points)
+        if layer.kind in DETECTORS or layer.kind == "geology_faults":
+            try:
+                output.append(_aligned_line_points(layer, crs, transform))
+            except (OSError, ValueError, rasterio.errors.RasterioError) as error:
+                output.append(error)
             continue
         with rasterio.open(layer.path) as source:
             if source.crs is None:
@@ -188,9 +207,13 @@ class MapCanvas(QGraphicsView):
         self.scene().clear()
         self._items = []
         for layer in layers:
-            if layer.kind in DETECTORS:
+            if layer.kind in DETECTORS or layer.kind == "geology_faults":
                 item = QGraphicsPathItem()
-                pen = QPen(Qt.GlobalColor.yellow)
+                pen = QPen(
+                    Qt.GlobalColor.magenta
+                    if layer.kind == "geology_faults"
+                    else Qt.GlobalColor.yellow
+                )
                 pen.setCosmetic(True)
                 pen.setWidth(2)
                 item.setPen(pen)
@@ -268,7 +291,10 @@ class MapCanvas(QGraphicsView):
             return
         for item, layer, preview in zip(self._items, self._layers, result, strict=True):
             if isinstance(preview, Exception):
-                item.setPixmap(QPixmap())
+                if isinstance(item, QGraphicsPathItem):
+                    item.setPath(QPainterPath())
+                else:
+                    item.setPixmap(QPixmap())
                 item.setVisible(False)
                 self.preview_error.emit(str(preview))
                 continue
