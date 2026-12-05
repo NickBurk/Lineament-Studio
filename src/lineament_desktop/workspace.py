@@ -34,6 +34,27 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "rank_profile_editor": "Edit ranking profile",
+        "rank_title": "Profile title",
+        "rank_load": "Open a prior revision",
+        "rank_new_revision": "New profile, revision 1",
+        "rank_edit_revision": "Profile {id}, new revision {revision}",
+        "rank_feature": "Feature",
+        "rank_direction": "Direction",
+        "rank_weight": "Weight",
+        "rank_normalization": "Normalization",
+        "rank_min": "Fixed lower bound",
+        "rank_max": "Fixed upper bound",
+        "rank_length_m": "Length (m)",
+        "rank_straightness": "Straightness",
+        "rank_deflection_deg": "Deflection (°)",
+        "rank_deflection_deg_per_m": "Deflection per metre",
+        "rank_benefit": "Benefit",
+        "rank_cost": "Cost",
+        "rank_cohort": "Cohort",
+        "rank_fixed": "Fixed",
+        "rank_middle_threshold": "Middle class threshold",
+        "rank_high_threshold": "High class threshold",
         "standard_ensemble": "Run standard Ensemble",
         "standard_distance_required": "Enter a positive matching tolerance in metres.",
         "standard_estimate": "24 runs: 8 azimuths and scales 1×/2×/4× at 45°. Source window {width}×{height}. Working budget: {memory} MiB RAM and up to {disk} MiB temporary disk. Duration estimate unavailable.",
@@ -152,6 +173,27 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "rank_profile_editor": "Редактор профиля ранжирования",
+        "rank_title": "Название профиля",
+        "rank_load": "Открыть предыдущую ревизию",
+        "rank_new_revision": "Новый профиль, ревизия 1",
+        "rank_edit_revision": "Профиль {id}, новая ревизия {revision}",
+        "rank_feature": "Признак",
+        "rank_direction": "Направление",
+        "rank_weight": "Вес",
+        "rank_normalization": "Нормализация",
+        "rank_min": "Нижняя граница",
+        "rank_max": "Верхняя граница",
+        "rank_length_m": "Длина (м)",
+        "rank_straightness": "Прямолинейность",
+        "rank_deflection_deg": "Отклонение (°)",
+        "rank_deflection_deg_per_m": "Отклонение на метр",
+        "rank_benefit": "Больше — лучше",
+        "rank_cost": "Меньше — лучше",
+        "rank_cohort": "По выборке",
+        "rank_fixed": "Фиксированная",
+        "rank_middle_threshold": "Порог среднего класса",
+        "rank_high_threshold": "Порог высокого класса",
         "standard_ensemble": "Запустить стандартный Ensemble",
         "standard_distance_required": "Укажите положительный допуск сопоставления в метрах.",
         "standard_estimate": "24 прогона: 8 азимутов и масштабы 1×/2×/4× при 45°. Окно {width}×{height}. Рабочий бюджет: {memory} МиБ памяти и до {disk} МиБ временного диска. Оценка времени пока недоступна.",
@@ -301,6 +343,7 @@ class ProjectWindow(QMainWindow):
     nodes_requested = Signal()
     density_requested = Signal()
     custom_rank_requested = Signal()
+    rank_profile_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
     consensus_requested = Signal()
@@ -333,6 +376,7 @@ class ProjectWindow(QMainWindow):
             ("nodes", self.nodes_requested),
             ("density", self.density_requested),
             ("custom_rank", self.custom_rank_requested),
+            ("rank_profile_editor", self.rank_profile_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
             ("consensus_preview", self.consensus_requested),
@@ -617,6 +661,7 @@ class ProjectWindow(QMainWindow):
         self.actions["density"].setEnabled(ready and self.ensemble_available)
         self.density_radius.setEnabled(ready and self.ensemble_available)
         self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
+        self.actions["rank_profile_editor"].setEnabled(ready)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
