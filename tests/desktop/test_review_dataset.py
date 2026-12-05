@@ -219,6 +219,7 @@ def test_switch_to_existing_snapshot_discards_new_attribution(tmp_path, monkeypa
     app = QApplication.instance() or QApplication([])
     window = ProjectWindow("en")
     prior = tmp_path / "existing.json"
+    window.set_review_candidate(7)
 
     def switch(dialog):
         title = dialog.findChild(QLineEdit, "reviewTitle")
@@ -233,6 +234,7 @@ def test_switch_to_existing_snapshot_discards_new_attribution(tmp_path, monkeypa
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(prior), ""))
     entry = review_entry(window)
     assert entry.previous == prior
+    assert entry.candidate_id == 7
     assert (entry.title, entry.reviewer_id) == ("", "")
     window.close()
     window.deleteLater()

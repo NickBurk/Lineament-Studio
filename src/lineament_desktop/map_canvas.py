@@ -120,6 +120,7 @@ class MapCanvas(QGraphicsView):
     """Pan/zoom view that closes every raster handle after each bounded read."""
 
     preview_error = Signal(str)
+    candidate_selected = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -130,6 +131,10 @@ class MapCanvas(QGraphicsView):
         self._layers: tuple[RasterLayer, ...] = ()
         self._grid = None
         self._items: list[QGraphicsPixmapItem | QGraphicsPathItem] = []
+        self._review_paths: np.ndarray | None = None
+        self._review_layer: int | None = None
+        self._selected_fid: int | None = None
+        self._highlight = None
         self._generation = 0
         self._running = False
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="map-preview")
@@ -149,6 +154,9 @@ class MapCanvas(QGraphicsView):
         previous = self._layers[0].path if self._layers else None
         self._generation += 1
         self._layers = layers
+        self._review_paths = None
+        self.select_review_layer(None)
+        self._highlight = None
         if not layers:
             self._grid = None
             self.scene().clear()
@@ -185,7 +193,42 @@ class MapCanvas(QGraphicsView):
             item.setZValue(len(self._items))
             self.scene().addItem(item)
             self._items.append(item)
+        self._highlight = QGraphicsPathItem()
+        pen = QPen(Qt.GlobalColor.cyan)
+        pen.setCosmetic(True)
+        pen.setWidth(4)
+        self._highlight.setPen(pen)
+        self._highlight.setZValue(len(self._items))
+        self.scene().addItem(self._highlight)
         self.refresh()
+
+    def select_review_layer(self, index: int | None):
+        if self._review_layer != index:
+            self._review_layer = index
+            self._review_paths = None
+            self._set_candidate(None)
+            if index is not None:
+                self.refresh()
+
+    def _set_candidate(self, fid: int | None):
+        self._selected_fid = fid
+        self._draw_highlight()
+        self.candidate_selected.emit(fid)
+
+    def _draw_highlight(self):
+        if self._highlight is None:
+            return
+        path = QPainterPath()
+        paths = self._review_paths
+        if (
+            self._selected_fid is not None
+            and paths is not None
+            and self._selected_fid <= len(paths)
+        ):
+            start, end = paths[self._selected_fid - 1]
+            path.moveTo(*start)
+            path.lineTo(*end)
+        self._highlight.setPath(path)
 
     def set_visible(self, index: int, visible: bool):
         layer = self._layers[index]
@@ -195,6 +238,8 @@ class MapCanvas(QGraphicsView):
             + self._layers[index + 1 :]
         )
         self._items[index].setVisible(visible)
+        if not visible and index == self._review_layer:
+            self._set_candidate(None)
         if visible:
             self.refresh()
 
@@ -242,6 +287,8 @@ class MapCanvas(QGraphicsView):
             self.refresh()
             return
         if isinstance(result, Exception):
+            self._review_paths = None
+            self._set_candidate(None)
             for item in self._items:
                 if isinstance(item, QGraphicsPathItem):
                     item.setPath(QPainterPath())
@@ -251,14 +298,20 @@ class MapCanvas(QGraphicsView):
             return
         if result is None:
             return
-        for item, layer, preview in zip(self._items, self._layers, result, strict=True):
+        for index, (item, layer, preview) in enumerate(
+            zip(self._items, self._layers, result, strict=True)
+        ):
             if preview is None:
                 item.setVisible(False)
                 continue
             item.setVisible(layer.visible)
             if isinstance(item, QGraphicsPathItem):
                 path = QPainterPath()
-                for start, end in zip(preview[::2], preview[1::2], strict=True):
+                segments = np.asarray(preview, dtype="float64").reshape((-1, 2, 2))
+                if index == self._review_layer:
+                    segments.setflags(write=False)
+                    self._review_paths = segments
+                for start, end in segments:
                     path.moveTo(*start)
                     path.lineTo(*end)
                 item.setPath(path)
@@ -276,6 +329,45 @@ class MapCanvas(QGraphicsView):
                     window.row_off,
                 )
             )
+
+        self._draw_highlight()
+
+    def mousePressEvent(self, event):
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and event.modifiers() == Qt.KeyboardModifier.ShiftModifier
+            and self._review_layer is not None
+        ):
+            self._pick_candidate(event.position().toPoint())
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def _pick_candidate(self, point):
+        index = self._review_layer
+        paths = self._review_paths
+        if paths is None or not len(paths) or not self._layers[index].visible:
+            return
+        scene = self.mapToScene(point)
+        starts, ends = paths[:, 0], paths[:, 1]
+        vectors = ends - starts
+        offsets = np.array([scene.x(), scene.y()]) - starts
+        squared_lengths = np.einsum("ij,ij->i", vectors, vectors)
+        proportions = np.divide(
+            np.einsum("ij,ij->i", offsets, vectors),
+            squared_lengths,
+            out=np.zeros_like(squared_lengths),
+            where=squared_lengths > 0,
+        )
+        residuals = offsets - np.clip(proportions, 0, 1)[:, None] * vectors
+        squared_distances = np.einsum("ij,ij->i", residuals, residuals)
+        squared_distances[~np.isfinite(squared_distances)] = np.inf
+        nearest = int(squared_distances.argmin())
+        radius = 7 / self.viewportTransform().m11()
+        # The candidate reader checks that GeoPackage FIDs are contiguous from 1.
+        self._set_candidate(
+            nearest + 1 if squared_distances[nearest] <= radius**2 else None
+        )
 
     def wheelEvent(self, event):
         self.scale(
