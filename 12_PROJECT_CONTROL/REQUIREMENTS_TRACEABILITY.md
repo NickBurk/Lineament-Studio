@@ -51,7 +51,7 @@ Implementation/test evidence заполняются только по факти
 | STR-001 | STRUCTURAL_ANALYSIS | structural | P0 | geometry/circular/density tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | STR-002 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | STR-003 | STRUCTURAL_ANALYSIS | structural | P1 | bounded projected physical density via Worker and Desktop; exact integration CI [47488684905](https://github.com/NickBurk/Lineament-Studio/actions/runs/47488684905) | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | bounded geometric node/intersection analysis; exact merge [CI pending](https://github.com/NickBurk/Lineament-Studio/actions/runs/47489731565) | `IN_PROGRESS` |
+| STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | bounded geometric node/intersection analysis; exact integration CI [47489731565](https://github.com/NickBurk/Lineament-Studio/actions/runs/47489731565) | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | RANK-002 | RANKING_SYSTEM | ranking | P1 | versioned user-defined weighted profile; exact integration CI [47423156913](https://github.com/NickBurk/Lineament-Studio/actions/runs/47423156913) | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | RANK-003 | RANKING_SYSTEM | ranking | P1 | profile/geological separation | `IN_PROGRESS` |
