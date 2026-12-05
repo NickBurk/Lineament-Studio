@@ -1,7 +1,9 @@
 import hashlib
 import importlib.util
 import json
+from importlib.metadata import PathDistribution
 from pathlib import Path
+from runpy import run_path
 from zipfile import ZipFile
 
 import pytest
@@ -27,7 +29,7 @@ def candidate(tmp_path):
     return base, lock
 
 
-def _package(candidate, destination):
+def _package(candidate, destination, *, versions=None):
     base, lock = candidate
     return portable.create_portable(
         base,
@@ -39,6 +41,7 @@ def _package(candidate, destination):
         lockfile=lock,
         commit="1234567890abcdef" * 2 + "12345678",
         version="0.1.0",
+        native_versions=versions,
     )
 
 
@@ -60,7 +63,23 @@ def test_portable_archives_have_stable_bytes_and_verifiable_checksums(
             )
         bom = json.loads(archive.read("LineamentStudio/SBOM.cdx.json"))
         assert bom["bomFormat"] == "CycloneDX"
-        assert {item["name"] for item in bom["components"]} == portable._REQUIRED
+        assert {
+            item["name"] for item in bom["components"] if item["type"] == "library"
+        } == portable._REQUIRED
+        files = {
+            item["name"]: item for item in bom["components"] if item["type"] == "file"
+        }
+        assert set(files) == {
+            "LineamentStudio.exe",
+            "_internal/python311.dll",
+            "_internal/proj.db",
+        }
+        for name, item in files.items():
+            checksum = hashlib.sha256(
+                archive.read("LineamentStudio/" + name)
+            ).hexdigest()
+            assert item["hashes"] == [{"alg": "SHA-256", "content": checksum}]
+            assert "version" not in item
         info = json.loads(archive.read("LineamentStudio/BUILD.json"))
         assert (
             info["uv_lock_sha256"]
@@ -93,3 +112,79 @@ def test_portable_rejects_reserved_metadata_directories(candidate, tmp_path, nam
     with pytest.raises(ValueError, match="portable metadata"):
         _package(candidate, tmp_path / "conflicting")
     assert not (tmp_path / "conflicting").exists()
+
+
+def test_native_versions_are_bound_to_actual_archive_members(candidate, tmp_path):
+    versions = {
+        "LineamentStudio.exe": "",
+        "_internal/python311.dll": "3.11.9",
+        "_internal/proj.db": "",
+    }
+    target = _package(candidate, tmp_path / "known-versions", versions=versions)
+    with ZipFile(target) as archive:
+        bom = json.loads(archive.read("LineamentStudio/SBOM.cdx.json"))
+        python = next(
+            item
+            for item in bom["components"]
+            if item["name"] == "_internal/python311.dll"
+        )
+        assert python["version"] == "3.11.9"
+    del versions["_internal/proj.db"]
+    with pytest.raises(ValueError, match="does not match"):
+        _package(candidate, tmp_path / "missing-file", versions=versions)
+    assert not (tmp_path / "missing-file").exists()
+
+
+COLLECT = run_path(
+    str(Path(__file__).resolve().parents[1] / "scripts" / "collect_runtime_licenses.py")
+)["collect_notices"]
+
+
+def _wheel(tmp_path, name, evidence):
+    root = tmp_path / "site"
+    info = root / f"{name}-1.0.dist-info"
+    notices = info / "licenses"
+    notices.mkdir(parents=True)
+    (info / "METADATA").write_text(
+        f"Name: {name}\nVersion: 1.0\nLicense-File: ATTRIBUTION\n",
+        encoding="utf-8",
+    )
+    (notices / "ATTRIBUTION").write_bytes(evidence)
+    (info / "RECORD").write_text(
+        f"{info.name}/licenses/ATTRIBUTION,,\n../LICENSE-OUTSIDE.txt,,\n",
+        encoding="utf-8",
+    )
+    return PathDistribution(info)
+
+
+def test_portable_embeds_exact_wheel_notices_and_checksums(candidate, tmp_path):
+    base, _ = candidate
+    evidence = "Example licence attribution.\n".encode()
+    cpython = tmp_path / "LICENSE.txt"
+    cpython.write_bytes(b"Python notice\n")
+    folder = base / "THIRD_PARTY_NOTICES"
+    COLLECT(
+        {"sample": _wheel(tmp_path, "sample", evidence)}, folder, python_license=cpython
+    )
+    archive_path = _package(candidate, tmp_path / "package")
+    with ZipFile(archive_path) as archive:
+        prefix = "LineamentStudio/THIRD_PARTY_NOTICES/"
+        index = json.loads(archive.read(prefix + "NOTICE_INDEX.json"))
+        assert index["components_without_notice_documents"] == []
+        assert len(index["packaged_files"]) == 2
+        for row in index["packaged_files"]:
+            original = (
+                cpython.read_bytes() if row["component"] == "cpython" else evidence
+            )
+            actual = archive.read(prefix + row["path"])
+            assert actual == original
+            assert row["sha256"] == hashlib.sha256(actual).hexdigest()
+
+
+def test_runtime_notices_reject_binary_payload(tmp_path):
+    with pytest.raises(ValueError, match="notice document"):
+        COLLECT(
+            {"fixture": _wheel(tmp_path, "fixture", b"MZ\0fixture")},
+            tmp_path / "notices",
+            python_license=tmp_path / "missing",
+        )
