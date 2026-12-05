@@ -35,6 +35,7 @@ from lineament_core.science.detection import (
     SCALE_DESCRIPTOR,
     export_project_detection,
 )
+from lineament_core.science.density import export_project_density
 from lineament_core.science.statistics import export_project_statistics
 from lineament_core.science.support_map import export_project_support
 from lineament_core.science.ensemble import export_project_ensemble
@@ -113,6 +114,7 @@ class ProjectController(QObject):
         window.standard_ensemble_requested.connect(self._standard_ensemble_dialog)
         window.support_requested.connect(self._support_dialog)
         window.statistics_requested.connect(self._statistics_dialog)
+        window.density_requested.connect(self._density_dialog)
         window.custom_rank_requested.connect(self._custom_rank_dialog)
         window.review_requested.connect(self._review_dialog)
         window.dataset_requested.connect(self._dataset_dialog)
@@ -161,7 +163,7 @@ class ProjectController(QObject):
             )
             self.window.show_problem(str(result))
             return
-        if kind in {"export", "ensemble", "support", "statistics"}:
+        if kind in {"export", "ensemble", "support", "statistics", "density"}:
             return
         self.root = root
         self.snapshot = result
@@ -546,6 +548,43 @@ class ProjectController(QObject):
             staging, _, _ = self._consensus_preview
             self._consensus_preview = None
             staging.cleanup()
+
+    def export_density(self, destination):
+        if (
+            not self.window.ensemble_available
+            or self.window._busy
+            or self._process is not None
+        ):
+            raise ValueError(self.window.text["density"])
+        radius = self.window.density_radius.value()
+        if radius <= 0:
+            raise ValueError(self.window.text["density_required"])
+        self.window.show_busy(self.window.text["density"])
+        self._operation_context = ("density", self.root)
+        self._future = self._pool.submit(
+            export_project_density,
+            self.root,
+            self.window.dem.currentData(),
+            destination,
+            radius_m=radius,
+        )
+        self._poll.start()
+
+    def _density_dialog(self):
+        if self.window.density_radius.value() <= 0:
+            self.window.show_problem(self.window.text["density_required"])
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["density"],
+            "",
+            "ZIP (*.zip)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_density(
+                path if path.lower().endswith(".zip") else path + ".zip"
+            )
 
     def _layer_changed(self, item, column):
         index = self.window.layers.indexOfTopLevelItem(item)

@@ -61,3 +61,30 @@ preserves run and source evidence and reports per-segment geometry/rank
 as CSV and rose-bin counts, lengths and axial summary as JSON. This cohort
 includes repeated detections. Density, potential nodes and visual rose
 rendering remain separate requirements.
+
+## Bounded physical density profile
+
+Proposed local disk kernel. Use the same projected affine analysis grid and
+explicit radius R in metres. At each valid pixel centre, intersect each
+finite candidate segment with the physical disk. The length product is
+the sum of clipped lengths in metres divided by πR², in m/m². The count
+product counts segments with positive clipped length divided by πR², in
+1/m². Tangency contributes zero to both. Treat radial or intersection-length
+differences within 16 Float64 epsilons of the maximum input coordinate
+magnitude (including affine coverage) as contact without positive
+length. Reject a radius below that precision. Preserve candidate provenance
+and note that the selected cohort can contain overlapping detections
+from different algorithms. Do not silently deduplicate them.
+
+The source footprint is the half-open pixel-cell coverage rectangle
+measured at pixel edges in raster coordinates. Use full inverse affine row
+norms for projected margins. A valid centre with its entire disk observed
+has zero density if no segment intersects it. A centre with any unobserved
+disk support is masked, including outer coverage collars. An internal DEM
+NoData or nonfinite cell rejects the whole input in this development
+profile. Use an opt-in Desktop
+archive with both Float32 GeoTIFFs, native CRS/affine, an internal mask
+and metadata with observed coverage, kernel, radius, resolution and
+eligible runs. Reject an unbounded line/grid workload. Test analytic
+single/crossing segments, tangency, empty candidates, NoData at coverage
+edges, equivalent metres and feet, rotated/sheared affine and resolution.
