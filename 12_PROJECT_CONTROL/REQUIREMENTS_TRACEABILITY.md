@@ -64,7 +64,7 @@ Implementation/test evidence заполняются только по факти
 | DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot; full Dataset Builder UI pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| ML-001 | ML_ENGINE | ml | P1 | train/evaluate/version | `IN_PROGRESS` |
+| ML-001 | ML_ENGINE | ml | P1 | Random Forest merged with candidate CI and Windows bundle, exact merge CI and remaining methods still pending | `IN_PROGRESS` |
 | ML-002 | ML_ENGINE | ml | P1 | train/evaluate/version | `IN_PROGRESS` |
 | UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility | `IN_PROGRESS` |
 | UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |

@@ -69,3 +69,32 @@ Comparison reports status agreement separately from geometry; consensus
 requires explicit confirmed decisions and a separate derived set. Geological
 Order and class dictionary choices remain under their existing requirements
 and OQ-35. Detached exports do not authorize a new Project format.
+
+## CCR-009 — supported native libraries in the Windows release bundle
+
+Status: proposed for architecture review. Source: NFR-SEC-001, OQ-03,
+ADR-0004 and Windows release acceptance.
+
+Windows candidate `2a0881b8f833a5d600a691ac4f2a323a486e2241` contains
+OpenSSL 3.4.1 in the Rasterio 1.4.4 wheel and 3.6.2 in Pyogrio 0.13.0.
+Both branches stopped receiving public security fixes on 1 November 2026.
+The inventory also found other OpenSSL copies. A Python package advisory
+scan covers a different layer, and CPython patch 3.11.18 does not replace
+wheel-owned DLLs. Rasterio 1.5+ requires Python 3.12+, so applying its
+upstream release without review would change the approved Python contract.
+
+Proposed evaluation: keep CPython 3.11 and build the existing Rasterio
+and Pyogrio versions against an audited Windows GIS dependency set on a
+supported TLS branch. Pin source versions, reviewed build recipes, toolchain,
+licences, checksums and runtime data. Test GDAL and PROJ provenance and
+actual DLL resolution for both import orders. Include GeoTIFF and
+GeoPackage round trips, native masks and reprojection checks, offline
+Worker and Desktop workflows, PyInstaller, Portable ZIP, Installer and
+clean Windows 10. Run the existing independent scientific checks on the
+new GIS build before adopting it. A Python 3.12+ migration would require
+separate compatibility evidence and approval. The development profile
+remains usable for integration while release acceptance is open.
+
+- [Exact Windows inventory](https://github.com/NickBurk/Lineament-Studio/actions/runs/47552590807/artifacts/15946813962)
+- [OpenSSL support notice](https://mirror.openssl-library.org/post/2026-11-01-eol34-36/)
+- [Rasterio build and compatibility requirements](https://rasterio.readthedocs.io/en/latest/installation.html)

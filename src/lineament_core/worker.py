@@ -19,6 +19,7 @@ from .infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     STANDARD_ENSEMBLE,
+    TRAIN_FOREST,
 )
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
@@ -213,6 +214,7 @@ def serve(
     *,
     exchange_target=None,
     review_snapshot=None,
+    dataset_archive=None,
     consensus_sources=(),
 ) -> ExitCode:
     """Consume one job and cooperative cancellation records from binary streams."""
@@ -228,6 +230,7 @@ def serve(
             if (
                 exchange_target is not None
                 or review_snapshot is not None
+                or dataset_archive is not None
                 or consensus_sources
             ):
                 return ExitCode.INVALID_REQUEST
@@ -235,6 +238,8 @@ def serve(
         else:
             if (
                 exchange_target is None
+                or ((exchange is TRAIN_FOREST) != (dataset_archive is not None))
+                or (exchange is TRAIN_FOREST and review_snapshot is None)
                 or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
                 or bool(consensus_sources) != (exchange in CONSENSUS)
                 or (exchange in CONSENSUS and review_snapshot is not None)
@@ -248,6 +253,8 @@ def serve(
             if review_snapshot is not None:
                 review_snapshot = external(str(review_snapshot))
             consensus_sources = tuple(external(str(path)) for path in consensus_sources)
+            if dataset_archive is not None:
+                dataset_archive = external(str(dataset_archive))
             registry = AlgorithmRegistry()
             registry.register(exchange)
             parameters = dict(registry.validate(job))
@@ -366,6 +373,20 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is TRAIN_FOREST:
+            from .infrastructure.data.ml_dataset import export_trained_forest
+
+            export_trained_forest(
+                project,
+                dataset_archive,
+                review_snapshot,
+                exchange_target,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "forest_model")
         elif exchange is STANDARD_ENSEMBLE:
             from .science.ensemble_standard import export_standard_ensemble
 
@@ -470,6 +491,7 @@ def main() -> int:
     parser.add_argument("--probe", action="store_true")
     parser.add_argument("--exchange-target", type=Path)
     parser.add_argument("--review-snapshot", type=Path)
+    parser.add_argument("--dataset-archive", type=Path)
     parser.add_argument("--consensus-source", type=Path, action="append", default=[])
     args = parser.parse_args()
     if args.probe:
@@ -483,6 +505,7 @@ def main() -> int:
         sys.stdout.buffer,
         exchange_target=args.exchange_target,
         review_snapshot=args.review_snapshot,
+        dataset_archive=args.dataset_archive,
         consensus_sources=args.consensus_source,
     )
 
