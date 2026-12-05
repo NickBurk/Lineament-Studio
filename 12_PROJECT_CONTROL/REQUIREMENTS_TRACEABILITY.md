@@ -64,7 +64,7 @@ Implementation/test evidence заполняются только по факти
 | UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
 | UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
 | BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | batch integration |
-| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | partial: isolated SINGLE/Hillshade/24-configuration Ensemble Processing, native GeoPackage/GeoTIFF and clean-profile Linux QGIS 3.40.6; Windows QGIS, Modeler and Batch pending |
+| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | partial: isolated SINGLE/Hillshade/24-configuration Ensemble Processing, native GeoPackage/GeoTIFF and clean-profile Linux QGIS 3.40.6 including saved Hillshade Modeler and two-row Batch; Windows QGIS and distributed installation pending |
 | GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test |
 | EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip |
 | REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | Report fixture |

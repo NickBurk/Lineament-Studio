@@ -48,6 +48,9 @@ algorithms. The original SINGLE arguments remain compatible.
 
 `scripts/smoke_qgis_adapter.py` exercises provider enablement, help, version
 handshake, and all three algorithms with a clean Linux QGIS 3.40.6 profile.
-Windows QGIS LTR, Modeler, Batch and distribution installation still need
-acceptance evidence under OQ-02. For Windows testing, pass the target standalone
-bundle with `--runtime`.
+Add `--qgis-python /usr/bin/python3 --qgis-prefix /usr` on that installation
+to run a saved/reopened Hillshade model and two rows through the QGIS Batch
+Processing dialog. Both outputs must be published before the batch test ends.
+Windows QGIS LTR and distribution installation still need acceptance evidence
+under OQ-02. For Windows testing, pass the target standalone bundle with
+`--runtime` and use the Python environment of the target QGIS installation.

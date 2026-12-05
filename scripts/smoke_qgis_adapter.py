@@ -23,9 +23,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--qgis-process", default=shutil.which("qgis_process"))
     parser.add_argument("--runtime", type=Path)
+    parser.add_argument("--qgis-python", type=Path)
+    parser.add_argument("--qgis-prefix", type=Path)
     args = parser.parse_args()
     if not args.qgis_process:
         parser.error("Provide the native qgis_process executable")
+    if bool(args.qgis_python) != bool(args.qgis_prefix):
+        parser.error("Provide --qgis-python and --qgis-prefix together")
     checkout = Path(__file__).resolve().parents[1]
     with TemporaryDirectory(prefix="lineament-clean-qgis-") as temp:
         scratch = Path(temp)
@@ -123,6 +127,25 @@ def main():
         assert metadata["eligible_runs"] == 24
         assert info["features"] > 0
         print("QGIS Processing SINGLE, Hillshade and Ensemble passed.")
+
+        if args.qgis_python:
+            subprocess.run(
+                [
+                    str(args.qgis_python),
+                    str(checkout / "scripts" / "smoke_qgis_model_batch.py"),
+                    "--prefix",
+                    str(args.qgis_prefix),
+                    "--dem",
+                    str(source),
+                    "--runtime",
+                    str(runtime.absolute()),
+                    "--scratch",
+                    str(scratch),
+                ],
+                env=env,
+                check=True,
+                timeout=60,
+            )
 
 
 if __name__ == "__main__":
