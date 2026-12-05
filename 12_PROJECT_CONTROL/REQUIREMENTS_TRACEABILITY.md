@@ -9,7 +9,7 @@ Implementation/test evidence заполняются только по факти
 | PROJ-001 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E |
 | PROJ-002 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E |
 | PROJ-003 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
-| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
+| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | IN_PROGRESS: Desktop Locate/Relink for Reference, bound confirmation and preserved history; integration acceptance pending |
 | PROJ-008 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
 | PROJ-005 | DATA_MODEL | catalog.jobs/events | P1 | журнал эксперимента и событий, сохранение связей |
 | PROJ-006 | METADATA_SCHEMA | project manifest | P0 | Project manifest schema |

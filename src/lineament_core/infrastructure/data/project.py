@@ -113,6 +113,15 @@ def _validate_result_file(path, provenance):
         raise ProjectError("Published vector differs from provenance")
 
 
+class RelinkConfirmationRequired(ProjectError):
+    """The inspected replacement differs from the declared source version."""
+
+    def __init__(self, candidate_checksum, source_version_id):
+        super().__init__("Relink checksum differs and requires confirmation")
+        self.candidate_checksum = candidate_checksum
+        self.source_version_id = source_version_id
+
+
 class Project:
     """Each operation acquires the same project lock and verifies current state."""
 
@@ -669,12 +678,26 @@ class Project:
                 digest,
             ) else "available"
 
-    def relink(self, key, path, inspect=inspect_dem, *, accept_changed=False):
+    def relink(
+        self,
+        key,
+        path,
+        inspect=inspect_dem,
+        *,
+        accept_changed=False,
+        expected_checksum=None,
+        expected_source_version=None,
+    ):
         path = external(str(Path(path).absolute()))
         with self._access() as (db, before, project):
             asset = next((a for a in project["assets"] if a["asset_id"] == key), None)
             if asset is None or asset["storage_mode"] != "reference":
                 raise ProjectError("Only external references can be relinked")
+            if (
+                expected_source_version is not None
+                and asset["source_version_id"] != expected_source_version
+            ):
+                raise ProjectError("Project source version changed after confirmation")
             require_self_contained(path)
             digest = checksum(path)
             metadata = inspect(path)
@@ -683,8 +706,10 @@ class Project:
                 raise SidecarError("A self-contained GeoTIFF is required")
             if checksum(path) != digest:
                 raise ProjectError("Candidate changed during inspection")
+            if expected_checksum is not None and digest != expected_checksum:
+                raise ProjectError("Replacement bytes changed after confirmation")
             if digest != asset["checksum"] and not accept_changed:
-                raise ProjectError("Relink checksum differs and requires confirmation")
+                raise RelinkConfirmationRequired(digest, asset["source_version_id"])
             version = (
                 asset["source_version_id"]
                 if digest == asset["checksum"]
