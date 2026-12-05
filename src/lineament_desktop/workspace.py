@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 
 from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle, JobState
+from lineament_core.science.detection import DETECTORS
 
 _TEXT = {
     "en": {
@@ -131,7 +132,13 @@ _TEXT = {
         "log_hough": "LoG/Hough candidate lines",
         "lsd": "LSD candidate lines",
         "edlines": "EDLines candidate lines",
-        "detection_limit": "Detection preview requires a DEM of at most one million pixels.",
+        "detection_limit": "Select an in-bounds detection window of at most one million pixels.",
+        "detection_window": "Run detection window",
+        "detection_coordinates": "Pixel coordinates are zero-based at scale {factor}×.",
+        "detection_column": "Starting column",
+        "detection_row": "Starting row",
+        "detection_width": "Width (pixels)",
+        "detection_height": "Height (pixels)",
         "multidirectional_hillshade": "Multidirectional Hillshade",
         "method": "Method",
         "azimuth": "Azimuth",
@@ -249,7 +256,13 @@ _TEXT = {
         "support_full": "Включить направленную и морфометрическую поддержку",
         "support_required": "Укажите положительные сигму и отсечку поддержки в метрах.",
         "ensemble_distance": "Дистанция сопоставления ансамбля (м)",
-        "detection_limit": "Для выделения линий нужна ЦМР размером до миллиона пикселей.",
+        "detection_limit": "Выберите окно до миллиона пикселей внутри растра.",
+        "detection_window": "Детекция в окне",
+        "detection_coordinates": "Координаты пикселей с нуля на масштабе {factor}×.",
+        "detection_column": "Начальный столбец",
+        "detection_row": "Начальная строка",
+        "detection_width": "Ширина (пиксели)",
+        "detection_height": "Высота (пиксели)",
         "multidirectional_hillshade": "Многонаправленная отмывка",
         "method": "Метод",
         "azimuth": "Азимут",
@@ -292,6 +305,7 @@ class ProjectWindow(QMainWindow):
     import_requested = Signal()
     cancel_requested = Signal()
     run_requested = Signal()
+    detection_window_requested = Signal()
     batch_requested = Signal()
     export_requested = Signal()
     ensemble_requested = Signal()
@@ -325,6 +339,7 @@ class ProjectWindow(QMainWindow):
             ("new", self.new_requested),
             ("open", self.open_requested),
             ("import", self.import_requested),
+            ("detection_window", self.detection_window_requested),
             ("export", self.export_requested),
             ("ensemble", self.ensemble_requested),
             ("standard_ensemble", self.standard_ensemble_requested),
@@ -497,17 +512,13 @@ class ProjectWindow(QMainWindow):
             control.setEnabled(not derivative)
         self.azimuth.setEnabled(self.algorithm.currentData() == "hillshade")
         self.vertical_unit.setEnabled(derivative)
-        detection = self.algorithm.currentData() in {
-            "canny_hough",
-            "log_hough",
-            "lsd",
-            "edlines",
-        }
+        detection = self.algorithm.currentData() in DETECTORS
         self.hough_length.setEnabled(
             self.algorithm.currentData() in {"canny_hough", "log_hough"}
         )
         self.tile.setEnabled(not detection)
         self.vertical_factor.setEnabled(not detection)
+        self._update_actions()
         if detection:
             self.altitude.setEnabled(False)
             self.z_factor.setEnabled(False)
@@ -628,6 +639,12 @@ class ProjectWindow(QMainWindow):
         )
         self.actions["standard_ensemble"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
+        )
+        self.actions["detection_window"].setEnabled(
+            ready
+            and self.project is not None
+            and self.dem.count() > 0
+            and self.algorithm.currentData() in DETECTORS
         )
         self.actions["run"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
