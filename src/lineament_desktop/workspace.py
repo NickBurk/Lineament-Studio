@@ -35,6 +35,13 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 _TEXT = {
     "en": {
         "scientific_report": "Export scientific report",
+        "forest_train": "Train classical model",
+        "forest_method": "Model",
+        "train_review_forest": "Random Forest",
+        "train_review_extra_trees": "Extra Trees",
+        "train_review_gradient_boost": "Gradient Boosting",
+        "forest_dataset": "Select verified training dataset",
+        "forest_seed": "Random seed",
         "standard_ensemble": "Run standard Ensemble",
         "standard_distance_required": "Enter a positive matching tolerance in metres.",
         "standard_estimate": "24 runs: 8 azimuths and scales 1×/2×/4× at 45°. Source window {width}×{height}. Working budget: {memory} MiB RAM and up to {disk} MiB temporary disk. Duration estimate unavailable.",
@@ -154,6 +161,13 @@ _TEXT = {
     },
     "ru": {
         "scientific_report": "Экспорт научного отчёта",
+        "forest_train": "Обучить классическую модель",
+        "forest_method": "Модель",
+        "train_review_forest": "Случайный лес",
+        "train_review_extra_trees": "Extra Trees",
+        "train_review_gradient_boost": "Градиентный бустинг",
+        "forest_dataset": "Выберите проверенный обучающий архив",
+        "forest_seed": "Начальное число генератора",
         "standard_ensemble": "Запустить стандартный Ensemble",
         "standard_distance_required": "Укажите положительный допуск сопоставления в метрах.",
         "standard_estimate": "24 прогона: 8 азимутов и масштабы 1×/2×/4× при 45°. Окно {width}×{height}. Рабочий бюджет: {memory} МиБ памяти и до {disk} МиБ временного диска. Оценка времени пока недоступна.",
@@ -306,6 +320,7 @@ class ProjectWindow(QMainWindow):
     review_requested = Signal()
     dataset_requested = Signal()
     report_requested = Signal()
+    forest_requested = Signal()
     consensus_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
@@ -340,6 +355,7 @@ class ProjectWindow(QMainWindow):
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
             ("scientific_report", self.report_requested),
+            ("forest_train", self.forest_requested),
             ("consensus_preview", self.consensus_requested),
         ):
             action = QAction(self.text[key], self)
@@ -625,6 +641,7 @@ class ProjectWindow(QMainWindow):
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
         self.actions["scientific_report"].setEnabled(ready and self.ensemble_available)
+        self.actions["forest_train"].setEnabled(ready and self.project is not None)
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)

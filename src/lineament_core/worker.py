@@ -21,6 +21,7 @@ from .infrastructure.data.exchange_jobs import (
     STANDARD_ENSEMBLE,
     SCIENTIFIC_REPORTS,
     SCIENTIFIC_REPORT_PDF,
+    CLASSICAL_MODELS,
 )
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
@@ -215,6 +216,7 @@ def serve(
     *,
     exchange_target=None,
     review_snapshot=None,
+    dataset_archive=None,
     consensus_sources=(),
     pdf_writer=None,
 ) -> ExitCode:
@@ -227,10 +229,12 @@ def serve(
         if not isinstance(job, Job):
             return ExitCode.INVALID_REQUEST
         exchange = EXCHANGES.get(job.algorithm.id)
+        training_job = CLASSICAL_MODELS.get(job.algorithm.id)
         if exchange is None:
             if (
                 exchange_target is not None
                 or review_snapshot is not None
+                or dataset_archive is not None
                 or consensus_sources
             ):
                 return ExitCode.INVALID_REQUEST
@@ -240,11 +244,14 @@ def serve(
                 exchange_target is None
                 or (exchange is SCIENTIFIC_REPORT_PDF and pdf_writer is None)
                 or (exchange in SCIENTIFIC_REPORTS and review_snapshot is not None)
+                or (
+                    (exchange is DATASET_EXPORT or training_job is not None)
+                    and review_snapshot is None
+                )
+                or ((training_job is not None) != (dataset_archive is not None))
                 or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
                 or bool(consensus_sources) != (exchange in CONSENSUS)
                 or (exchange in CONSENSUS and review_snapshot is not None)
-                or exchange is DATASET_EXPORT
-                and review_snapshot is None
             ):
                 return ExitCode.INVALID_REQUEST
             exchange_target = external(str(exchange_target))
@@ -253,6 +260,8 @@ def serve(
             if review_snapshot is not None:
                 review_snapshot = external(str(review_snapshot))
             consensus_sources = tuple(external(str(path)) for path in consensus_sources)
+            if dataset_archive is not None:
+                dataset_archive = external(str(dataset_archive))
             registry = AlgorithmRegistry()
             registry.register(exchange)
             parameters = dict(registry.validate(job))
@@ -386,6 +395,21 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "scientific_report")
+        elif training_job is not None:
+            from .infrastructure.data.ml_dataset import export_trained_forest
+
+            export_trained_forest(
+                project,
+                dataset_archive,
+                review_snapshot,
+                exchange_target,
+                method=training_job[1],
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, next(iter(exchange.output_kinds)))
         elif exchange is STANDARD_ENSEMBLE:
             from .science.ensemble_standard import export_standard_ensemble
 
@@ -490,6 +514,7 @@ def main(*, pdf_writer=None) -> int:
     parser.add_argument("--probe", action="store_true")
     parser.add_argument("--exchange-target", type=Path)
     parser.add_argument("--review-snapshot", type=Path)
+    parser.add_argument("--dataset-archive", type=Path)
     parser.add_argument("--consensus-source", type=Path, action="append", default=[])
     args = parser.parse_args()
     if args.probe:
@@ -503,6 +528,7 @@ def main(*, pdf_writer=None) -> int:
         sys.stdout.buffer,
         exchange_target=args.exchange_target,
         review_snapshot=args.review_snapshot,
+        dataset_archive=args.dataset_archive,
         consensus_sources=args.consensus_source,
         pdf_writer=pdf_writer,
     )
