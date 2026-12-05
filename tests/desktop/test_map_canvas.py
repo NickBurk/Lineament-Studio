@@ -126,3 +126,32 @@ def test_canvas_visibility_opacity_and_reopen(tmp_path):
     assert canvas.sceneRect().height() == 8
     canvas.close()
     app.processEvents()
+
+
+def test_dem_preview_ignores_extreme_nodata_without_numeric_warnings(tmp_path):
+    base = tmp_path / "float64.tif"
+    nodata = -np.finfo("float64").max
+    values = np.tile([nodata, 10.0, 20.0, 30.0], (4, 1))
+    with rasterio.open(
+        base,
+        "w",
+        driver="GTiff",
+        width=4,
+        height=4,
+        count=1,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+        dtype="float64",
+        nodata=nodata,
+    ) as dataset:
+        dataset.write(values, 1)
+
+    with np.errstate(over="raise", invalid="raise"):
+        preview = _render(
+            (RasterLayer(base, "dem"),), _grid(base), QRectF(0, 0, 4, 4), (4, 4)
+        )[0]
+
+    rgba = np.frombuffer(preview[0], dtype="uint8").reshape(4, 4, 4)
+    assert rgba[:, 0, :].max() == 0
+    assert (rgba[:, 1:, 3] == 255).all()
+    assert rgba[0, 1, 0] == 0 < rgba[0, 2, 0] < rgba[0, 3, 0] == 255
