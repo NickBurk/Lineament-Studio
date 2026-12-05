@@ -88,3 +88,42 @@ and metadata with observed coverage, kernel, radius, resolution and
 eligible runs. Reject an unbounded line/grid workload. Test analytic
 single/crossing segments, tangency, empty candidates, NoData at coverage
 edges, equivalent metres and feet, rotated/sheared affine and resolution.
+
+## Bounded intersection and convergence profile
+
+Candidate for scientific review. Find finite segment intersections in the
+original projected CRS. Exclude collinear and geometrically parallel pairs
+from node evidence. Require an explicit minimum acute axial angle to reduce
+unstable intersections of nearly parallel segments. For nonintersecting
+pairs, emit a convergence point at the midpoint of the closest finite
+points only when their physical distance is within a user-provided
+tolerance. Zero convergence tolerance disables near misses. Do not extend
+segment endpoints. In two dimensions the closest points of distinct
+nonintersecting nonparallel segments include at least one endpoint.
+
+Sort pair evidence by location and immutable (result UUID, FID) identity.
+Group nearby evidence only when every pair of evidence locations is within
+the explicit merge radius, inclusive. Use the first eligible group in the
+stable order, so a sequence of close neighbours cannot merge distant
+points by transitivity. Report the first observed evidence location as
+the representative, the distinct line IDs and count, min/max acute
+intersection angles, separation and evidence type. A group with at least
+three distinct canonical endpoint pairs also has junction evidence. Collapse
+exact endpoint pair duplicates irrespective of line direction, while
+preserving all result UUID/FID references and recording candidate and
+distinct trace counts. The minimum angle is inclusive up to 1e-12°
+arithmetic tolerance. Treat parametric intersections within coordinate
+roundoff of segment endpoints as endpoint contact and do not extrapolate
+further. Convergence and complete-link distances are inclusive up to a
+physical rounding allowance of 16 Float64 epsilons times the largest
+absolute input coordinate, converted to metres. Record this allowance.
+Keep projected coordinates
+for metric analysis. A WGS84 GeoJSON export is an interchange representation.
+LSM support is absent unless explicitly available on an aligned verified
+grid. Potential geometric nodes require independent geological
+interpretation. Bound input lines, pair events and clustering work.
+
+Validate crossing and endpoint contact, collinear overlap, disjoint
+near misses, shallow-angle rejection, three-way junction, a duplicated two-trace crossing, input reversal,
+nontransitive grouping, translated projected coordinates, feet-to-metre
+equivalence and output projection. Record tolerances and generating runs.

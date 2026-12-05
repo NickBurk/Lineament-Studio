@@ -318,6 +318,22 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm, monkeyp
             assert report["count"] == 1
             assert report["rose"]["mean_bearing_deg"] == 0
             assert b"G2" in archive.read("line-geometry.csv")
+        assert reopened.actions["nodes"].isEnabled()
+        node_path = tmp_path / "nodes.geojson"
+        second.export_nodes(node_path)
+        _until(lambda: not reopened._busy)
+        data = json.loads(node_path.read_text(encoding="utf-8"))
+        assert data["features"] == []
+        assert (
+            data["lineament_geometric_nodes"]["geological_interpretation"]
+            == "not-assigned"
+        )
+        assert data["lineament_geometric_nodes"]["coverage_source_pixels"] == [
+            0,
+            0,
+            64,
+            48,
+        ]
         from rasterio.io import MemoryFile
 
         assert reopened.actions["density"].isEnabled()
