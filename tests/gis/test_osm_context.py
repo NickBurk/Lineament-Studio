@@ -1,5 +1,6 @@
 import json
 from hashlib import sha256
+from pathlib import Path
 
 import pytest
 
@@ -222,3 +223,135 @@ def test_osm_geopackage_requires_sqlite_header_before_native_read(tmp_path):
             categories=("roads",),
             source_layer="",
         )
+
+
+@pytest.fixture
+def osm_pbf():
+    # Synthetic PBF: one two-node highway way and one closed triangular building way.
+    return Path(__file__).parents[1] / "fixtures" / "osm-context.osm.pbf"
+
+
+def test_osm_pbf_import_recovers_tagged_ways_and_original_digest(tmp_path, osm_pbf):
+    output = tmp_path / "overlay.geojson"
+    raw = osm_pbf.read_bytes()
+    export_osm_context(
+        osm_pbf,
+        output,
+        source_label="PBF fixture",
+        acquisition_date=NOW,
+        categories=("roads", "buildings"),
+        pbf=True,
+    )
+    report = json.loads(output.read_bytes())
+    metadata = report["lineament_osm"]
+    assert metadata["source_checksum"] == "sha256:" + sha256(raw).hexdigest()
+    assert metadata["source_format"] == "OSM PBF"
+    assert metadata["source_layer"] == "lines,multilinestrings,multipolygons"
+    assert [feature["properties"] for feature in report["features"]] == [
+        {"roads": "service"},
+        {"buildings": "yes"},
+    ]
+    traces = read_osm_lines(output)
+    assert traces[0] == ((15.0, 50.0), (15.001, 50.0))
+    assert len(traces) == 4
+    assert osm_pbf.read_bytes() == raw
+
+
+def test_osm_pbf_rejects_mislabeled_data_and_total_limit(
+    tmp_path, monkeypatch, osm_pbf
+):
+    from lineament_core.infrastructure.gis import osm_context
+
+    output = tmp_path / "overlay.geojson"
+    options = dict(
+        source_label="Fixture", acquisition_date=NOW, categories=("roads",), pbf=True
+    )
+    fake = _source(tmp_path / "pretend.osm.pbf", [])
+    with pytest.raises(ValueError, match="OpenStreetMap PBF header"):
+        export_osm_context(fake, output, **options)
+    monkeypatch.setattr(osm_context, "MAX_FEATURES", 1)
+    with pytest.raises(ValueError, match="feature limit"):
+        export_osm_context(osm_pbf, output, **options)
+    assert not output.exists()
+
+
+def _pbf_with_compressed_blob(tmp_path, osm_pbf, payload, declared):
+    import zlib
+
+    raw = osm_pbf.read_bytes()
+    # The fixture's first BlobHeader and header Blob each fit in one-byte lengths.
+    first_header = int.from_bytes(raw[:4], "big")
+    first_blob = raw[4 + first_header - 1]
+    end = 4 + first_header + first_blob
+    encoded = zlib.compress(payload)
+    blob = bytes((0x10, declared, 0x1A, len(encoded))) + encoded
+    header = b"\x0a\x07OSMData\x18" + bytes((len(blob),))
+    candidate = tmp_path / "compressed.osm.pbf"
+    candidate.write_bytes(raw[:end] + len(header).to_bytes(4, "big") + header + blob)
+    return candidate
+
+
+def test_osm_pbf_rejects_oversized_and_lying_compressed_blobs(
+    tmp_path, monkeypatch, osm_pbf
+):
+    from lineament_core.infrastructure.gis import osm_pbf as admission
+
+    malicious = _pbf_with_compressed_blob(tmp_path, osm_pbf, b"x" * 100, 25)
+    with pytest.raises(ValueError, match="decoded length"):
+        admission.validate_osm_pbf(malicious, lambda: False)
+    monkeypatch.setattr(admission, "_MAX_EXPANDED", 40)
+    with pytest.raises(ValueError, match="decoded blob budget"):
+        admission.validate_osm_pbf(malicious, lambda: False)
+    malicious.write_bytes(malicious.read_bytes()[:-1])
+    with pytest.raises(ValueError, match="Truncated"):
+        admission.validate_osm_pbf(malicious, lambda: False)
+
+
+def test_osm_pbf_admission_counts_nodes_before_native_parsing(osm_pbf, monkeypatch):
+    from lineament_core.infrastructure.gis import osm_pbf as admission
+
+    monkeypatch.setattr(admission, "_MAX_NODES", 2)
+    with pytest.raises(ValueError, match="native indexing entity budget"):
+        admission.validate_osm_pbf(osm_pbf, lambda: False)
+
+
+def test_osm_pbf_accepts_valid_zlib_with_matching_decoded_length(tmp_path, osm_pbf):
+    raw = osm_pbf.read_bytes()
+    first_header = int.from_bytes(raw[:4], "big")
+    next_header = 4 + first_header + raw[4 + first_header - 1]
+    second_header = int.from_bytes(raw[next_header : next_header + 4], "big")
+    primitive = raw[next_header + 4 + second_header + 2 :]
+    compressed = _pbf_with_compressed_blob(tmp_path, osm_pbf, primitive, len(primitive))
+    output = tmp_path / "overlay.geojson"
+    export_osm_context(
+        compressed,
+        output,
+        source_label="Compressed fixture",
+        acquisition_date=NOW,
+        categories=("roads", "buildings"),
+        pbf=True,
+    )
+    assert len(read_osm_lines(output)) == 4
+
+
+@pytest.mark.parametrize(
+    ("which", "error"),
+    (
+        ("many", "relation exceeds the member budget"),
+        ("nested", "Nested relations"),
+    ),
+)
+def test_osm_pbf_limits_relation_expansion_before_native_parsing(
+    tmp_path, osm_pbf, monkeypatch, which, error
+):
+    from lineament_core.infrastructure.gis import osm_pbf as admission
+
+    member_types = (1, 1, 1) if which == "many" else (2, 1, 1)
+    relation = b"\x08\x09\x42\x03\x00\x00\x00\x4a\x03\x0e\x00\x00\x52\x03" + bytes(
+        member_types
+    )
+    primitive = b"\x12" + bytes((len(relation) + 2, 0x22, len(relation))) + relation
+    path = _pbf_with_compressed_blob(tmp_path, osm_pbf, primitive, len(primitive))
+    monkeypatch.setattr(admission, "_MAX_RELATION_MEMBERS", 2)
+    with pytest.raises(ValueError, match=error):
+        admission.validate_osm_pbf(path, lambda: False)

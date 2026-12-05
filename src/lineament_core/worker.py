@@ -20,6 +20,7 @@ from .infrastructure.data.exchange_jobs import (
     EXCHANGES,
     STANDARD_ENSEMBLE,
     OSM_IMPORTS,
+    OSM_PBF,
 )
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
@@ -379,6 +380,7 @@ def serve(
             export_osm_context(
                 osm_source,
                 exchange_target,
+                pbf=exchange is OSM_PBF,
                 **parameters,
                 cancelled=cancelled,
                 progress=progress,

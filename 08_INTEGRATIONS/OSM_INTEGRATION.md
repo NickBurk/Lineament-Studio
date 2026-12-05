@@ -49,3 +49,30 @@ New GeoPackage-derived overlays use provenance version 2. Existing
 GeoJSON-derived version 1 overlays and jobs remain supported. The source
 and project remain unchanged. PBF, online queries and contextual-layer
 catalog integration remain separate.
+
+
+## PBF input
+
+The offline Worker accepts a small standalone `.osm.pbf` extract up to
+16 MiB. It copies and hashes the original file, uses the installed GDAL
+OSM driver with fixed category columns, and considers the lines,
+multilinestrings and multipolygons layers. Building ways with closed
+rings are imported as polygon outlines. Point-only tags and generic
+geometry collections are outside this context profile. Before calling GDAL, verify PBF block framing, validate raw or zlib
+blob lengths, and cap decoded data at 4 MiB per blob and 24 MiB overall.
+Admit at most 1,024 blocks, 250,000 nodes, and 50,000 ways plus relations.
+Allow 1,024 node references per way and 250,000 across all ways. Allow
+256 members per relation and 1,024 across all relations. Nested relations
+are outside this profile. These limits cap referenced way vertices in
+relations at 1,048,576, including repeated references.
+These admission limits bound the input available to the GDAL SQLite
+index. GDAL spills its temporary index to the Worker staging directory
+after 8 MiB. Peak disk and memory still depend on the GDAL runtime and
+geometry. Use a small regional extract and a writable temporary directory.
+Separate caps apply to aggregate exported features, segments and bytes.
+Cancellation is checked between parser calls, filtering and publication.
+
+The external overlay shares version 2 provenance with GeoPackage-derived
+overlays and records the source format and fixed layer list. PBF import
+uses a separate additive Worker algorithm without changing the existing
+GeoJSON and GeoPackage jobs.
