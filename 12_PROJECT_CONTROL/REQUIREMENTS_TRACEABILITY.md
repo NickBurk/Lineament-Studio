@@ -50,10 +50,10 @@ Implementation/test evidence заполняются только по факти
 | LSM-002 | LSM_SPECIFICATION | support | P1 | range/NoData/ablation | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | STR-001 | STRUCTURAL_ANALYSIS | structural | P0 | geometry/circular/density tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | STR-002 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| STR-003 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests | `IN_PROGRESS` |
-| STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests | `IN_PROGRESS` |
+| STR-003 | STRUCTURAL_ANALYSIS | structural | P1 | bounded projected physical density via Worker and Desktop; exact integration CI [47488684905](https://github.com/NickBurk/Lineament-Studio/actions/runs/47488684905) | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | bounded geometric node/intersection analysis; exact merge [CI pending](https://github.com/NickBurk/Lineament-Studio/actions/runs/47489731565) | `IN_PROGRESS` |
 | RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| RANK-002 | RANKING_SYSTEM | ranking | P1 | profile/geological separation | `IN_PROGRESS` |
+| RANK-002 | RANKING_SYSTEM | ranking | P1 | versioned user-defined weighted profile; exact integration CI [47423156913](https://github.com/NickBurk/Lineament-Studio/actions/runs/47423156913) | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | RANK-003 | RANKING_SYSTEM | ranking | P1 | profile/geological separation | `IN_PROGRESS` |
 | REV-001 | INDEPENDENT_ANNOTATION | review | P1 | partial: detached snapshots with immutable revisions, project/result binding, import and comparison. Desktop can record detached decisions; in-project catalog and full Review Studio pending. | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | REV-002 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus | `VERIFIED_IN_SUPPORTED_PROFILE` |
