@@ -19,6 +19,7 @@ from .infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     STANDARD_ENSEMBLE,
+    OSM_CONTEXT,
 )
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
@@ -213,6 +214,7 @@ def serve(
     *,
     exchange_target=None,
     review_snapshot=None,
+    osm_source=None,
     consensus_sources=(),
 ) -> ExitCode:
     """Consume one job and cooperative cancellation records from binary streams."""
@@ -228,6 +230,7 @@ def serve(
             if (
                 exchange_target is not None
                 or review_snapshot is not None
+                or osm_source is not None
                 or consensus_sources
             ):
                 return ExitCode.INVALID_REQUEST
@@ -235,6 +238,8 @@ def serve(
         else:
             if (
                 exchange_target is None
+                or ((exchange is OSM_CONTEXT) != (osm_source is not None))
+                or (exchange is OSM_CONTEXT and review_snapshot is not None)
                 or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
                 or bool(consensus_sources) != (exchange in CONSENSUS)
                 or (exchange in CONSENSUS and review_snapshot is not None)
@@ -248,6 +253,8 @@ def serve(
             if review_snapshot is not None:
                 review_snapshot = external(str(review_snapshot))
             consensus_sources = tuple(external(str(path)) for path in consensus_sources)
+            if osm_source is not None:
+                osm_source = external(str(osm_source))
             registry = AlgorithmRegistry()
             registry.register(exchange)
             parameters = dict(registry.validate(job))
@@ -366,6 +373,18 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is OSM_CONTEXT:
+            from .infrastructure.gis.osm_context import export_osm_context
+
+            export_osm_context(
+                osm_source,
+                exchange_target,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "osm_context")
         elif exchange is STANDARD_ENSEMBLE:
             from .science.ensemble_standard import export_standard_ensemble
 
@@ -470,6 +489,7 @@ def main() -> int:
     parser.add_argument("--probe", action="store_true")
     parser.add_argument("--exchange-target", type=Path)
     parser.add_argument("--review-snapshot", type=Path)
+    parser.add_argument("--osm-source", type=Path)
     parser.add_argument("--consensus-source", type=Path, action="append", default=[])
     args = parser.parse_args()
     if args.probe:
@@ -483,6 +503,7 @@ def main() -> int:
         sys.stdout.buffer,
         exchange_target=args.exchange_target,
         review_snapshot=args.review_snapshot,
+        osm_source=args.osm_source,
         consensus_sources=args.consensus_source,
     )
 

@@ -58,7 +58,25 @@ CONSENSUS_EXPORT = AlgorithmDescriptor(
     supports_cancellation=True,
 )
 CONSENSUS = (CONSENSUS_PREVIEW, CONSENSUS_EXPORT)
+OSM_CONTEXT = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_context", "1.0.0"),
+    frozenset(),
+    frozenset({"osm_context"}),
+    {
+        "source_label": Parameter(ParameterType.STRING),
+        "acquisition_date": Parameter(ParameterType.STRING),
+        "categories": Parameter(ParameterType.ARRAY),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
 EXCHANGES = {
     item.algorithm.id: item
-    for item in (REVIEW_EXPORT, DATASET_EXPORT, STANDARD_ENSEMBLE, *CONSENSUS)
+    for item in (
+        REVIEW_EXPORT,
+        DATASET_EXPORT,
+        STANDARD_ENSEMBLE,
+        OSM_CONTEXT,
+        *CONSENSUS,
+    )
 }
