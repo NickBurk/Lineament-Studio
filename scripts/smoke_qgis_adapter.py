@@ -9,6 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 import numpy as np
 import rasterio
@@ -18,11 +19,14 @@ from rasterio.transform import Affine
 
 from lineament_core.infrastructure.gis.vector import read_candidate_lines
 
+from package_qgis_plugin import PLUGIN_FILES, PLUGIN_ROOT, package_plugin
+
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--qgis-process", default=shutil.which("qgis_process"))
     parser.add_argument("--runtime", type=Path)
+    parser.add_argument("--plugin-zip", type=Path)
     parser.add_argument("--qgis-python", type=Path)
     parser.add_argument("--qgis-prefix", type=Path)
     args = parser.parse_args()
@@ -33,6 +37,14 @@ def main():
     checkout = Path(__file__).resolve().parents[1]
     with TemporaryDirectory(prefix="lineament-clean-qgis-") as temp:
         scratch = Path(temp)
+        package = args.plugin_zip or scratch / "lineament_studio.zip"
+        package_plugin(package)
+        plugins = scratch / "plugins"
+        with ZipFile(package) as archive:
+            assert set(archive.namelist()) == {
+                f"{PLUGIN_ROOT.name}/{name}" for name in PLUGIN_FILES
+            }
+            archive.extractall(plugins)
         runtime = args.runtime
         if runtime is None:
             if os.name == "nt":
@@ -50,7 +62,7 @@ def main():
         env = os.environ.copy()
         env.update(
             QT_QPA_PLATFORM="offscreen",
-            QGIS_PLUGINPATH=str(checkout / "integrations" / "qgis"),
+            QGIS_PLUGINPATH=str(plugins),
             QGIS_CUSTOM_CONFIG_PATH=str(scratch / "profile"),
             XDG_DATA_HOME=str(scratch / "data"),
             XDG_CONFIG_HOME=str(scratch / "config"),

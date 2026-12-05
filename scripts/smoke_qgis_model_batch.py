@@ -1,6 +1,7 @@
 """Use the native QGIS Python environment to run a saved model and batch."""
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -13,8 +14,7 @@ def main():
     parser.add_argument("--scratch", type=Path, required=True)
     args = parser.parse_args()
     dem, runtime, scratch = args.dem, args.runtime, args.scratch
-    plugin_path = Path(__file__).resolve().parents[1] / "integrations" / "qgis"
-    sys.path.insert(0, str(plugin_path))
+    sys.path.insert(0, os.environ["QGIS_PLUGINPATH"])
 
     from qgis.core import (
         QgsApplication,

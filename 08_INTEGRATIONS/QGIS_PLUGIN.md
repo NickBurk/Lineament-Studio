@@ -40,14 +40,16 @@ a filesystem that supports hard links. QGIS does not load Core, GDAL wheels or
 PySide6 from the standalone runtime into its own process. Candidate traces
 require independent interpretation.
 
-For a development installation, ZIP the `integrations/qgis/lineament_studio`
-folder and use **Install from ZIP**. Set the algorithm's Runtime parameter to
+Build the adapter with
+`python scripts/package_qgis_plugin.py lineament_studio.zip`, then use
+**Install from ZIP** in QGIS. Set the algorithm's Runtime parameter to
 `LineamentStudio.exe` or configure `LINEAMENT_STUDIO_RUNTIME` before starting
 QGIS. Use a standalone runtime from the same development version for all three
 algorithms. The original SINGLE arguments remain compatible.
 
 `scripts/smoke_qgis_adapter.py` exercises provider enablement, help, version
-handshake, and all three algorithms with a clean Linux QGIS 3.40.6 profile.
+handshake, and all three algorithms from the packaged ZIP in a clean Linux
+QGIS 3.40.6 profile.
 Add `--qgis-python /usr/bin/python3 --qgis-prefix /usr` on that installation
 to run a saved/reopened Hillshade model and two rows through the QGIS Batch
 Processing dialog. Both outputs must be published before the batch test ends.
