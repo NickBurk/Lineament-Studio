@@ -34,6 +34,16 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "review_advice": "Labeling and QA suggestions",
+        "review_advice_use_snapshot": "Use a saved expert Annotation Set to identify pending candidates?",
+        "review_advice_summary": "Pending: {pending}. Flagged: {flagged}. Showing {shown} rows. Save decisions in Review Studio.",
+        "review_advice_flags": "QA flags",
+        "review_advice_stability": "Run stability",
+        "review_advice_agreement": "Detector-family agreement",
+        "review_advice_outside_coverage": "Outside the recorded footprint",
+        "review_advice_duplicate_geometry": "Exact duplicate",
+        "review_advice_window_edge": "Near the experiment window border",
+        "review_advice_ambiguous_cluster": "Ambiguous match cluster",
         "tuning_advisory": "Same DEM window. Results are advisory.",
         "tuning_sensitive": "Sensitive",
         "tuning_balanced": "Balanced",
@@ -126,6 +136,16 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "review_advice": "Подсказки разметки и QA",
+        "review_advice_use_snapshot": "Использовать сохранённый экспертный набор для отбора кандидатов на проверку?",
+        "review_advice_summary": "Ожидают проверки: {pending}. С замечаниями: {flagged}. Показано строк: {shown}. Решения сохраняются в окне экспертной проверки.",
+        "review_advice_flags": "Замечания QA",
+        "review_advice_stability": "Устойчивость по прогонам",
+        "review_advice_agreement": "Согласие семейств детекторов",
+        "review_advice_outside_coverage": "Вне области прогона",
+        "review_advice_duplicate_geometry": "Точный дубликат",
+        "review_advice_window_edge": "У границы окна прогона",
+        "review_advice_ambiguous_cluster": "Неоднозначная группа сопоставления",
         "tuning_advisory": "Одно окно DEM. Результаты для сравнения.",
         "tuning_sensitive": "Чувствительный",
         "tuning_balanced": "Сбалансированный",
@@ -247,6 +267,7 @@ class ProjectWindow(QMainWindow):
     review_requested = Signal()
     dataset_requested = Signal()
     tuning_requested = Signal()
+    review_advice_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
@@ -275,6 +296,7 @@ class ProjectWindow(QMainWindow):
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
             ("tuning_preview", self.tuning_requested),
+            ("review_advice", self.review_advice_requested),
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
@@ -516,6 +538,7 @@ class ProjectWindow(QMainWindow):
         self.actions["support"].setEnabled(ready and self.ensemble_available)
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
+        self.actions["review_advice"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
         self.actions["tuning_preview"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0

@@ -152,6 +152,33 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         _wait(window)
         assert shown == [(window, str(tuning))]
         assert json.loads(tuning.read_bytes())["approval"] is None
+        advice = tmp_path / "Подсказки.json"
+        shown = []
+        from PySide6.QtWidgets import QAbstractItemView, QDialog, QTableWidget
+
+        def inspect_advice_dialog(dialog):
+            table = dialog.findChild(QTableWidget)
+            assert table.columnCount() == 5
+            assert table.editTriggers() == QAbstractItemView.EditTrigger.NoEditTriggers
+            shown.append(dialog.windowTitle())
+            return QDialog.DialogCode.Rejected
+
+        monkeypatch.setattr(QDialog, "exec", inspect_advice_dialog)
+        previous_bytes = updated.read_bytes()
+        assert window.actions["review_advice"].isEnabled()
+        controller.export_review_advice(advice, review=updated, show_result=True)
+        assert window._busy
+        _wait(window)
+        assert shown == ["Подсказки разметки и QA"]
+        report = json.loads(advice.read_bytes())
+        assert report["candidate_result_id"] == result
+        assert report["annotation_set"]["revision"] == 2
+        assert report["approval"] is None and report["actor_id"] == "desktop-user"
+        assert report["candidates"][0]["status"] == "accepted"
+        assert 1 not in report["pending_order"]
+        assert report["candidates"][0]["family_agreement"] is None
+        assert report["candidates"][0]["stability"] is None
+        assert updated.read_bytes() == previous_bytes
         assert len(controller.snapshot["results"]) == 1
         controller.shutdown()
         assert window.close()

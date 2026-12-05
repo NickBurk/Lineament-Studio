@@ -13,7 +13,12 @@ from uuid import UUID
 from .application import AlgorithmRegistry, Job
 from .diagnostics import ContractError, ErrorCode
 from .domain import ArtifactRef, JobResult
-from .infrastructure.data.exchange_jobs import DATASET_EXPORT, EXCHANGES, TUNING_PREVIEW
+from .infrastructure.data.exchange_jobs import (
+    DATASET_EXPORT,
+    EXCHANGES,
+    REVIEW_ADVICE,
+    TUNING_PREVIEW,
+)
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
 from .infrastructure.execution import Cancelled
@@ -347,6 +352,21 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is REVIEW_ADVICE:
+            from .infrastructure.data.review_advice_export import export_review_advice
+
+            export_review_advice(
+                project,
+                review_path=review_snapshot,
+                destination=exchange_target,
+                actor_id="desktop-user",
+                job_id=str(job.id),
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "review_advice")
         elif exchange is TUNING_PREVIEW:
             from .infrastructure.data.tuning_export import export_tuning_preview
 

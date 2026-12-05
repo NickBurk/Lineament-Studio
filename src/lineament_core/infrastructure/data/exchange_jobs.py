@@ -37,6 +37,18 @@ TUNING_PREVIEW = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+REVIEW_ADVICE = AlgorithmDescriptor(
+    AlgorithmRef("review_candidate_advice", "1.0.0"),
+    frozenset(),
+    frozenset({"review_advice"}),
+    {
+        "result_id": Parameter(ParameterType.STRING),
+        "distance_m": Parameter(ParameterType.NUMBER),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
 EXCHANGES = {
-    item.algorithm.id: item for item in (REVIEW_EXPORT, DATASET_EXPORT, TUNING_PREVIEW)
+    item.algorithm.id: item
+    for item in (REVIEW_EXPORT, DATASET_EXPORT, TUNING_PREVIEW, REVIEW_ADVICE)
 }
