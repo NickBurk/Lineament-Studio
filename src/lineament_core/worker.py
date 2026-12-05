@@ -19,7 +19,7 @@ from .infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     STANDARD_ENSEMBLE,
-    OSM_CONTEXT,
+    OSM_IMPORTS,
 )
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
@@ -238,8 +238,8 @@ def serve(
         else:
             if (
                 exchange_target is None
-                or ((exchange is OSM_CONTEXT) != (osm_source is not None))
-                or (exchange is OSM_CONTEXT and review_snapshot is not None)
+                or ((exchange in OSM_IMPORTS) != (osm_source is not None))
+                or (exchange in OSM_IMPORTS and review_snapshot is not None)
                 or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
                 or bool(consensus_sources) != (exchange in CONSENSUS)
                 or (exchange in CONSENSUS and review_snapshot is not None)
@@ -373,7 +373,7 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
-        elif exchange is OSM_CONTEXT:
+        elif exchange in OSM_IMPORTS:
             from .infrastructure.gis.osm_context import export_osm_context
 
             export_osm_context(

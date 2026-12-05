@@ -22,7 +22,7 @@ Implementation/test evidence заполняются только по факти
 | DATA-004 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Vector import integration |
 | DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged |
 | DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
-| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | partial: local GeoJSON import, filter, attribution and Desktop context overlay; PBF/online and catalog pending |
+| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | partial: local GeoJSON and GeoPackage import, filter, attribution and Desktop context overlay; PBF/online and catalog pending |
 | DATA-007 | PERFORMANCE_REQUIREMENTS | data.windowed | P0 | large-raster benchmark |
 | PRE-001 | DEM_PROCESSING | preprocessing | P0 | analytic surface fixtures |
 | PRE-002 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
