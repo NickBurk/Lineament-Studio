@@ -107,6 +107,14 @@ _TEXT = {
         "ensemble": "Export ensemble",
         "support": "Export support maps",
         "statistics": "Export line statistics",
+        "nodes": "Export geometric nodes",
+        "nodes_angle": "Minimum node angle (°)",
+        "nodes_convergence": "Convergence distance (m)",
+        "nodes_merge": "Node grouping distance (m)",
+        "density": "Export line density",
+        "density_radius": "Density radius (m)",
+        "density_required": "Enter a positive density radius in metres.",
+        "custom_rank": "Export with ranking profile",
         "support_sigma": "Support sigma (m)",
         "support_cutoff": "Support cutoff (m)",
         "support_full": "Include directional and morphometric support",
@@ -230,6 +238,14 @@ _TEXT = {
         "ensemble": "Экспорт ансамбля",
         "support": "Экспорт карт поддержки",
         "statistics": "Экспорт статистики линий",
+        "nodes": "Экспорт геометрических узлов",
+        "nodes_angle": "Минимальный угол узла (°)",
+        "nodes_convergence": "Расстояние сближения (м)",
+        "nodes_merge": "Расстояние группировки узлов (м)",
+        "density": "Экспорт плотности линий",
+        "density_radius": "Радиус плотности (м)",
+        "density_required": "Укажите положительный радиус плотности в метрах.",
+        "custom_rank": "Экспорт с профилем ранжирования",
         "support_sigma": "Сигма поддержки (м)",
         "support_cutoff": "Отсечка поддержки (м)",
         "support_full": "Включить направленную и морфометрическую поддержку",
@@ -284,6 +300,9 @@ class ProjectWindow(QMainWindow):
     standard_ensemble_requested = Signal()
     support_requested = Signal()
     statistics_requested = Signal()
+    nodes_requested = Signal()
+    density_requested = Signal()
+    custom_rank_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
     report_requested = Signal()
@@ -315,6 +334,9 @@ class ProjectWindow(QMainWindow):
             ("standard_ensemble", self.standard_ensemble_requested),
             ("support", self.support_requested),
             ("statistics", self.statistics_requested),
+            ("nodes", self.nodes_requested),
+            ("density", self.density_requested),
+            ("custom_rank", self.custom_rank_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
             ("scientific_report", self.report_requested),
@@ -388,6 +410,17 @@ class ProjectWindow(QMainWindow):
         self.ensemble_distance.setDecimals(3)
         self.support_sigma = QDoubleSpinBox()
         self.support_cutoff = QDoubleSpinBox()
+        self.nodes_angle = QDoubleSpinBox()
+        self.nodes_angle.setRange(0.01, 90)
+        self.nodes_angle.setValue(15)
+        self.nodes_convergence = QDoubleSpinBox()
+        self.nodes_merge = QDoubleSpinBox()
+        for value in (self.nodes_convergence, self.nodes_merge):
+            value.setRange(0, 1e9)
+            value.setDecimals(3)
+        self.density_radius = QDoubleSpinBox()
+        self.density_radius.setRange(0, 1e9)
+        self.density_radius.setDecimals(3)
         self.support_full = QCheckBox()
         for value in (self.support_sigma, self.support_cutoff):
             value.setRange(0, 1e9)
@@ -414,6 +447,10 @@ class ProjectWindow(QMainWindow):
             (self.text["ensemble_distance"], self.ensemble_distance),
             (self.text["support_sigma"], self.support_sigma),
             (self.text["support_cutoff"], self.support_cutoff),
+            (self.text["nodes_angle"], self.nodes_angle),
+            (self.text["nodes_convergence"], self.nodes_convergence),
+            (self.text["nodes_merge"], self.nodes_merge),
+            (self.text["density_radius"], self.density_radius),
             (self.text["support_full"], self.support_full),
             (self.text["tpi_radius"], self.tpi_radius),
         ):
@@ -579,6 +616,12 @@ class ProjectWindow(QMainWindow):
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
         self.actions["support"].setEnabled(ready and self.ensemble_available)
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
+        self.actions["nodes"].setEnabled(ready and self.ensemble_available)
+        for value in (self.nodes_angle, self.nodes_convergence, self.nodes_merge):
+            value.setEnabled(ready and self.ensemble_available)
+        self.actions["density"].setEnabled(ready and self.ensemble_available)
+        self.density_radius.setEnabled(ready and self.ensemble_available)
+        self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
         self.actions["scientific_report"].setEnabled(ready and self.ensemble_available)
