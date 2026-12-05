@@ -39,6 +39,8 @@ from lineament_core.science.detection import (
     SCALE_DESCRIPTOR,
     export_project_detection,
 )
+from lineament_core.science.density import export_project_density
+from lineament_core.science.nodes import export_project_nodes
 from lineament_core.science.statistics import export_project_statistics
 from lineament_core.science.support_map import export_project_support
 from lineament_core.science.ensemble import export_project_ensemble
@@ -123,6 +125,9 @@ class ProjectController(QObject):
         window.standard_ensemble_requested.connect(self._standard_ensemble_dialog)
         window.support_requested.connect(self._support_dialog)
         window.statistics_requested.connect(self._statistics_dialog)
+        window.nodes_requested.connect(self._nodes_dialog)
+        window.density_requested.connect(self._density_dialog)
+        window.custom_rank_requested.connect(self._custom_rank_dialog)
         window.review_requested.connect(self._review_dialog)
         window.dataset_requested.connect(self._dataset_dialog)
         window.osm_import_requested.connect(self._osm_import_dialog)
@@ -175,7 +180,7 @@ class ProjectController(QObject):
         if kind == "osm_open":
             self._attach_osm(result)
             return
-        if kind in {"export", "ensemble", "support", "statistics"}:
+        if kind in {"export", "ensemble", "support", "statistics", "density", "nodes"}:
             return
         if self.root != root:
             self._osm_layers.clear()
@@ -368,7 +373,7 @@ class ProjectController(QObject):
                 path if path.lower().endswith(".zip") else path + ".zip"
             )
 
-    def export_statistics(self, destination):
+    def export_statistics(self, destination, *, user_profile=None):
         if (
             not self.window.ensemble_available
             or self.window._busy
@@ -382,10 +387,18 @@ class ProjectController(QObject):
             self.root,
             self.window.dem.currentData(),
             destination,
+            user_profile=user_profile,
         )
         self._poll.start()
 
-    def _statistics_dialog(self):
+    def _custom_rank_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self.window, self.window.text["custom_rank"], "", "JSON (*.json)"
+        )
+        if path:
+            self._statistics_dialog(user_profile=path)
+
+    def _statistics_dialog(self, *, user_profile=None):
         path, _ = QFileDialog.getSaveFileName(
             self.window,
             self.window.text["statistics"],
@@ -395,7 +408,8 @@ class ProjectController(QObject):
         )
         if path:
             self.export_statistics(
-                path if path.lower().endswith(".zip") else path + ".zip"
+                path if path.lower().endswith(".zip") else path + ".zip",
+                user_profile=user_profile,
             )
 
     def save_review(self, entry: ReviewEntry, destination):
@@ -644,6 +658,76 @@ class ProjectController(QObject):
             staging, _, _ = self._consensus_preview
             self._consensus_preview = None
             staging.cleanup()
+
+    def export_density(self, destination):
+        if (
+            not self.window.ensemble_available
+            or self.window._busy
+            or self._process is not None
+        ):
+            raise ValueError(self.window.text["density"])
+        radius = self.window.density_radius.value()
+        if radius <= 0:
+            raise ValueError(self.window.text["density_required"])
+        self.window.show_busy(self.window.text["density"])
+        self._operation_context = ("density", self.root)
+        self._future = self._pool.submit(
+            export_project_density,
+            self.root,
+            self.window.dem.currentData(),
+            destination,
+            radius_m=radius,
+        )
+        self._poll.start()
+
+    def _density_dialog(self):
+        if self.window.density_radius.value() <= 0:
+            self.window.show_problem(self.window.text["density_required"])
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["density"],
+            "",
+            "ZIP (*.zip)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_density(
+                path if path.lower().endswith(".zip") else path + ".zip"
+            )
+
+    def export_nodes(self, destination):
+        if (
+            not self.window.ensemble_available
+            or self.window._busy
+            or self._process is not None
+        ):
+            raise ValueError(self.window.text["nodes"])
+        self.window.show_busy(self.window.text["nodes"])
+        self._operation_context = ("nodes", self.root)
+        self._future = self._pool.submit(
+            export_project_nodes,
+            self.root,
+            self.window.dem.currentData(),
+            destination,
+            min_angle_deg=self.window.nodes_angle.value(),
+            convergence_m=self.window.nodes_convergence.value(),
+            merge_m=self.window.nodes_merge.value(),
+        )
+        self._poll.start()
+
+    def _nodes_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["nodes"],
+            "",
+            "GeoJSON (*.geojson)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_nodes(
+                path if path.lower().endswith(".geojson") else path + ".geojson"
+            )
 
     def _layer_changed(self, item, column):
         index = self.window.layers.indexOfTopLevelItem(item)
