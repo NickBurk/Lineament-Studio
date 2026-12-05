@@ -21,3 +21,45 @@ developer documentation; changelog; third-party notices; dependency/SBOM manifes
 ## Обновление
 Обновление не изменяет исходные DEM, экспертные наборы или результаты прошлых экспериментов.
 Перед schema migration проверяется совместимость и возможность отката.
+
+## Очная приёмка Windows 10 x64
+
+Используйте чистую Windows 10 x64 без Python и QGIS. Запишите выпуск и номер
+сборки Windows, полные SHA коммита и архивов, версию установщика и имя
+тестового DEM. Проверьте SHA-256 Portable ZIP и Installer по опубликованным
+контрольным суммам. Повторите базовый сценарий отдельно для Portable ZIP и
+Installer на чистом снимке системы.
+
+1. Отключите сеть и запустите `LineamentStudio.exe` обычным пользователем
+   из пути с пробелами и кириллицей вне репозитория.
+2. Создайте проект и импортируйте DEM с известными CRS и единицами.
+   Проверьте режимы Copy и Reference, метаданные и карту. Выполните Hillshade,
+   Slope и извлечение кандидатов. Проверьте маску и исходный CRS результатов,
+   сохранение provenance и преобразование GeoJSON в WGS84.
+3. Проверьте очередь из двух DEM и отмену до публикации. Подтвердите, что
+   завершённые результаты сохранились, отменённый результат не появился,
+   после закрытия приложения не осталось дочерних Worker.
+4. Сохраните экспертное решение, закройте и повторно откройте проект.
+   Проверьте связь снимка с результатом, запустите экспорт chips/masks и
+   откройте созданные артефакты. Сохраните отчёт и откройте его офлайн.
+5. На копии поддерживаемого старого проекта проверьте открытие без
+   автоматического изменения формата, предложенную явную миграцию и
+   повторное открытие. Сравните контрольные суммы DEM и уже опубликованных
+   результатов. Проверьте удаление программы с сохранением проекта.
+
+Для отката закройте приложение, сохраните изменённый проект отдельной копией
+и переустановите ранее проверенную сборку. Если версия проекта изменилась,
+откройте в старой сборке проверенную резервную копию, сделанную до миграции.
+Сохраните новый проект и оба снимка данных до проверки отката.
+
+### Clean Windows 10 x64 acceptance
+
+Record the Windows build, exact release commit, artifact checksums and test DEM.
+Verify both the Portable ZIP and Installer in separate clean snapshots without
+system Python or QGIS. Take the machine offline, use a Unicode path, and follow
+the five project-to-export steps above. Attach the outputs, checksums and
+observed outcomes. A Windows CI runner and its artifacts are separate evidence.
+
+For rollback, close the application, keep a separate copy of the current
+project, and install the previously verified build. After a project format
+migration, reopen the verified pre-migration backup in the earlier build.
