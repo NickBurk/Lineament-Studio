@@ -26,6 +26,13 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     REVIEW_EXPORT,
     STANDARD_ENSEMBLE,
 )
+from lineament_core.infrastructure.gis.geological_faults import (
+    CRS as FAULT_CRS,
+    read_fault_traces,
+)
+from lineament_core.infrastructure.gis.geological_raster import (
+    inspect_geological_raster,
+)
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
     DETECTORS,
@@ -58,6 +65,11 @@ MAX_BATCH_SOURCES = 32
 
 
 def _project_operation(kind, root, source=None, mode=None):
+    if kind == "geology_raster":
+        return inspect_geological_raster(source)
+    if kind == "geology_faults":
+        path, _ = read_fault_traces(source)
+        return path, {"crs": FAULT_CRS, "horizontal_unit": "degree"}
     if kind == "new":
         project = Project.create(root)
     else:
@@ -78,6 +90,7 @@ class ProjectController(QObject):
         self.window = window
         self.root: Path | None = None
         self.snapshot: dict | None = None
+        self._geology_layers = {}
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="project-io")
         self._future = None
         self._consensus_preview = None
@@ -108,6 +121,7 @@ class ProjectController(QObject):
         window.new_requested.connect(self._new_dialog)
         window.open_requested.connect(self._open_dialog)
         window.import_requested.connect(self._import_dialog)
+        window.geology_raster_requested.connect(self._geology_raster_dialog)
         window.run_requested.connect(self._run_from_view)
         window.batch_requested.connect(self._batch_from_view)
         window.export_requested.connect(self._export_dialog)
@@ -135,6 +149,16 @@ class ProjectController(QObject):
         if self.root is None or mode not in ("reference", "copy"):
             raise ValueError("Open a project and select Reference or Copy")
         self._start("import", self.root, Path(source), mode)
+
+    def open_geological_raster(self, source: str | Path) -> None:
+        if self.root is None or not self.snapshot["assets"]:
+            raise ValueError(self.window.text["geology_requires_dem"])
+        self._start("geology_raster", self.root, Path(source).absolute())
+
+    def open_geological_faults(self, source: str | Path) -> None:
+        if self.root is None or not self.snapshot["assets"]:
+            raise ValueError(self.window.text["geology_requires_dem"])
+        self._start("geology_faults", self.root, Path(source).absolute())
 
     def _start(self, kind, root, source=None, mode=None):
         if self._process is not None or self.window._busy:
@@ -167,6 +191,13 @@ class ProjectController(QObject):
             return
         if kind in {"export", "ensemble", "support", "statistics", "density", "nodes"}:
             return
+        if kind in {"geology_raster", "geology_faults"}:
+            path, metadata = result
+            self._geology_layers[path] = kind, metadata
+            self._render()
+            return
+        if self.root != root:
+            self._geology_layers.clear()
         self.root = root
         self.snapshot = result
         self._render()
@@ -195,6 +226,11 @@ class ProjectController(QObject):
                     self.root / result["path"], result["provenance"]["algorithm"]
                 )
             )
+        for path, (kind, metadata) in self._geology_layers.items():
+            key = "geology_fault_layer" if kind == "geology_faults" else "geology_layer"
+            label = self.window.text[key].format(name=path.name)
+            layers.append(self._display(label, metadata))
+            rasters.append(RasterLayer(path, kind, opacity=0.55))
         self.window.vector_selected = False
         self.window.show_project(project, self.root.name, tuple(layers))
         self.map.set_layers(
@@ -990,6 +1026,19 @@ class ProjectController(QObject):
         )[0]
         if path:
             self.open_project(Path(path).parent)
+
+    def _geology_raster_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self.window,
+            self.window.text["geology_raster"],
+            "",
+            "GeoTIFF / GeoJSON (*.tif *.tiff *.geojson)",
+        )
+        if path:
+            if Path(path).suffix.lower() == ".geojson":
+                self.open_geological_faults(path)
+            else:
+                self.open_geological_raster(path)
 
     def _import_dialog(self):
         path = QFileDialog.getOpenFileName(

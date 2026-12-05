@@ -34,6 +34,11 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "geology_raster": "Import geological map",
+        "geology_requires_dem": "Open a project with a DEM to align the geological map.",
+        "geology_layer": "Geological map: {name}",
+        "geology_faults": "Reading geological faults",
+        "geology_fault_layer": "Geological faults: {name}",
         "standard_ensemble": "Run standard Ensemble",
         "standard_distance_required": "Enter a positive matching tolerance in metres.",
         "standard_estimate": "24 runs: 8 azimuths and scales 1×/2×/4× at 45°. Source window {width}×{height}. Working budget: {memory} MiB RAM and up to {disk} MiB temporary disk. Duration estimate unavailable.",
@@ -152,6 +157,11 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "geology_raster": "Импорт геологической карты",
+        "geology_requires_dem": "Откройте проект с DEM для совмещения геологической карты.",
+        "geology_layer": "Геологическая карта: {name}",
+        "geology_faults": "Чтение геологических разломов",
+        "geology_fault_layer": "Геологические разломы: {name}",
         "standard_ensemble": "Запустить стандартный Ensemble",
         "standard_distance_required": "Укажите положительный допуск сопоставления в метрах.",
         "standard_estimate": "24 прогона: 8 азимутов и масштабы 1×/2×/4× при 45°. Окно {width}×{height}. Рабочий бюджет: {memory} МиБ памяти и до {disk} МиБ временного диска. Оценка времени пока недоступна.",
@@ -290,6 +300,7 @@ class ProjectWindow(QMainWindow):
     new_requested = Signal()
     open_requested = Signal()
     import_requested = Signal()
+    geology_raster_requested = Signal()
     cancel_requested = Signal()
     run_requested = Signal()
     batch_requested = Signal()
@@ -325,6 +336,7 @@ class ProjectWindow(QMainWindow):
             ("new", self.new_requested),
             ("open", self.open_requested),
             ("import", self.import_requested),
+            ("geology_raster", self.geology_raster_requested),
             ("export", self.export_requested),
             ("ensemble", self.ensemble_requested),
             ("standard_ensemble", self.standard_ensemble_requested),
@@ -607,6 +619,9 @@ class ProjectWindow(QMainWindow):
         self.actions["new"].setEnabled(ready)
         self.actions["open"].setEnabled(ready)
         self.actions["import"].setEnabled(ready and self.project is not None)
+        self.actions["geology_raster"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
         self.actions["export"].setEnabled(ready and self.vector_selected)
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
         self.actions["support"].setEnabled(ready and self.ensemble_available)
