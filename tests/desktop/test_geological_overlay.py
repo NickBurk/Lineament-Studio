@@ -229,3 +229,35 @@ def test_geological_preview_preserves_both_explicit_mask_and_nodata(
             checked.add("valid")
             assert alpha == 255
     assert checked == {"nodata", "mask", "valid"}
+
+
+def test_rgba_geology_combines_alpha_internal_mask_and_nodata(tmp_path):
+    source = tmp_path / "карта & маска.tif"
+    dem = tmp_path / "dem.tif"
+    bands = np.broadcast_to(
+        np.array([220, 30, 14, 160], dtype="uint8")[:, None, None], (4, 6, 6)
+    ).copy()
+    bands[:3, 1, 1] = 0
+    bands[3, 3, 3] = 0
+    _write(
+        source,
+        bands,
+        nodata=0,
+        colors=(
+            ColorInterp.red,
+            ColorInterp.green,
+            ColorInterp.blue,
+            ColorInterp.alpha,
+        ),
+    )
+    with rasterio.open(source, "r+") as dataset:
+        mask = np.full((6, 6), 255, dtype="uint8")
+        mask[2, 2] = 0
+        dataset.write_mask(mask)
+    _write(dem, np.ones((1, 8, 8), dtype="float32"))
+    ((raw, width, height, _),) = _render(
+        (RasterLayer(source, "geology_raster"),), _grid(dem), QRectF(0, 0, 8, 8), (8, 8)
+    )
+    pixels = np.frombuffer(raw, dtype="uint8").reshape(height, width, 4)
+    assert pixels[0, 0].tolist() == [220, 30, 14, 160]
+    assert (pixels[(1, 2, 3, 7), (1, 2, 3, 7)] == 0).all()
