@@ -59,6 +59,18 @@ CONSENSUS_EXPORT = AlgorithmDescriptor(
     supports_cancellation=True,
 )
 CONSENSUS = (CONSENSUS_PREVIEW, CONSENSUS_EXPORT)
+OSM_CONTEXT = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_context", "1.0.0"),
+    frozenset(),
+    frozenset({"osm_context"}),
+    {
+        "source_label": Parameter(ParameterType.STRING),
+        "acquisition_date": Parameter(ParameterType.STRING),
+        "categories": Parameter(ParameterType.ARRAY),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
 TRAIN_FOREST = AlgorithmDescriptor(
     AlgorithmRef("train_review_forest", "1.0.0"),
     frozenset(),
@@ -93,4 +105,5 @@ EXCHANGES = {
     **{key: descriptor for key, (descriptor, _) in CLASSICAL_MODELS.items()},
     STANDARD_ENSEMBLE.algorithm.id: STANDARD_ENSEMBLE,
     **{entry.algorithm.id: entry for entry in CONSENSUS},
+    OSM_CONTEXT.algorithm.id: OSM_CONTEXT,
 }
