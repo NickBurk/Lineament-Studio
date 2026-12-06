@@ -10,7 +10,10 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 from rasterio.transform import Affine
 
-from lineament_core.infrastructure.data.project import Project
+from lineament_core.infrastructure.data.project import (
+    Project,
+    RelinkConfirmationRequired,
+)
 from lineament_core.science.hillshade import Illumination
 from lineament_desktop.controller import ProjectController
 from lineament_desktop.workspace import ProjectWindow
@@ -126,6 +129,48 @@ def test_locate_relink_preserves_history_and_requires_confirmation_for_new_bytes
         controller.open_project(root)
         _wait(window)
         assert controller.snapshot["assets"][0] == current
+    finally:
+        controller.shutdown()
+        window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
+
+
+def test_shutdown_discards_completed_relink_confirmation(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    original = tmp_path / "source.tif"
+    replacement = tmp_path / "changed.tif"
+    _dem(original)
+    _dem(replacement, 10)
+    root = tmp_path / "project"
+    project = Project.create(root)
+    try:
+        asset = project.add_dem(original, "reference")
+        before = project.snapshot()
+    finally:
+        project.close()
+    window = ProjectWindow("en")
+    controller = ProjectController(window)
+    prompts = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: prompts.append(args))
+    try:
+        controller.open_project(root)
+        _wait(window)
+        controller._start("relink", root, replacement, (asset, None))
+        assert isinstance(
+            controller._future.exception(timeout=10), RelinkConfirmationRequired
+        )
+        assert window._busy
+        controller.shutdown()
+        controller._poll_operation()  # A queued timeout may outlive stopping the timer.
+        app.processEvents()
+        assert not prompts and not window._busy
+        assert controller._future is None and not controller._poll.isActive()
+        project = Project.open(root)
+        try:
+            assert project.snapshot() == before
+        finally:
+            project.close()
     finally:
         controller.shutdown()
         window.close()

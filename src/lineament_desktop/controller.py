@@ -167,13 +167,13 @@ class ProjectController(QObject):
     def _start(self, kind, root, source=None, mode=None):
         if self._process is not None or self.window._busy:
             raise RuntimeError("Another operation is active")
-        self.window.show_busy(self.window.text[kind])
+        self.window.show_busy(self.window.text["open" if kind == "refresh" else kind])
         self._operation_context = (kind, root, source, mode)
         self._future = self._pool.submit(_project_operation, kind, root, source, mode)
         self._poll.start()
 
     def _poll_operation(self):
-        if not self._future.done():
+        if self._closing or self._future is None or not self._future.done():
             return
         self._poll.stop()
         future = self._future
@@ -185,6 +185,8 @@ class ProjectController(QObject):
         self._operation_finished(self._operation_context, result)
 
     def _operation_finished(self, context, result):
+        if self._closing:
+            return
         kind, root, *request = context
         self.window.finish_busy()
         if kind == "relink" and isinstance(result, RelinkConfirmationRequired):
@@ -1185,3 +1187,7 @@ class ProjectController(QObject):
         self._discard_consensus_preview()
         self._pool.shutdown(wait=True, cancel_futures=False)
         self.map.shutdown()
+        self._future = None
+        self._operation_context = None
+        self.window.set_controller_ready(False)
+        self.window.finish_busy()
