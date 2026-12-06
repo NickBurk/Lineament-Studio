@@ -34,6 +34,12 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "relink": "Locate / relink DEM",
+        "relink_confirm": "The replacement differs from the original DEM. Create a new source version? Prior results keep their original provenance.\n{path}\n{digest}",
+        "source_missing": "{name} · Missing",
+        "source_unavailable": "{name} · Unavailable",
+        "source_changed": "{name} · Changed checksum",
+        "source_unsupported_sidecars": "{name} · External sidecar",
         "forest_train": "Train classical model",
         "forest_method": "Model",
         "train_review_forest": "Random Forest",
@@ -159,6 +165,12 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "relink": "Найти / перепривязать DEM",
+        "relink_confirm": "Файл отличается от исходного DEM. Создать новую версию источника? Прежние результаты сохранят исходный provenance.\n{path}\n{digest}",
+        "source_missing": "{name} · Файл отсутствует",
+        "source_unavailable": "{name} · Файл недоступен",
+        "source_changed": "{name} · Checksum изменился",
+        "source_unsupported_sidecars": "{name} · Внешний sidecar",
         "forest_train": "Обучить классическую модель",
         "forest_method": "Модель",
         "train_review_forest": "Случайный лес",
@@ -304,6 +316,7 @@ class ProjectWindow(QMainWindow):
     new_requested = Signal()
     open_requested = Signal()
     import_requested = Signal()
+    relink_requested = Signal()
     cancel_requested = Signal()
     run_requested = Signal()
     batch_requested = Signal()
@@ -325,6 +338,8 @@ class ProjectWindow(QMainWindow):
         self.text = _TEXT[language]
         self.project: ProjectRef | None = None
         self._controller_ready = False
+        self.relink_available = False
+        self.source_available = True
         self._busy = False
         self.vector_selected = False
         self.ensemble_available = False
@@ -340,6 +355,7 @@ class ProjectWindow(QMainWindow):
             ("new", self.new_requested),
             ("open", self.open_requested),
             ("import", self.import_requested),
+            ("relink", self.relink_requested),
             ("export", self.export_requested),
             ("ensemble", self.ensemble_requested),
             ("standard_ensemble", self.standard_ensemble_requested),
@@ -623,6 +639,7 @@ class ProjectWindow(QMainWindow):
         self.actions["new"].setEnabled(ready)
         self.actions["open"].setEnabled(ready)
         self.actions["import"].setEnabled(ready and self.project is not None)
+        self.actions["relink"].setEnabled(ready and self.relink_available)
         self.actions["export"].setEnabled(ready and self.vector_selected)
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
         self.actions["support"].setEnabled(ready and self.ensemble_available)
@@ -647,7 +664,10 @@ class ProjectWindow(QMainWindow):
             ready and self.project is not None and self.dem.count() > 0
         )
         self.actions["run"].setEnabled(
-            ready and self.project is not None and self.dem.count() > 0
+            ready
+            and self.project is not None
+            and self.dem.count() > 0
+            and self.source_available
         )
         self.actions["batch"].setEnabled(
             ready and self.project is not None and self.dem.count() > 1
