@@ -3,6 +3,7 @@
 import json
 import struct
 from dataclasses import replace
+from pathlib import Path
 from uuid import uuid4
 from zipfile import ZipFile
 
@@ -35,7 +36,7 @@ def _wait(window):
     raise AssertionError(window.statusBar().currentMessage())
 
 
-@pytest.mark.parametrize("source_format", ("geojson", "gpkg"))
+@pytest.mark.parametrize("source_format", ("geojson", "gpkg", "pbf"))
 def test_review_and_dataset_actions_save_then_extend_without_overwrite(
     tmp_path, monkeypatch, source_format
 ):
@@ -43,6 +44,11 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
     dem = tmp_path / "source.tif"
     values = np.zeros((64, 64), dtype="int16")
     values[:, 26:] = 100
+    north = 5500000
+    if source_format == "pbf":
+        from rasterio.warp import transform
+
+        north = transform("EPSG:4326", "EPSG:32633", [15.0], [50.0])[1][0] + 10
     with rasterio.open(
         dem,
         "w",
@@ -52,7 +58,7 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         height=64,
         dtype="int16",
         crs="EPSG:32633",
-        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+        transform=Affine(2, 0, 500000, 0, -2, north),
     ) as dst:
         dst.write(values, 1)
         dst.set_band_unit(1, "m")
@@ -212,6 +218,12 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
                 crs="EPSG:32633",
             )
             osm_options["source_layer"] = ""
+        elif source_format == "pbf":
+            osm_source.write_bytes(
+                (
+                    Path(__file__).parents[1] / "fixtures" / "osm-context.osm.pbf"
+                ).read_bytes()
+            )
         else:
             from rasterio.warp import transform
 

@@ -82,7 +82,15 @@ OSM_GEOPACKAGE = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
-OSM_IMPORTS = (OSM_CONTEXT, OSM_GEOPACKAGE)
+OSM_PBF = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_pbf", "1.0.0"),
+    OSM_CONTEXT.input_names,
+    OSM_CONTEXT.output_kinds,
+    OSM_CONTEXT.parameters,
+    supports_progress=True,
+    supports_cancellation=True,
+)
+OSM_IMPORTS = (OSM_CONTEXT, OSM_GEOPACKAGE, OSM_PBF)
 TRAIN_FOREST = AlgorithmDescriptor(
     AlgorithmRef("train_review_forest", "1.0.0"),
     frozenset(),
