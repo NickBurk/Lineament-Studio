@@ -75,28 +75,40 @@ mixed-validity DEM window of no more than one million cells.
    within the window to uint8 by the existing round-to-nearest formula.
    A constant observed population maps to zero. Reject a window without
    observed samples. Invalid entries do not participate in normalization.
-2. Apply Gaussian smoothing with explicit radius `ceil(3 × sigma)` and
-   the existing reflected window border. Apply the existing Sobel aperture,
-   derivative scaling and replicated window border. A usable gradient
-   requires every sample in the combined rectangular filter footprint to
-   be observed. Exclude gradients whose footprint touches an invalid
-   sample. The raster mask sets validity regardless of the stored fill.
+2. Smooth the uint8 grid to uint8 with OpenCV Gaussian smoothing of
+   explicit radius `ceil(3 × sigma)` and `BORDER_REFLECT_101`. Compute
+   signed int16 Sobel derivatives with `BORDER_REPLICATE`, scaling
+   aperture 7 by 1/16 as in the existing percentile path. The mask
+   guard is conservative square erosion by Gaussian radius plus
+   `aperture // 2`. Mask erosion treats exterior cells as observed.
+   Every in-window cell in that square must be observed. This guard
+   bounds the composed reflected/replicated sample footprint, including
+   narrow windows. Only masked-out implementation storage can be filled
+   with zero, and usable derivatives cannot depend on that fill.
 3. Compute L1 or L2 magnitude in float64. Derive linear percentiles from
-   positive usable magnitudes when requested. Quantize the gradient axis
-   into horizontal, vertical or diagonal pairs at 22.5° and 67.5°. Compare
-   against two usable neighbors on that axis, with a strict comparison
-   toward the negative canonical offset and an inclusive one toward the
-   positive offset. Centers lacking either usable neighbor are excluded.
-   Replicate the boundary magnitude at the outer window edge. Quantized
-   ties use the stated comparison consistently across the complete window.
+   positive usable magnitudes when requested. With `t = tan(pi/8)`,
+   choose the horizontal axis when `abs(dy) <= t * abs(dx)`, including
+   equality, and vertical when `abs(dx) <= t * abs(dy)`, including
+   equality. A zero gradient is ineligible. Otherwise choose the
+   diagonal descending to the right in row/column coordinates for equal
+   derivative signs, or ascending to the right for opposite signs.
+   The positive canonical offsets (row, column) are respectively
+   `(0,1)`, `(1,0)`, `(1,1)`, `(-1,1)`. Direction reversal leaves the
+   axis and comparison order unchanged. Compare strictly against the
+   negative offset and inclusively against the positive offset. Exclude
+   centers with a missing or unusable neighbor. Out-of-window neighbors
+   are missing, so an aliased outer-border plateau is never promoted.
 4. Retain the 8-connected weak components (`magnitude > low`) with at
-   least one strong pixel (`magnitude > high`). Connectivity excludes
-   masked and suppressed pixels. Compare against an independent scalar
-   flood-fill oracle. Equal percentiles and an empty positive population
-   have deterministic outcomes. Derive the Hough geometry using the
-   existing parameters and projected pixel-center conversion. Reject a
-   segment when its supercover pixel traversal crosses any invalid cell,
-   including internal corner ties.
+   least one strong pixel (`magnitude > high`), after suppression.
+   A diagonal connection only needs its two edge pixels to be eligible,
+   regardless of the adjacent corner-touch cells. Compare with an
+   independent scalar flood-fill oracle. Equal percentiles retain the
+   same derived thresholds. An empty positive population yields no edges
+   and, for percentile mode, thresholds 0/0 and count 0. Derive Hough
+   geometry using the existing options and native projected pixel
+   centers. Reject each segment touching an invalid supercover cell,
+   including either side at an exact corner crossing. This geometric
+   constraint is separate from connectivity between edge pixels.
 5. Record calibrated min/max, valid sample count, usable gradient count,
    filter and mask policy, threshold evidence and OpenCV/runtime versions.
    Existing Project publication and its commit boundary remain the same.
