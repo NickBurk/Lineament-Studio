@@ -2,11 +2,13 @@
 
 import base64
 import os
+import sys
 
 
 def write_pdf(staged, html, map_image):
     from PySide6.QtCore import QMarginsF, QUrl
     from PySide6.QtGui import (
+        QFont,
         QGuiApplication,
         QImage,
         QPageSize,
@@ -14,10 +16,15 @@ def write_pdf(staged, html, map_image):
         QTextDocument,
     )
 
+    # The generic Windows offscreen backend does not expose the native system
+    # fonts. A QGuiApplication with the Windows backend needs no visible window.
+    platform = "windows" if sys.platform == "win32" else "offscreen"
     app = QGuiApplication.instance() or QGuiApplication(
-        ["lineament-report", "-platform", "offscreen"]
+        ["lineament-report", "-platform", platform]
     )
     document = QTextDocument()
+    if sys.platform == "win32":
+        document.setDefaultFont(QFont("Segoe UI", 10))
     url = "lineament-report-map.png"
     image = QImage.fromData(base64.b64decode(map_image.split(",", 1)[1]), "PNG")
     if image.isNull():
