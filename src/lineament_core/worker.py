@@ -19,6 +19,8 @@ from .infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     STANDARD_ENSEMBLE,
+    SCIENTIFIC_REPORTS,
+    SCIENTIFIC_REPORT_PDF,
     CLASSICAL_MODELS,
 )
 from .infrastructure.data.manifest import ProjectError, external
@@ -216,6 +218,7 @@ def serve(
     review_snapshot=None,
     dataset_archive=None,
     consensus_sources=(),
+    pdf_writer=None,
 ) -> ExitCode:
     """Consume one job and cooperative cancellation records from binary streams."""
     try:
@@ -239,6 +242,8 @@ def serve(
         else:
             if (
                 exchange_target is None
+                or (exchange is SCIENTIFIC_REPORT_PDF and pdf_writer is None)
+                or (exchange in SCIENTIFIC_REPORTS and review_snapshot is not None)
                 or (
                     (exchange is DATASET_EXPORT or training_job is not None)
                     and review_snapshot is None
@@ -375,6 +380,21 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange in SCIENTIFIC_REPORTS:
+            from .science.report import export_scientific_report
+
+            export_scientific_report(
+                project_root,
+                str(job.inputs["source"].id),
+                exchange_target,
+                output_format="pdf" if exchange is SCIENTIFIC_REPORT_PDF else "html",
+                pdf_writer=pdf_writer,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "scientific_report")
         elif training_job is not None:
             from .infrastructure.data.ml_dataset import export_trained_forest
 
@@ -488,7 +508,7 @@ def serve(
         reader.join()
 
 
-def main() -> int:
+def main(*, pdf_writer=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("project", nargs="?", type=Path)
     parser.add_argument("--probe", action="store_true")
@@ -510,6 +530,7 @@ def main() -> int:
         review_snapshot=args.review_snapshot,
         dataset_archive=args.dataset_archive,
         consensus_sources=args.consensus_source,
+        pdf_writer=pdf_writer,
     )
 
 

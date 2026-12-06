@@ -30,6 +30,23 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+SCIENTIFIC_REPORT = AlgorithmDescriptor(
+    AlgorithmRef("export_scientific_report", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"scientific_report"}),
+    {"language": Parameter(ParameterType.STRING, default="ru")},
+    supports_progress=True,
+    supports_cancellation=True,
+)
+SCIENTIFIC_REPORT_PDF = AlgorithmDescriptor(
+    AlgorithmRef("export_scientific_report_pdf", "1.0.0"),
+    SCIENTIFIC_REPORT.input_names,
+    SCIENTIFIC_REPORT.output_kinds,
+    SCIENTIFIC_REPORT.parameters,
+    supports_progress=True,
+    supports_cancellation=True,
+)
+SCIENTIFIC_REPORTS = (SCIENTIFIC_REPORT, SCIENTIFIC_REPORT_PDF)
 STANDARD_ENSEMBLE = AlgorithmDescriptor(
     AlgorithmRef("standard_ensemble_export", "1.0.0"),
     frozenset({"source"}),
@@ -93,4 +110,5 @@ EXCHANGES = {
     **{key: descriptor for key, (descriptor, _) in CLASSICAL_MODELS.items()},
     STANDARD_ENSEMBLE.algorithm.id: STANDARD_ENSEMBLE,
     **{entry.algorithm.id: entry for entry in CONSENSUS},
+    **{entry.algorithm.id: entry for entry in SCIENTIFIC_REPORTS},
 }
