@@ -91,6 +91,17 @@ OSM_PBF = AlgorithmDescriptor(
     supports_cancellation=True,
 )
 OSM_IMPORTS = (OSM_CONTEXT, OSM_GEOPACKAGE, OSM_PBF)
+OSM_ONLINE = AlgorithmDescriptor(
+    AlgorithmRef("query_osm_overpass", "1.0.0"),
+    OSM_CONTEXT.input_names,
+    OSM_CONTEXT.output_kinds,
+    {
+        "bounds": Parameter(ParameterType.ARRAY),
+        "categories": Parameter(ParameterType.ARRAY),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
 TRAIN_FOREST = AlgorithmDescriptor(
     AlgorithmRef("train_review_forest", "1.0.0"),
     frozenset(),
@@ -126,4 +137,5 @@ EXCHANGES = {
     STANDARD_ENSEMBLE.algorithm.id: STANDARD_ENSEMBLE,
     **{entry.algorithm.id: entry for entry in CONSENSUS},
     **{entry.algorithm.id: entry for entry in OSM_IMPORTS},
+    OSM_ONLINE.algorithm.id: OSM_ONLINE,
 }
