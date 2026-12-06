@@ -1,6 +1,7 @@
 """The bundled acceptance path must exercise the actual Qt controller."""
 
 import json
+import platform
 import subprocess
 import sys
 
@@ -45,3 +46,4 @@ def test_smoke_desktop_creates_runs_and_reopens(tmp_path):
     assert evidence["results"] == 6 and evidence["preview"] == "passed"
     assert evidence["pdf_report"] == "passed"
     assert evidence["batch_results"] == 2
+    assert evidence["python"] == platform.python_version()
