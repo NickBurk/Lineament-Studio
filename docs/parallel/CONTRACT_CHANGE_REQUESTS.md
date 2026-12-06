@@ -70,6 +70,29 @@ requires explicit confirmed decisions and a separate derived set. Geological
 Order and class dictionary choices remain under their existing requirements
 and OQ-35. Detached exports do not authorize a new Project format.
 
+## CCR-008 — geological order in detached review snapshots
+
+The existing PR #45 trial proposes a separately versioned detached annotation
+snapshot. A version 1 snapshot remains byte-for-byte compatible. Only explicit
+assignment creates version 2. Source CRS, project/result binding, reviewer,
+evidence and assignment time remain independently verifiable. The project
+format stays at Manifest 2.0 / SQLite 3 for this detached operation.
+
+The trial predates the accepted Consensus implementation. Its current
+Consensus comparison takes status, geometry and field-check evidence from
+the snapshot. Geological Order needs a stated representation before a v2
+candidate may enter that operation. Proposed: expose Geological Order as
+separate review evidence and leave it unresolved when reviewers disagree.
+Keep their original snapshots and exact checksums. A confirmed geological
+selection needs distinct attribution and confirmation in any derived
+consensus exchange. Existing v1 consensus documents retain their encoding.
+
+The detached scope and production Catalog under CCR-007 have separate
+approval and compatibility gates. OQ-35 remains open. Test v1/v2 readers,
+assignment, carry, clear, conflict, preservation of reviewer attribution,
+and preservation of revision/checksum in Dataset Builder. Verify the
+exact current Worker, Desktop and Consensus candidate on both platforms.
+
 ## CCR-009 — supported native libraries in the Windows release bundle
 
 Status: proposed for architecture review. Source: NFR-SEC-001, OQ-03,
