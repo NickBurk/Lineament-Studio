@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import platform
 import subprocess
 from uuid import uuid4
 from zipfile import ZipFile
@@ -119,6 +120,7 @@ def main():
     evidence = json.loads(smoke.stdout.decode().splitlines()[-1])
     assert evidence["results"] == 6 and evidence["preview"] == "passed"
     assert evidence["review_dataset"] == "passed"
+    assert evidence["python"] == platform.python_version()
 
     # Independently inspect the bundled app's persisted output from the runner.
     reopened = Project.open(root)

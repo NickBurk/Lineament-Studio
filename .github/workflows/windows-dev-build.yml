@@ -33,15 +33,27 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      UV_PYTHON: '3.11.18'
+      UV_MANAGED_PYTHON: 'true'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.11'
-      - name: Install locked build tools
+      - name: Provision patched CPython and locked build tools
+        shell: pwsh
         run: |
           python -m pip install uv==0.13.9
-          uv sync --locked --group desktop --group build --python 3.11
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv python install $env:UV_PYTHON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv sync --locked --group desktop --group build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $info = uv run --locked --group desktop --group build python -c "import json, platform, sqlite3, ssl; print(json.dumps(dict(python=platform.python_version(), openssl=ssl.OPENSSL_VERSION, sqlite=sqlite3.sqlite_version, platform=platform.platform())))"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (($info | ConvertFrom-Json).python -cne $env:UV_PYTHON) { throw 'Unexpected build interpreter' }
+          $info | Out-File -Encoding utf8 windows-dev-toolchain.json
       - name: Test Desktop and Worker before packaging
         run: uv run --locked --group desktop --group build pytest -ra tests/desktop tests/integration/test_worker.py --junitxml=windows-dev-junit.xml
       - name: Build PyInstaller Onedir
@@ -77,7 +89,8 @@ jobs:
           github.head_ref == 'feature/rel001-portable-evidence' ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
-          github.head_ref == 'feature/ml001-extra-trees-gradient-boost'
+          github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
+          github.head_ref == 'feature/rel-windows-cpython-runtime'
         shell: pwsh
         run: |
           $version = uv run --locked --group desktop --group build python -c "from importlib.metadata import version; print(version('lineament-core'))"
@@ -107,7 +120,8 @@ jobs:
           github.head_ref == 'feature/rel001-portable-evidence' ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
-          github.head_ref == 'feature/ml001-extra-trees-gradient-boost'
+          github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
+          github.head_ref == 'feature/rel-windows-cpython-runtime'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: LineamentStudio-Windows-x64-portable-development-${{ github.sha }}
@@ -118,7 +132,8 @@ jobs:
           inputs.installer == true ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
-          github.head_ref == 'feature/ml001-extra-trees-gradient-boost'
+          github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
+          github.head_ref == 'feature/rel-windows-cpython-runtime'
         shell: pwsh
         run: |
           $unpacked = Join-Path $env:RUNNER_TEMP 'lineament-portable-probe/LineamentStudio'
@@ -129,7 +144,8 @@ jobs:
           inputs.installer == true ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
-          github.head_ref == 'feature/ml001-extra-trees-gradient-boost'
+          github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
+          github.head_ref == 'feature/rel-windows-cpython-runtime'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: LineamentStudio-Windows-x64-installer-development-${{ github.sha }}
@@ -144,6 +160,7 @@ jobs:
             windows-dev-junit.xml
             windows-dev-sha256.txt
             windows-dev-smoke.json
+            windows-dev-toolchain.json
             windows-dev-proj-inventory.txt
             windows-dev-file-inventory.txt
             windows-dev-licenses.json
