@@ -121,3 +121,48 @@ remains usable for integration while release acceptance is open.
 - [Exact Windows inventory](https://github.com/NickBurk/Lineament-Studio/actions/runs/47552590807/artifacts/15946813962)
 - [OpenSSL support notice](https://mirror.openssl-library.org/post/2026-11-01-eol34-36/)
 - [Rasterio build and compatibility requirements](https://rasterio.readthedocs.io/en/latest/installation.html)
+
+## CCR-010 — activate guarded Canny/Hough in project jobs
+
+Status: PROPOSED. Owner coordination: Agent01. Requirements: DET-001, PROJ-002,
+PROJ-011. Affected consumers: Worker registry, Project Storage validation and
+recovery, Desktop, and QGIS. The independently reviewed
+[mixed-validity kernel](https://github.com/NickBurk/Lineament-Studio/pull/68)
+can already run against a bounded GeoTIFF window.
+
+Propose explicit selection of `canny_hough` version `1.4.0` using the existing
+Canny job fields and window limit. Derive guarded execution from the algorithm
+version. Retain all earlier versions and their defaults. For this profile,
+accept the native-pixel Hough options and absolute or percentile thresholds.
+Keep optional metric-length filtering, scaling and postprocessing attached to
+their existing versions. Desktop and QGIS expose the new profile explicitly.
+
+Use existing GeoPackage publication, provenance schema 2, Manifest 2.0,
+SQLite schema 3 and Wire 1.0. Only artifacts from 1.4.0 carry the additional
+`parameters.mask` object comprising `valid_sample_count`,
+`usable_gradient_count`, `gaussian_radius`, `guard_radius` and policy
+`square-guard-supercover`. Require integral counts with
+`0 <= usable_gradient_count <= valid_sample_count <= width * height` and at
+least one observed sample. Recompute the radii from validated Canny options.
+When using percentiles, bound the positive-gradient count by the usable count.
+Reuse the existing finite min/max, threshold, dependency, source and output
+checksum validation. Export retains stored mask evidence with native geometry
+converted only for RFC 7946 output.
+
+Older applications recognize persisted vectors by algorithm and version.
+The older reader can reject the entire project once it encounters 1.4.0
+provenance, even when Manifest and SQLite schema numbers match. Before
+activating this profile, verify a real historical reader against a project
+containing a 1.4.0 result, including read and recovery paths and unchanged
+manifest, catalog and artifact bytes. Approve an explicit compatibility
+policy before enabling publication. Options are to accept safe older-reader
+rejection with an explicit compatibility notice and pre-publication backup,
+or defer project publication and retain standalone export until a versioned
+storage compatibility policy is approved. Silent omission of the result
+would alter the project view and is outside this proposal.
+
+Acceptance also requires valid and forged mask provenance, a mixed-validity
+job with no remaining edges, cancellation before commit, checksum tampering,
+the oldest supported vector fixture, and Worker → Project → Desktop map →
+GeoJSON → reopen on Ubuntu and Windows. Whole-raster detection and scientific
+validation on regional DEMs remain separate. No runtime is enabled by this CCR.
