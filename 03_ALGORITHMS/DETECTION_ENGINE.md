@@ -129,7 +129,10 @@ Proposed for independent scientific review. This candidate specifies the
 edge bitmap up to global hysteresis. It does not activate a Worker version,
 change a project format, or define tile-local Hough line consolidation.
 
-1. Scan calibrated finite observed samples in row-major core tiles, with no
+1. Run every pass against one private, checksum-verified GeoTIFF snapshot
+   with the existing self-contained-source policy. Reverify its digest
+   before accepting output, so a change during the run rejects the result.
+   Scan calibrated finite observed samples in row-major core tiles with no
    halo read in this pass. Compute one float64 min/max and valid count for
    the source. Reject an empty population or nonfinite span. Apply the
    bounded profile's uint8 conversion to all later halo reads with this
@@ -146,9 +149,19 @@ change a project format, or define tile-local Hough line consolidation.
    suppression. Use the same nonnegative float64 magnitudes as in the
    bounded profile. A candidate bounded-memory implementation stores
    those magnitudes in temporary runs and performs radix selection on
-   their ordered IEEE-754 binary64 bit patterns. Use the bounded profile's
-   linear interpolation and 0/0/count 0 behavior. No tile-local quantiles
-   or approximation. Test tied, fractional-rank and empty populations.
+   their ordered IEEE-754 binary64 bit patterns. Match NumPy 2.4.6
+   `percentile(method="linear")`: calculate binary64 `q = p / 100`, then
+   `r = (n - 1) * q`, then `t = r - floor(r)`. Find the samples `a` and
+   `b` at the clipped floor/ceil ranks. With `d = b - a`, use
+   `a + d * t` for `t < 0.5` and `b - d * (1 - t)` otherwise,
+   rounding each operation in binary64 without fused arithmetic. Never
+   replace the endpoint-directed interpolation with an algebraic rewrite.
+   Preserve 0/0/count 0 for an empty population. No tile-local quantiles.
+   Alongside tied and empty cases, test `a=0x1.a8cd2a22dd5a0p+9`,
+   `b=0x1.59aa042bf3390p+15`, `p=0x1.8ffffffffffffp+6`: the bounded
+   implementation returns `0x1.59aa042bf338fp+15`. An unconditional
+   interpolation from `a` returns `b` and would drop `b` from the strict
+   strong population.
 4. Calculate weak and strong candidates at the shared thresholds after
    suppression. Label 8-connected weak components inside each core.
    Union every adjacent pair of weak pixels on opposite seams, including
@@ -168,10 +181,12 @@ Acceptance: identical edge bitmaps against the approved guarded bounded
 oracle on overlapping-size inputs. Exercise a step through seams, a weak
 chain seeded across multiple seams, corner-only connectivity, a NoData
 hole that cuts a weak chain, distinct local elevation ranges, a constant
-site and partial/small tiles. Vary core size and require NMS agreement
-across seams and outer borders. Quantile evidence must agree with the
-whole positive population. Prove tile order makes no difference to the
-edge bitmap. Tile-local Hough needs separately reviewed cross-tile line
+site, partial/small tiles and an injected snapshot change. Vary core size
+and offsets. Compare gradient bits and NMS bitmaps at seams, clipped
+corners, shortened tiles and real outer borders. Quantile evidence must
+match all threshold bits from the whole positive population. Permute the
+scheduling and union order without changing core ownership and require
+the same edge bitmap. Tile-local Hough needs separately reviewed cross-tile line
 consolidation with native metre tolerances, duplicates and confidence
 evidence before claiming full-raster line extraction. Regional scientific
 acceptance remains separate.
