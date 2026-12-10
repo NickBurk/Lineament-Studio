@@ -22,7 +22,7 @@ Implementation/test evidence заполняются только по факти
 | DATA-004 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Vector import integration |
 | DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged |
 | DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
-| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
+| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | partial: local GeoJSON, GeoPackage, bounded PBF and explicit Overpass ways candidate with Qt overlay and attribution; live service/runtime evidence, richer queries and catalog pending |
 | DATA-007 | PERFORMANCE_REQUIREMENTS | data.windowed | P0 | large-raster benchmark |
 | PRE-001 | DEM_PROCESSING | preprocessing | P0 | analytic surface fixtures |
 | PRE-002 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
@@ -57,7 +57,7 @@ Implementation/test evidence заполняются только по факти
 | DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot; full Dataset Builder UI pending |
 | DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending |
 | DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip |
-| ML-001 | ML_ENGINE | ml | P1 | partial: offline Random Forest with verified spatial held-out classes; Extra Trees/Boosting and regional validation pending |
+| ML-001 | ML_ENGINE | ml | P1 | partial: offline Random Forest, Extra Trees and Gradient Boosting candidate with verified spatial held-out classes; Windows frozen compatibility and regional validation pending |
 | ML-002 | ML_ENGINE | ml | P1 | partial: model archive includes exact input digests, feature schema, runtime/version and split metrics; project model registry pending |
 | UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
 | UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |

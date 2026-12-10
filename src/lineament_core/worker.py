@@ -19,7 +19,10 @@ from .infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     STANDARD_ENSEMBLE,
-    TRAIN_FOREST,
+    OSM_IMPORTS,
+    OSM_ONLINE,
+    OSM_PBF,
+    CLASSICAL_MODELS,
 )
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
@@ -214,6 +217,7 @@ def serve(
     *,
     exchange_target=None,
     review_snapshot=None,
+    osm_source=None,
     dataset_archive=None,
     consensus_sources=(),
 ) -> ExitCode:
@@ -226,10 +230,12 @@ def serve(
         if not isinstance(job, Job):
             return ExitCode.INVALID_REQUEST
         exchange = EXCHANGES.get(job.algorithm.id)
+        training_job = CLASSICAL_MODELS.get(job.algorithm.id)
         if exchange is None:
             if (
                 exchange_target is not None
                 or review_snapshot is not None
+                or osm_source is not None
                 or dataset_archive is not None
                 or consensus_sources
             ):
@@ -238,13 +244,19 @@ def serve(
         else:
             if (
                 exchange_target is None
-                or ((exchange is TRAIN_FOREST) != (dataset_archive is not None))
-                or (exchange is TRAIN_FOREST and review_snapshot is None)
+                or ((exchange in OSM_IMPORTS) != (osm_source is not None))
+                or (
+                    (exchange in OSM_IMPORTS or exchange is OSM_ONLINE)
+                    and review_snapshot is not None
+                )
+                or (
+                    (exchange is DATASET_EXPORT or training_job is not None)
+                    and review_snapshot is None
+                )
+                or ((training_job is not None) != (dataset_archive is not None))
                 or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
                 or bool(consensus_sources) != (exchange in CONSENSUS)
                 or (exchange in CONSENSUS and review_snapshot is not None)
-                or exchange is DATASET_EXPORT
-                and review_snapshot is None
             ):
                 return ExitCode.INVALID_REQUEST
             exchange_target = external(str(exchange_target))
@@ -253,6 +265,8 @@ def serve(
             if review_snapshot is not None:
                 review_snapshot = external(str(review_snapshot))
             consensus_sources = tuple(external(str(path)) for path in consensus_sources)
+            if osm_source is not None:
+                osm_source = external(str(osm_source))
             if dataset_archive is not None:
                 dataset_archive = external(str(dataset_archive))
             registry = AlgorithmRegistry()
@@ -373,7 +387,31 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
-        elif exchange is TRAIN_FOREST:
+        elif exchange is OSM_ONLINE:
+            from .infrastructure.gis.osm_context import export_online_osm_context
+
+            export_online_osm_context(
+                exchange_target,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "osm_context")
+        elif exchange in OSM_IMPORTS:
+            from .infrastructure.gis.osm_context import export_osm_context
+
+            export_osm_context(
+                osm_source,
+                exchange_target,
+                pbf=exchange is OSM_PBF,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "osm_context")
+        elif training_job is not None:
             from .infrastructure.data.ml_dataset import export_trained_forest
 
             export_trained_forest(
@@ -381,12 +419,13 @@ def serve(
                 dataset_archive,
                 review_snapshot,
                 exchange_target,
+                method=training_job[1],
                 **parameters,
                 cancelled=cancelled,
                 progress=progress,
                 on_commit_started=before_commit,
             )
-            artifact = ArtifactRef(job.id, "forest_model")
+            artifact = ArtifactRef(job.id, next(iter(exchange.output_kinds)))
         elif exchange is STANDARD_ENSEMBLE:
             from .science.ensemble_standard import export_standard_ensemble
 
@@ -491,6 +530,7 @@ def main() -> int:
     parser.add_argument("--probe", action="store_true")
     parser.add_argument("--exchange-target", type=Path)
     parser.add_argument("--review-snapshot", type=Path)
+    parser.add_argument("--osm-source", type=Path)
     parser.add_argument("--dataset-archive", type=Path)
     parser.add_argument("--consensus-source", type=Path, action="append", default=[])
     args = parser.parse_args()
@@ -505,6 +545,7 @@ def main() -> int:
         sys.stdout.buffer,
         exchange_target=args.exchange_target,
         review_snapshot=args.review_snapshot,
+        osm_source=args.osm_source,
         dataset_archive=args.dataset_archive,
         consensus_sources=args.consensus_source,
     )

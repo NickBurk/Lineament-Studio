@@ -2,6 +2,7 @@
 
 from lineament_core.application import AlgorithmDescriptor, Parameter, ParameterType
 from lineament_core.domain import AlgorithmRef
+from lineament_core.science.classical_ensembles import EXTRA_TREES, GRADIENT_BOOST
 
 REVIEW_EXPORT = AlgorithmDescriptor(
     AlgorithmRef("expert_review_snapshot", "1.0.0"),
@@ -58,6 +59,49 @@ CONSENSUS_EXPORT = AlgorithmDescriptor(
     supports_cancellation=True,
 )
 CONSENSUS = (CONSENSUS_PREVIEW, CONSENSUS_EXPORT)
+OSM_CONTEXT = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_context", "1.0.0"),
+    frozenset(),
+    frozenset({"osm_context"}),
+    {
+        "source_label": Parameter(ParameterType.STRING),
+        "acquisition_date": Parameter(ParameterType.STRING),
+        "categories": Parameter(ParameterType.ARRAY),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
+OSM_GEOPACKAGE = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_geopackage", "1.0.0"),
+    OSM_CONTEXT.input_names,
+    OSM_CONTEXT.output_kinds,
+    {
+        **OSM_CONTEXT.parameters,
+        "source_layer": Parameter(ParameterType.STRING, default=""),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
+OSM_PBF = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_pbf", "1.0.0"),
+    OSM_CONTEXT.input_names,
+    OSM_CONTEXT.output_kinds,
+    OSM_CONTEXT.parameters,
+    supports_progress=True,
+    supports_cancellation=True,
+)
+OSM_IMPORTS = (OSM_CONTEXT, OSM_GEOPACKAGE, OSM_PBF)
+OSM_ONLINE = AlgorithmDescriptor(
+    AlgorithmRef("query_osm_overpass", "1.0.0"),
+    OSM_CONTEXT.input_names,
+    OSM_CONTEXT.output_kinds,
+    {
+        "bounds": Parameter(ParameterType.ARRAY),
+        "categories": Parameter(ParameterType.ARRAY),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
 TRAIN_FOREST = AlgorithmDescriptor(
     AlgorithmRef("train_review_forest", "1.0.0"),
     frozenset(),
@@ -66,13 +110,32 @@ TRAIN_FOREST = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+CLASSICAL_MODELS = {
+    TRAIN_FOREST.algorithm.id: (TRAIN_FOREST, None),
+    **{
+        algorithm_id: (
+            AlgorithmDescriptor(
+                AlgorithmRef(algorithm_id, "1.0.0"),
+                frozenset(),
+                frozenset({"classical_model"}),
+                {"seed": Parameter(ParameterType.INTEGER, default=1)},
+                supports_progress=True,
+                supports_cancellation=True,
+            ),
+            method,
+        )
+        for algorithm_id, method in (
+            ("train_review_extra_trees", EXTRA_TREES),
+            ("train_review_gradient_boost", GRADIENT_BOOST),
+        )
+    },
+}
 EXCHANGES = {
-    item.algorithm.id: item
-    for item in (
-        REVIEW_EXPORT,
-        DATASET_EXPORT,
-        STANDARD_ENSEMBLE,
-        TRAIN_FOREST,
-        *CONSENSUS,
-    )
+    REVIEW_EXPORT.algorithm.id: REVIEW_EXPORT,
+    DATASET_EXPORT.algorithm.id: DATASET_EXPORT,
+    **{key: descriptor for key, (descriptor, _) in CLASSICAL_MODELS.items()},
+    STANDARD_ENSEMBLE.algorithm.id: STANDARD_ENSEMBLE,
+    **{entry.algorithm.id: entry for entry in CONSENSUS},
+    **{entry.algorithm.id: entry for entry in OSM_IMPORTS},
+    OSM_ONLINE.algorithm.id: OSM_ONLINE,
 }

@@ -34,7 +34,28 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
-        "forest_train": "Train Random Forest",
+        "osm_import": "Import local OSM",
+        "osm_open": "Open OSM context",
+        "osm_online": "Query OSM online",
+        "osm_bounds": "WGS84 bounds: south west north east",
+        "osm_bounds_hint": "Four numbers separated by spaces",
+        "osm_online_consent": "Send the selected bounds and categories to overpass-api.de?",
+        "osm_online_invalid": "Enter four WGS84 bounds spanning up to 0.2° per axis and select categories.",
+        "osm_source": "Original data source",
+        "osm_layer": "GeoPackage layer name",
+        "osm_layer_hint": "Required when the file has multiple spatial layers",
+        "osm_date": "Acquisition date",
+        "osm_roads": "Roads",
+        "osm_railways": "Railways",
+        "osm_waterways": "Waterways",
+        "osm_power": "Power",
+        "osm_buildings": "Buildings",
+        "osm_required": "Enter the source and choose categories.",
+        "forest_train": "Train classical model",
+        "forest_method": "Model",
+        "train_review_forest": "Random Forest",
+        "train_review_extra_trees": "Extra Trees",
+        "train_review_gradient_boost": "Gradient Boosting",
         "forest_dataset": "Select verified training dataset",
         "forest_seed": "Random seed",
         "standard_ensemble": "Run standard Ensemble",
@@ -155,7 +176,28 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
-        "forest_train": "Обучить случайный лес",
+        "osm_import": "Импорт локальных данных OSM",
+        "osm_open": "Открыть слой OSM",
+        "osm_online": "Запросить OSM онлайн",
+        "osm_bounds": "Границы WGS84: юг запад север восток",
+        "osm_bounds_hint": "Четыре числа через пробел",
+        "osm_online_consent": "Отправить выбранные границы и категории на overpass-api.de?",
+        "osm_online_invalid": "Укажите четыре границы WGS84 с размером до 0,2° по каждой оси и выберите категории.",
+        "osm_source": "Источник исходных данных",
+        "osm_layer": "Имя слоя GeoPackage",
+        "osm_layer_hint": "Обязательно для файла с несколькими пространственными слоями",
+        "osm_date": "Дата получения",
+        "osm_roads": "Дороги",
+        "osm_railways": "Железные дороги",
+        "osm_waterways": "Водотоки",
+        "osm_power": "Электросети",
+        "osm_buildings": "Здания",
+        "osm_required": "Укажите источник и выберите категории.",
+        "forest_train": "Обучить классическую модель",
+        "forest_method": "Модель",
+        "train_review_forest": "Случайный лес",
+        "train_review_extra_trees": "Extra Trees",
+        "train_review_gradient_boost": "Градиентный бустинг",
         "forest_dataset": "Выберите проверенный обучающий архив",
         "forest_seed": "Начальное число генератора",
         "standard_ensemble": "Запустить стандартный Ensemble",
@@ -309,6 +351,9 @@ class ProjectWindow(QMainWindow):
     custom_rank_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    osm_import_requested = Signal()
+    osm_open_requested = Signal()
+    osm_online_requested = Signal()
     forest_requested = Signal()
     consensus_requested = Signal()
 
@@ -342,6 +387,9 @@ class ProjectWindow(QMainWindow):
             ("custom_rank", self.custom_rank_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("osm_import", self.osm_import_requested),
+            ("osm_open", self.osm_open_requested),
+            ("osm_online", self.osm_online_requested),
             ("forest_train", self.forest_requested),
             ("consensus_preview", self.consensus_requested),
         ):
@@ -627,6 +675,10 @@ class ProjectWindow(QMainWindow):
         self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        for action in ("osm_import", "osm_open", "osm_online"):
+            self.actions[action].setEnabled(
+                ready and self.project is not None and self.dem.count() > 0
+            )
         self.actions["forest_train"].setEnabled(ready and self.project is not None)
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)

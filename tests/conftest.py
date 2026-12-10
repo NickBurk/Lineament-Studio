@@ -24,3 +24,11 @@ def job(job_frame) -> Job:
 @pytest.fixture
 def event_frames() -> list[bytes]:
     return (FIXTURES / "completed.jsonl").read_bytes().splitlines(keepends=True)
+
+
+@pytest.fixture
+def training_project(tmp_path):
+    from scripts.qa_training_project import training_project as create_training_project
+
+    with create_training_project(tmp_path) as fixture:
+        yield fixture

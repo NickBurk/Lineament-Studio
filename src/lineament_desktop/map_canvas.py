@@ -20,6 +20,7 @@ from rasterio.vrt import WarpedVRT
 from rasterio.warp import transform as transform_points
 from rasterio.windows import Window
 
+from lineament_core.infrastructure.gis.osm_context import read_osm_lines
 from lineament_core.infrastructure.gis.vector import read_candidate_lines
 from lineament_core.science.detection import DETECTORS
 
@@ -67,17 +68,36 @@ def _render(layers, grid, rect, pixels):
         if not layer.visible:
             output.append(None)
             continue
-        if layer.kind in DETECTORS:
-            source_crs, segments = read_candidate_lines(layer.path)
-            points = [point for geometry, _, _ in segments for point in geometry]
-            if points:
-                x, y = zip(*points, strict=True)
-                if rasterio.crs.CRS.from_wkt(source_crs) != crs:
-                    with rasterio.Env(PROJ_NETWORK="OFF"):
-                        x, y = transform_points(source_crs, crs, x, y)
-                inverse = ~transform
-                points = [inverse @ point for point in zip(x, y, strict=True)]
-            output.append(points)
+        if layer.kind in DETECTORS or layer.kind == "osm_context":
+            try:
+                if layer.kind == "osm_context":
+                    source_crs = "EPSG:4326"
+                    points = [
+                        point
+                        for segment in read_osm_lines(layer.path)
+                        for point in segment
+                    ]
+                else:
+                    source_crs, segments = read_candidate_lines(layer.path)
+                    points = [
+                        point for geometry, _, _ in segments for point in geometry
+                    ]
+                if points:
+                    x, y = zip(*points, strict=True)
+                    if rasterio.crs.CRS.from_user_input(source_crs) != crs:
+                        with rasterio.Env(PROJ_NETWORK="OFF"):
+                            x, y = transform_points(source_crs, crs, x, y)
+                    inverse = ~transform
+                    points = [inverse @ point for point in zip(x, y, strict=True)]
+                    if layer.kind == "osm_context" and not np.isfinite(points).all():
+                        raise ValueError(
+                            "OSM context cannot be aligned to the project grid"
+                        )
+                output.append(points)
+            except (OSError, ValueError, rasterio.errors.RasterioError) as error:
+                if layer.kind != "osm_context":
+                    raise
+                output.append(error)
             continue
         with rasterio.open(layer.path) as source:
             if source.crs is None:
@@ -178,9 +198,14 @@ class MapCanvas(QGraphicsView):
         self.scene().clear()
         self._items = []
         for layer in layers:
-            if layer.kind in DETECTORS:
+            if layer.kind in DETECTORS or layer.kind == "osm_context":
                 item = QGraphicsPathItem()
-                pen = QPen(Qt.GlobalColor.yellow)
+                color = (
+                    Qt.GlobalColor.cyan
+                    if layer.kind == "osm_context"
+                    else Qt.GlobalColor.yellow
+                )
+                pen = QPen(color)
                 pen.setCosmetic(True)
                 pen.setWidth(2)
                 item.setPen(pen)
@@ -257,6 +282,11 @@ class MapCanvas(QGraphicsView):
         if result is None:
             return
         for item, layer, preview in zip(self._items, self._layers, result, strict=True):
+            if isinstance(preview, Exception):
+                item.setPath(QPainterPath())
+                item.setVisible(False)
+                self.preview_error.emit(str(preview))
+                continue
             if preview is None:
                 item.setVisible(False)
                 continue
