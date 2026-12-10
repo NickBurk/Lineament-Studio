@@ -20,7 +20,7 @@ assert Path(lineament_core.__file__).is_relative_to(sys.prefix)
 assert sys.version_info[:2] == (3, 11)
 installed = distribution("lineament-core")
 requirements = installed.requires or []
-expected = {"numpy", "pyside6", "rasterio", "opencv-contrib-python-headless", "pyogrio"}
+expected = {"numpy", "pyside6", "rasterio", "opencv-contrib-python-headless", "pyogrio", "scikit-learn"}
 assert len(requirements) == len(expected)
 for item in requirements:
     match = re.fullmatch(r"([a-z0-9-]+)==([0-9.]+); extra == 'desktop'", item)

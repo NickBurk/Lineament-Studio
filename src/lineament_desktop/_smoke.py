@@ -1,6 +1,7 @@
 """Internal bundle acceptance path through the real Qt controller."""
 
 import json
+import platform
 import sys
 import time
 from pathlib import Path
@@ -131,6 +132,7 @@ def main(arguments):
         json.dumps(
             {
                 "project": str(root),
+                "python": platform.python_version(),
                 "results": len(algorithms),
                 "preview": "passed",
                 "review_dataset": "passed",

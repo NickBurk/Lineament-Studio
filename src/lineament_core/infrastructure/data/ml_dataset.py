@@ -9,6 +9,7 @@ from stat import S_ISREG
 import json
 import os
 
+from lineament_core.science.classical_ensembles import train_ensemble
 from lineament_core.science.classical_forest import Example, train_forest
 from lineament_core.science.dataset_chips import plan_chips
 
@@ -235,6 +236,7 @@ def export_trained_forest(
     destination,
     *,
     seed=1,
+    method=None,
     cancelled=lambda: False,
     progress=lambda _: None,
     on_commit_started=lambda: None,
@@ -285,17 +287,14 @@ def export_trained_forest(
                 StopIteration,
             ) as error:
                 raise ValueError("Malformed physical dataset archive") from error
-        model = folder / "forest.yml"
-        report = train_forest(
-            rows,
-            metres,
-            model,
-            seed=seed,
-            cancelled=cancelled,
-            progress=progress,
-        )
+        model = folder / ("forest.yml" if method is None else "model.json")
+        training = {"seed": seed, "cancelled": cancelled, "progress": progress}
+        if method is None:
+            report = train_forest(rows, metres, model, **training)
+        else:
+            report = train_ensemble(method, rows, metres, model, **training)
         if not 0 < model.stat().st_size <= _MAX_MODEL_BYTES:
-            raise ValueError("Generated forest exceeds the 16 MiB model profile")
+            raise ValueError("Generated model exceeds the 16 MiB model profile")
         report.update(
             dataset_checksum=dataset_checksum,
             annotation_snapshot_checksum=checksum,
@@ -309,7 +308,7 @@ def export_trained_forest(
         )
         staged = folder / "model.zip"
         with ZipFile(staged, "x", ZIP_DEFLATED) as archive:
-            archive.write(model, "forest.yml")
+            archive.write(model, model.name)
             archive.writestr("metadata.json", encode(report))
         check_cancelled(cancelled)
         on_commit_started()

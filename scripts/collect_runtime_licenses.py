@@ -9,6 +9,15 @@ import sys
 from pathlib import Path, PureWindowsPath
 from importlib.metadata import distributions
 
+ML_RUNTIME = {"scikit-learn", "scipy", "threadpoolctl", "joblib", "cloudpickle"}
+REQUIRED = {
+    "numpy",
+    "rasterio",
+    "pyside6",
+    "opencv-contrib-python-headless",
+    "pyogrio",
+} | ML_RUNTIME
+
 NAMES = {
     "lineament-core",
     "numpy",
@@ -27,7 +36,7 @@ NAMES = {
     "click-plugins",
     "cligj",
     "pyparsing",
-}
+} | REQUIRED
 _NOTICE_NAME = re.compile(
     r"^(?:LICENSE|LICENCE|COPYING|NOTICE|COPYRIGHT)(?:[-_.].*)?$", re.I
 )
@@ -143,17 +152,10 @@ def main():
             if name in runtime:
                 raise ValueError(f"Duplicate installed distribution for {name}")
             runtime[name] = item
-    if (
-        not {
-            "numpy",
-            "rasterio",
-            "pyside6",
-            "opencv-contrib-python-headless",
-            "pyogrio",
-        }
-        <= runtime.keys()
-    ):
-        raise ValueError("The Desktop runtime is missing required license metadata")
+    if missing := REQUIRED - runtime.keys():
+        raise ValueError(
+            f"Missing runtime license metadata for: {', '.join(sorted(missing))}"
+        )
     if options.notices is not None:
         collect_notices(
             runtime,

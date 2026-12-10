@@ -63,3 +63,24 @@ version and SHA-256. It checks a per-user silent install into a Unicode
 path, the installed Worker handshake, silent uninstall and preservation
 of user-owned files. The development installer is unsigned and does not
 claim a clean Windows 10 upgrade result.
+
+## Candidate patched CPython build
+
+Windows development packaging selects uv-managed CPython 3.11.18 in
+the existing 3.11 runtime contract. The setup-python interpreter
+bootstraps the pinned uv CLI. The build, tests and smoke use the
+managed runtime. The copied-bundle smoke compares the interpreter
+reported by the EXE with the build interpreter. The evidence archive
+records the build platform, CPython, OpenSSL and SQLite versions.
+
+The preceding frozen build reported CPython 3.11.9, the last CPython
+3.11 release that provides python.org Windows installers. The native
+inventory also measured OpenSSL 3.4.1 in the Rasterio 1.4.4 wheel and
+OpenSSL 3.6.2 in the Pyogrio wheel. OpenSSL ended public support for
+both branches on 1 November 2026. A CPython patch update leaves those
+independently bundled libraries in place. Qualify supported native
+dependencies before the public release.
+
+- [CPython 3.11.18 release](https://www.python.org/downloads/release/python-31118/)
+- [OpenSSL 3.4 and 3.6 end of life](https://mirror.openssl-library.org/post/2026-11-01-eol34-36/)
+- [Windows inventory for the preceding candidate](https://github.com/NickBurk/Lineament-Studio/actions/runs/47552590807/artifacts/15946813962)

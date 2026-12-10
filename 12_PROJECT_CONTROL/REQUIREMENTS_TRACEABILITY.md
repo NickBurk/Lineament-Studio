@@ -64,8 +64,8 @@ Implementation/test evidence заполняются только по факти
 | DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot; full Dataset Builder UI pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| ML-001 | ML_ENGINE | ml | P1 | Random Forest merged with candidate CI and Windows bundle, exact merge CI and remaining methods still pending | `IN_PROGRESS` |
-| ML-002 | ML_ENGINE | ml | P1 | train/evaluate/version | `IN_PROGRESS` |
+| ML-001 | ML_ENGINE | ml | P1 | Random Forest, Extra Trees and Gradient Boosting trained and evaluated in the supported tabular profile. See classical ML evidence below. | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| ML-002 | ML_ENGINE | ml | P1 | Archives preserve input digests, feature schema, runtime/version and split metrics. Project model registry pending. | `IN_PROGRESS` |
 | UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility | `IN_PROGRESS` |
 | UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |
 | UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |
@@ -250,4 +250,20 @@ Manual independent CHAT02 review and Owner Merge are the authorized governance p
 no new rules or collaborators are to be created. Automatic enforcement remains a risk.
 No implementation is permitted from the old preparation base f7a52f7.
 
-DET-001 remains IN_PROGRESS. PR #24 at ff0639b passed the local bounded DEM → Canny → Hough → Project GeoPackage → Desktop map → WGS84 export/reopen scenario. Platform and frozen Windows evidence, mixed-validity DEMs, full-raster continuity and scientific validation remain open.
+DET-001 is VERIFIED_IN_SUPPORTED_PROFILE for bounded, all-valid DEM windows.
+The separate [mixed-validity candidate](https://github.com/NickBurk/Lineament-Studio/pull/68)
+has local kernel and projected export evidence. Worker activation, full-raster
+continuity and regional scientific validation are still open.
+
+### Classical ML evidence
+
+Random Forest was integrated at `1f105f140e7ce8a38d7970857daf099f00a4a55e`
+with [exact Core CI](https://github.com/NickBurk/Lineament-Studio/actions/runs/47554824045).
+Extra Trees and Gradient Boosting were integrated at `84ddde656e405ae492c27f133509c0e3abf6e01d`.
+[Exact Core CI](https://github.com/NickBurk/Lineament-Studio/actions/runs/47585244323)
+passed on Ubuntu and Windows; JUnit artifacts 15959988007 and 15961120897 each
+report 707 tests with zero failures, errors or skips. The [frozen candidate](https://github.com/NickBurk/Lineament-Studio/actions/runs/47552590807)
+has the same Git tree and ran all three models through the bundled Worker.
+Evidence artifact 15946813962 has 38 passing frozen tests. This evidence covers
+the supported tabular profile and model persistence. Final native security
+qualification and clean Windows 10 acceptance remain open.
