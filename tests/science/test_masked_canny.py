@@ -204,7 +204,9 @@ def test_segment_supercover_counts_corner_touches(start, end, blocked):
     assert not observed_segment(end, start, valid)
 
 
-def test_interrupted_step_preserves_projected_lines_and_mask_evidence(tmp_path):
+def test_interrupted_step_preserves_projected_lines_and_mask_evidence(
+    tmp_path, monkeypatch
+):
     path = tmp_path / "dem.tif"
     image = np.zeros((96, 64), dtype=np.int16)
     image[:, 32:] = 100
@@ -228,15 +230,22 @@ def test_interrupted_step_preserves_projected_lines_and_mask_evidence(tmp_path):
         canny=dict(sigma=1, low=20, high=80),
         hough=dict(rho=1, theta=math.pi / 180, votes=10, min_length=16, max_gap=27),
     )
-    result = detect_dem_window(
-        path, Window(0, 0, 64, 96), mixed_validity=True, **options
-    )
+    # Force Hough to propose one segment across the gap and one observed
+    # segment, so the rejection cannot pass just because Hough found no lines.
+    crossing = ((31, 10), (31, 85))
+    above_gap = ((31, 10), (31, 35))
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            "lineament_core.science.detection.hough_pixel_segments",
+            lambda *args, **kwargs: (crossing, above_gap),
+        )
+        result = detect_dem_window(
+            path, Window(0, 0, 64, 96), mixed_validity=True, **options
+        )
     assert (result.elevation_min, result.elevation_max) == (10, 60)
     assert result.mask.valid_sample_count == image.size - 160
-    # A permissive Hough gap may generate a rejected crossing. Use a short
-    # gap to confirm both surviving step components and their projection.
-    for (start, end), _, _ in result.segments:
-        assert not min(start[1], end[1]) < 5499894 < max(start[1], end[1])
+    assert result.segments == ((((500063, 5499979), (500063, 5499929)), 50, 0),)
+
     options["hough"]["max_gap"] = 1
     result = detect_dem_window(
         path, Window(0, 0, 64, 96), mixed_validity=True, **options
