@@ -166,3 +166,14 @@ job with no remaining edges, cancellation before commit, checksum tampering,
 the oldest supported vector fixture, and Worker → Project → Desktop map →
 GeoJSON → reopen on Ubuntu and Windows. Whole-raster detection and scientific
 validation on regional DEMs remain separate. No runtime is enabled by this CCR.
+
+Independent review approved the proposal at `6ca974292bb8eed5a0776fee956b32128ec50eb3`.
+A Linux experiment with Core source identical to integration
+`8b4a86d63e5307444b9c512109c32e980211d21d` generated real 1.0 vector fixtures
+and then injected synthetic 1.4.0 mask provenance. For a committed result,
+`Project.open` succeeded and `snapshot` rejected the provenance. For an
+interrupted PREPARED publication, `Project.open` rejected the recovery intent.
+All five persisted file hashes in each fixture were unchanged after rejection.
+This exercises the predecessor reader's two rejection paths. A complete
+mixed-validity publication fixture and a real historical Windows bundle
+remain required before approving downgrade behavior.
