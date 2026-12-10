@@ -76,3 +76,11 @@ lineament-studio` from the checkout. A built wheel must be installed with its
 published desktop extra (`lineament-core[desktop]`); a base Core-only install
 does not contain Qt/GIS runtime dependencies. The first Windows bundle and
 offline acceptance are still pending.
+
+### Научный отчёт
+
+Выберите DEM с завершёнными детекциями на общей области и полосе.
+Команда **Экспорт научного отчёта** сохраняет автономный HTML с картой
+кандидатов, распределением осевых азимутов и проверенными параметрами
+прогонов. Файл открывается без сети и не меняет проект. Отчёт показывает
+автоматически обнаруженные кандидаты и происхождение результатов.

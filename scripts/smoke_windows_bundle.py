@@ -120,12 +120,15 @@ def main():
     evidence = json.loads(smoke.stdout.decode().splitlines()[-1])
     assert evidence["results"] == 6 and evidence["preview"] == "passed"
     assert evidence["review_dataset"] == "passed"
+    assert evidence["pdf_report"] == "passed"
+    assert evidence["batch_results"] == 2
     assert evidence["python"] == platform.python_version()
 
     # Independently inspect the bundled app's persisted output from the runner.
     reopened = Project.open(root)
     snapshot = reopened.snapshot()
     results = snapshot["results"]
+    assert len(results) == 8
     reopened.close()
     assert {item["provenance"]["algorithm"] for item in results} == {
         "hillshade",

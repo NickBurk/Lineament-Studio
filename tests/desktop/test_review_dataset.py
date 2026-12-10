@@ -1,8 +1,10 @@
 """Exercise user-facing review and dataset export over a published GeoPackage."""
 
+import base64
 import json
 import struct
 from dataclasses import replace
+import re
 from pathlib import Path
 from uuid import uuid4
 from zipfile import ZipFile
@@ -195,6 +197,54 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         summary = json.loads(consensus.read_bytes())
         assert summary["decisions"][0]["decision"]["status"] == "rejected"
         assert summary["confirmation"]["adjudicator_id"] == str(adjudicator)
+        report = tmp_path / "report.html"
+        assert window.actions["scientific_report"].isEnabled()
+        controller.export_scientific_report(report)
+        _wait(window)
+        assert window.statusBar().currentMessage() == "Файл сохранён"
+        content = report.read_text(encoding="utf-8")
+        assert "Научный отчёт Lineament Studio" in content
+        assert "&quot;canny&quot;" in content and "&quot;thresholds&quot;" in content
+        assert "Осевая ориентация" in content
+        import cv2
+
+        encoded = re.search(r'data:image/png;base64,([^"]+)', content).group(1)
+        image = cv2.imdecode(
+            np.frombuffer(base64.b64decode(encoded), dtype="uint8"), cv2.IMREAD_COLOR
+        )
+        assert image.shape == (64, 64, 3)
+        rows, columns = np.nonzero(image[..., 0] > image[..., 2] + 30.0)
+        assert len(rows) >= 40 and np.all((24 <= columns) & (columns <= 28))
+        assert window.actions["scientific_report"].isEnabled()
+        from PySide6.QtCore import QSize
+        from PySide6.QtPdf import QPdfDocument
+
+        pdf = tmp_path / "Научный отчёт.pdf"
+        controller.export_scientific_report(pdf)
+        _wait(window)
+        assert window.statusBar().currentMessage() == "Файл сохранён"
+        document = QPdfDocument()
+        assert document.load(str(pdf)) is QPdfDocument.Error.None_
+        try:
+            assert document.pageCount() >= 1
+            extracted = "\n".join(
+                document.getAllText(page).text() for page in range(document.pageCount())
+            )
+            assert "Научный отчёт Lineament Studio" in extracted
+            assert "Осевая ориентация" in extracted
+            assert "thresholds" in extracted and "source_checksum" in extracted
+            page = document.render(0, QSize(596, 842))
+            bgr = np.frombuffer(page.bits(), dtype=np.uint8).reshape(842, 596, 4)
+            assert (
+                np.count_nonzero(
+                    (bgr[..., 0] > bgr[..., 2].astype("int16") + 30)
+                    & (bgr[..., 1] > 170)
+                )
+                >= 20
+            )
+        finally:
+            document.close()
+
         osm_source = tmp_path / f"osm-source.{source_format}"
         osm_options = {
             "source_label": "Offline OSM extract",
