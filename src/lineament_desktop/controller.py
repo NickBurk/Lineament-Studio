@@ -16,7 +16,10 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 from lineament_core.application import Job
 from lineament_core.science import curvature, lrm, tpi
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
-from lineament_core.infrastructure.data.project import Project
+from lineament_core.infrastructure.data.project import (
+    Project,
+    RelinkConfirmationRequired,
+)
 from lineament_core.infrastructure.data.consensus import confirmation_fingerprint
 from lineament_core.infrastructure.data.exchange_jobs import (
     CLASSICAL_MODELS,
@@ -77,9 +80,30 @@ def _project_operation(kind, root, source=None, mode=None):
     else:
         project = Project.open(root)
     try:
+        changed_id = None
         if kind == "import":
-            project.add_dem(source, mode)
-        return project.snapshot()
+            changed_id = project.add_dem(source, mode)
+        elif kind == "relink":
+            asset_id, expected = mode
+            project.relink(
+                asset_id,
+                source,
+                accept_changed=expected is not None,
+                expected_checksum=expected.candidate_checksum if expected else None,
+                expected_source_version=expected.source_version_id
+                if expected
+                else None,
+            )
+            changed_id = asset_id
+        snapshot = project.snapshot()
+        if kind == "open":
+            snapshot["_source_status"] = {
+                asset["asset_id"]: project.source(asset["asset_id"])[1]
+                for asset in snapshot["assets"]
+            }
+        elif changed_id is not None:
+            snapshot["_source_status"] = {changed_id: project.source(changed_id)[1]}
+        return snapshot
     finally:
         project.close()
 
@@ -92,6 +116,7 @@ class ProjectController(QObject):
         self.window = window
         self.root: Path | None = None
         self.snapshot: dict | None = None
+        self._source_status = {}
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="project-io")
         self._future = None
         self._osm_layers = []
@@ -125,6 +150,7 @@ class ProjectController(QObject):
         window.new_requested.connect(self._new_dialog)
         window.open_requested.connect(self._open_dialog)
         window.import_requested.connect(self._import_dialog)
+        window.relink_requested.connect(self._relink_dialog)
         window.run_requested.connect(self._run_from_view)
         window.batch_requested.connect(self._batch_from_view)
         window.export_requested.connect(self._export_dialog)
@@ -161,13 +187,13 @@ class ProjectController(QObject):
     def _start(self, kind, root, source=None, mode=None):
         if self._process is not None or self.window._busy:
             raise RuntimeError("Another operation is active")
-        self.window.show_busy(self.window.text[kind])
-        self._operation_context = (kind, root)
+        self.window.show_busy(self.window.text["open" if kind == "refresh" else kind])
+        self._operation_context = (kind, root, source, mode)
         self._future = self._pool.submit(_project_operation, kind, root, source, mode)
         self._poll.start()
 
     def _poll_operation(self):
-        if not self._future.done():
+        if self._closing or self._future is None or not self._future.done():
             return
         self._poll.stop()
         future = self._future
@@ -179,8 +205,24 @@ class ProjectController(QObject):
         self._operation_finished(self._operation_context, result)
 
     def _operation_finished(self, context, result):
-        kind, root = context
+        if self._closing:
+            return
+        kind, root, *request = context
         self.window.finish_busy()
+        if kind == "relink" and isinstance(result, RelinkConfirmationRequired):
+            path, (asset_id, _) = request
+            choice = QMessageBox.question(
+                self.window,
+                self.window.text["relink"],
+                self.window.text["relink_confirm"].format(
+                    path=path, digest=result.candidate_checksum
+                ),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if choice == QMessageBox.StandardButton.Yes:
+                self._start("relink", root, path, (asset_id, result))
+            return
         if isinstance(result, Exception):
             logging.getLogger(__name__).exception(
                 "Project %s failed", kind, exc_info=result
@@ -192,6 +234,9 @@ class ProjectController(QObject):
             return
         if kind in {"export", "ensemble", "support", "statistics", "density", "nodes"}:
             return
+        if self.root != root or kind == "open":
+            self._source_status = {}
+        self._source_status.update(result.pop("_source_status", {}))
         if self.root != root:
             self._osm_layers.clear()
         self.root = root
@@ -205,13 +250,24 @@ class ProjectController(QObject):
         rasters = []
         self.window.dem.clear()
         for asset in snapshot["assets"]:
+            status = self._source_status.get(asset["asset_id"], "available")
+            available = status == "available"
             info = asset["metadata"]
-            layers.append(self._display(Path(asset["uri"]).name, info))
             path = Path(asset["uri"])
-            rasters.append(
-                RasterLayer(path if path.is_absolute() else self.root / path, "dem")
+            name = (
+                path.name
+                if available
+                else self.window.text[f"source_{status}"].format(name=path.name)
             )
-            self.window.dem.addItem(Path(asset["uri"]).name, asset["asset_id"])
+            layers.append(self._display(name, info))
+            rasters.append(
+                RasterLayer(
+                    path if path.is_absolute() else self.root / path,
+                    "dem",
+                    visible=available,
+                )
+            )
+            self.window.dem.addItem(name, asset["asset_id"])
         for result in snapshot["results"]:
             info = result["provenance"]["output"]
             layers.append(
@@ -236,8 +292,34 @@ class ProjectController(QObject):
             grid_metadata=snapshot["assets"][0]["metadata"] if rasters else None,
         )
 
+        for index, asset in enumerate(snapshot["assets"]):
+            item = self.window.layers.topLevelItem(index)
+            item.setToolTip(0, asset["uri"])
+            if self._source_status.get(asset["asset_id"], "available") != "available":
+                item.setCheckState(0, Qt.CheckState.Unchecked)
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
+        self._refresh_ensemble_action()
+
     def _refresh_ensemble_action(self):
         source_id = self.window.dem.currentData()
+        asset = (
+            next(
+                (
+                    item
+                    for item in self.snapshot["assets"]
+                    if item["asset_id"] == source_id
+                ),
+                None,
+            )
+            if self.snapshot is not None
+            else None
+        )
+        self.window.source_available = (
+            self._source_status.get(source_id, "available") == "available"
+        )
+        self.window.relink_available = (
+            asset is not None and asset["storage_mode"] == "reference"
+        )
         self.window.ensemble_available = self.snapshot is not None and any(
             row["source_id"] == source_id
             and row["provenance"]["algorithm"] in DETECTORS
@@ -1145,7 +1227,7 @@ class ProjectController(QObject):
         self._batch_stop = False
         self.window.finish_busy()
         if not self._closing:
-            self._start("open", self.root)
+            self._start("refresh", self.root)
         self.window.statusBar().showMessage(
             f"{summary} — {detail}" if detail else summary
         )
@@ -1245,7 +1327,7 @@ class ProjectController(QObject):
                         self.window.text["artifact_saved"]
                     )
                 else:
-                    self._start("open", self.root)
+                    self._start("refresh", self.root)
             else:
                 self._discard_consensus_preview()
         except Exception as exc:
@@ -1269,6 +1351,22 @@ class ProjectController(QObject):
         )[0]
         if path:
             self.open_project(Path(path).parent)
+
+    def _relink_dialog(self):
+        asset_id = self.window.dem.currentData()
+        if not self.window.relink_available or self.root is None:
+            return
+        asset = next(
+            item for item in self.snapshot["assets"] if item["asset_id"] == asset_id
+        )
+        path, _ = QFileDialog.getOpenFileName(
+            self.window,
+            self.window.text["relink"],
+            asset["uri"],
+            "GeoTIFF (*.tif *.tiff)",
+        )
+        if path:
+            self._start("relink", self.root, Path(path).absolute(), (asset_id, None))
 
     def _import_dialog(self):
         path = QFileDialog.getOpenFileName(
@@ -1308,3 +1406,7 @@ class ProjectController(QObject):
         self._discard_consensus_preview()
         self._pool.shutdown(wait=True, cancel_futures=False)
         self.map.shutdown()
+        self._future = None
+        self._operation_context = None
+        self.window.set_controller_ready(False)
+        self.window.finish_busy()
