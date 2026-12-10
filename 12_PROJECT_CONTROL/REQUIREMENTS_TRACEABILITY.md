@@ -22,7 +22,7 @@ Implementation/test evidence заполняются только по факти
 | DATA-004 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Vector import integration |
 | DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged |
 | DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
-| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
+| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | partial: local GeoJSON, GeoPackage, bounded PBF and explicit Overpass ways candidate with Qt overlay and attribution; live service/runtime evidence, richer queries and catalog pending |
 | DATA-007 | PERFORMANCE_REQUIREMENTS | data.windowed | P0 | large-raster benchmark |
 | PRE-001 | DEM_PROCESSING | preprocessing | P0 | analytic surface fixtures |
 | PRE-002 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
@@ -67,7 +67,7 @@ Implementation/test evidence заполняются только по факти
 | QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | clean QGIS execution |
 | GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test |
 | EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip |
-| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | Report fixture |
+| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | IN_PROGRESS: offline HTML and PDF export with projected DEM map, axial chart and verified detector parameters; release acceptance pending |
 | NFR-REL-001 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
 | NFR-REL-002 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
 | NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection |

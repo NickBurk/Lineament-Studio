@@ -30,6 +30,23 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+SCIENTIFIC_REPORT = AlgorithmDescriptor(
+    AlgorithmRef("export_scientific_report", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"scientific_report"}),
+    {"language": Parameter(ParameterType.STRING, default="ru")},
+    supports_progress=True,
+    supports_cancellation=True,
+)
+SCIENTIFIC_REPORT_PDF = AlgorithmDescriptor(
+    AlgorithmRef("export_scientific_report_pdf", "1.0.0"),
+    SCIENTIFIC_REPORT.input_names,
+    SCIENTIFIC_REPORT.output_kinds,
+    SCIENTIFIC_REPORT.parameters,
+    supports_progress=True,
+    supports_cancellation=True,
+)
+SCIENTIFIC_REPORTS = (SCIENTIFIC_REPORT, SCIENTIFIC_REPORT_PDF)
 STANDARD_ENSEMBLE = AlgorithmDescriptor(
     AlgorithmRef("standard_ensemble_export", "1.0.0"),
     frozenset({"source"}),
@@ -59,6 +76,49 @@ CONSENSUS_EXPORT = AlgorithmDescriptor(
     supports_cancellation=True,
 )
 CONSENSUS = (CONSENSUS_PREVIEW, CONSENSUS_EXPORT)
+OSM_CONTEXT = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_context", "1.0.0"),
+    frozenset(),
+    frozenset({"osm_context"}),
+    {
+        "source_label": Parameter(ParameterType.STRING),
+        "acquisition_date": Parameter(ParameterType.STRING),
+        "categories": Parameter(ParameterType.ARRAY),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
+OSM_GEOPACKAGE = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_geopackage", "1.0.0"),
+    OSM_CONTEXT.input_names,
+    OSM_CONTEXT.output_kinds,
+    {
+        **OSM_CONTEXT.parameters,
+        "source_layer": Parameter(ParameterType.STRING, default=""),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
+OSM_PBF = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_pbf", "1.0.0"),
+    OSM_CONTEXT.input_names,
+    OSM_CONTEXT.output_kinds,
+    OSM_CONTEXT.parameters,
+    supports_progress=True,
+    supports_cancellation=True,
+)
+OSM_IMPORTS = (OSM_CONTEXT, OSM_GEOPACKAGE, OSM_PBF)
+OSM_ONLINE = AlgorithmDescriptor(
+    AlgorithmRef("query_osm_overpass", "1.0.0"),
+    OSM_CONTEXT.input_names,
+    OSM_CONTEXT.output_kinds,
+    {
+        "bounds": Parameter(ParameterType.ARRAY),
+        "categories": Parameter(ParameterType.ARRAY),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
 TRAIN_FOREST = AlgorithmDescriptor(
     AlgorithmRef("train_review_forest", "1.0.0"),
     frozenset(),
@@ -93,4 +153,7 @@ EXCHANGES = {
     **{key: descriptor for key, (descriptor, _) in CLASSICAL_MODELS.items()},
     STANDARD_ENSEMBLE.algorithm.id: STANDARD_ENSEMBLE,
     **{entry.algorithm.id: entry for entry in CONSENSUS},
+    **{entry.algorithm.id: entry for entry in SCIENTIFIC_REPORTS},
+    **{entry.algorithm.id: entry for entry in OSM_IMPORTS},
+    OSM_ONLINE.algorithm.id: OSM_ONLINE,
 }

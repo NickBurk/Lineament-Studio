@@ -8,6 +8,7 @@ import subprocess
 from uuid import uuid4
 from zipfile import ZipFile
 from pathlib import Path
+from uuid import UUID
 
 import numpy as np
 import rasterio
@@ -15,8 +16,9 @@ from rasterio.transform import Affine
 
 from lineament_core.application import Job
 from lineament_core.domain import ProjectRef
-from lineament_core.infrastructure.data.exchange_jobs import CLASSICAL_MODELS
+from lineament_core.infrastructure.data.exchange_jobs import CLASSICAL_MODELS, OSM_PBF
 from lineament_core.infrastructure.data.project import Project
+from lineament_core.infrastructure.gis.osm_context import read_osm_lines
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.wire import decode_version_offer, encode_command
 
@@ -118,11 +120,15 @@ def main():
     evidence = json.loads(smoke.stdout.decode().splitlines()[-1])
     assert evidence["results"] == 6 and evidence["preview"] == "passed"
     assert evidence["review_dataset"] == "passed"
+    assert evidence["pdf_report"] == "passed"
+    assert evidence["batch_results"] == 2
     assert evidence["python"] == platform.python_version()
 
     # Independently inspect the bundled app's persisted output from the runner.
     reopened = Project.open(root)
-    results = reopened.snapshot()["results"]
+    snapshot = reopened.snapshot()
+    results = snapshot["results"]
+    assert len(results) == 8
     reopened.close()
     assert {item["provenance"]["algorithm"] for item in results} == {
         "hillshade",
@@ -144,6 +150,43 @@ def main():
         with rasterio.open(root / item["path"]) as raster:
             assert raster.crs.to_epsg() == 32633
             assert raster.read(1, masked=True).count() > 0
+    pbf = (
+        Path(__file__).resolve().parents[1]
+        / "tests"
+        / "fixtures"
+        / "osm-context.osm.pbf"
+    )
+    overlay = work / "контекст.geojson"
+    job = Job(
+        uuid4(),
+        ProjectRef(UUID(snapshot["project_id"])),
+        OSM_PBF.algorithm,
+        {},
+        {
+            "source_label": "Synthetic smoke fixture",
+            "acquisition_date": "2026-01-02",
+            "categories": ["roads", "buildings"],
+        },
+        "standard",
+    )
+    run = bundled(
+        "--worker",
+        root,
+        "--exchange-target",
+        overlay,
+        "--osm-source",
+        pbf,
+        request=encode_command(job),
+    )
+    assert run.returncode == 0, run.stderr.decode(errors="replace") + run.stdout.decode(
+        errors="replace"
+    )
+    state = JobLifecycle(job)
+    for frame in run.stdout.splitlines(keepends=True):
+        state.accept_frame(frame)
+    assert state.finish(run.returncode) is JobState.COMPLETED
+    assert len(read_osm_lines(overlay)) == 4
+    evidence["osm_pbf"] = "passed"
     models = _smoke_models(bundled, work / "модели")
     print(
         json.dumps(

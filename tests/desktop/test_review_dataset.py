@@ -1,11 +1,16 @@
 """Exercise user-facing review and dataset export over a published GeoPackage."""
 
+import base64
 import json
+import struct
 from dataclasses import replace
+import re
+from pathlib import Path
 from uuid import uuid4
 from zipfile import ZipFile
 
 import numpy as np
+import pytest
 import rasterio
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtTest import QTest
@@ -33,13 +38,19 @@ def _wait(window):
     raise AssertionError(window.statusBar().currentMessage())
 
 
+@pytest.mark.parametrize("source_format", ("geojson", "gpkg", "pbf"))
 def test_review_and_dataset_actions_save_then_extend_without_overwrite(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, source_format
 ):
     app = QApplication.instance() or QApplication([])
     dem = tmp_path / "source.tif"
     values = np.zeros((64, 64), dtype="int16")
     values[:, 26:] = 100
+    north = 5500000
+    if source_format == "pbf":
+        from rasterio.warp import transform
+
+        north = transform("EPSG:4326", "EPSG:32633", [15.0], [50.0])[1][0] + 10
     with rasterio.open(
         dem,
         "w",
@@ -49,7 +60,7 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         height=64,
         dtype="int16",
         crs="EPSG:32633",
-        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+        transform=Affine(2, 0, 500000, 0, -2, north),
     ) as dst:
         dst.write(values, 1)
         dst.set_band_unit(1, "m")
@@ -186,6 +197,121 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         summary = json.loads(consensus.read_bytes())
         assert summary["decisions"][0]["decision"]["status"] == "rejected"
         assert summary["confirmation"]["adjudicator_id"] == str(adjudicator)
+        report = tmp_path / "report.html"
+        assert window.actions["scientific_report"].isEnabled()
+        controller.export_scientific_report(report)
+        _wait(window)
+        assert window.statusBar().currentMessage() == "Файл сохранён"
+        content = report.read_text(encoding="utf-8")
+        assert "Научный отчёт Lineament Studio" in content
+        assert "&quot;canny&quot;" in content and "&quot;thresholds&quot;" in content
+        assert "Осевая ориентация" in content
+        import cv2
+
+        encoded = re.search(r'data:image/png;base64,([^"]+)', content).group(1)
+        image = cv2.imdecode(
+            np.frombuffer(base64.b64decode(encoded), dtype="uint8"), cv2.IMREAD_COLOR
+        )
+        assert image.shape == (64, 64, 3)
+        rows, columns = np.nonzero(image[..., 0] > image[..., 2] + 30.0)
+        assert len(rows) >= 40 and np.all((24 <= columns) & (columns <= 28))
+        assert window.actions["scientific_report"].isEnabled()
+        from PySide6.QtCore import QSize
+        from PySide6.QtPdf import QPdfDocument
+
+        pdf = tmp_path / "Научный отчёт.pdf"
+        controller.export_scientific_report(pdf)
+        _wait(window)
+        assert window.statusBar().currentMessage() == "Файл сохранён"
+        document = QPdfDocument()
+        assert document.load(str(pdf)) is QPdfDocument.Error.None_
+        try:
+            assert document.pageCount() >= 1
+            extracted = "\n".join(
+                document.getAllText(page).text() for page in range(document.pageCount())
+            )
+            assert "Научный отчёт Lineament Studio" in extracted
+            assert "Осевая ориентация" in extracted
+            assert "thresholds" in extracted and "source_checksum" in extracted
+            page = document.render(0, QSize(596, 842))
+            bgr = np.frombuffer(page.bits(), dtype=np.uint8).reshape(842, 596, 4)
+            assert (
+                np.count_nonzero(
+                    (bgr[..., 0] > bgr[..., 2].astype("int16") + 30)
+                    & (bgr[..., 1] > 170)
+                )
+                >= 20
+            )
+        finally:
+            document.close()
+
+        osm_source = tmp_path / f"osm-source.{source_format}"
+        osm_options = {
+            "source_label": "Offline OSM extract",
+            "acquisition_date": "2026-01-02",
+            "categories": ["roads"],
+        }
+        if source_format == "gpkg":
+            from pyogrio.raw import write
+
+            write(
+                osm_source,
+                np.asarray(
+                    [struct.pack("<BII4d", 1, 2, 2, 500010, 5499990, 500100, 5499900)],
+                    dtype=object,
+                ),
+                [np.asarray(["service"], dtype=object)],
+                ["highway"],
+                layer="roads",
+                driver="GPKG",
+                geometry_type="LineString",
+                crs="EPSG:32633",
+            )
+            osm_options["source_layer"] = ""
+        elif source_format == "pbf":
+            osm_source.write_bytes(
+                (
+                    Path(__file__).parents[1] / "fixtures" / "osm-context.osm.pbf"
+                ).read_bytes()
+            )
+        else:
+            from rasterio.warp import transform
+
+            lon, lat = transform(
+                "EPSG:32633", "EPSG:4326", [500010, 500100], [5499990, 5499900]
+            )
+            osm_source.write_text(
+                json.dumps(
+                    {
+                        "type": "FeatureCollection",
+                        "features": [
+                            {
+                                "type": "Feature",
+                                "properties": {"highway": "service"},
+                                "geometry": {
+                                    "type": "LineString",
+                                    "coordinates": list(zip(lon, lat, strict=True)),
+                                },
+                            }
+                        ],
+                    }
+                )
+            )
+        osm = tmp_path / "osm-context.geojson"
+        assert window.actions["osm_import"].isEnabled()
+        controller.import_osm_context(osm_source, osm, osm_options)
+        _wait(window)
+        assert window.statusBar().currentMessage() == "Файл сохранён"
+        assert window.layers.topLevelItemCount() == 3
+        assert controller.map._layers[-1].kind == "osm_context"
+        controller.map._request()
+        for _ in range(500):
+            if not controller.map._items[-1].path().isEmpty():
+                break
+            QTest.qWait(20)
+        assert not controller.map._items[-1].path().isEmpty()
+        assert "OpenStreetMap contributors" in window.layers.topLevelItem(2).text(0)
+        assert len(controller.snapshot["results"]) == 1
         controller.shutdown()
         assert window.close()
         reopened = ProjectWindow("ru")
@@ -193,6 +319,27 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         try:
             second.open_project(root)
             _wait(reopened)
+            assert reopened.layers.topLevelItemCount() == 2
+            second.open_osm_context(osm)
+            _wait(reopened)
+            assert reopened.layers.topLevelItemCount() == 3
+            # A context file can disappear after validation. The DEM remains visible.
+            osm.unlink()
+            second.map.refresh()
+            for _ in range(500):
+                if (
+                    not second.map._items[0].pixmap().isNull()
+                    and not second.map._items[-1].isVisible()
+                ):
+                    break
+                QTest.qWait(20)
+            assert not second.map._items[0].pixmap().isNull()
+            assert not second.map._items[-1].isVisible()
+            assert reopened.actions["osm_open"].isEnabled()
+            second.open_osm_context(tmp_path / "missing.geojson")
+            _wait(reopened)
+            assert reopened.layers.topLevelItemCount() == 3
+            assert not second.map._items[0].pixmap().isNull()
             rerun = tmp_path / "reopened-training.zip"
             second.export_review_dataset(updated, rerun, size=4, stride=4)
             _wait(reopened)
