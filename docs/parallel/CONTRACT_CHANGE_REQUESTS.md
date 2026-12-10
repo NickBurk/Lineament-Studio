@@ -125,7 +125,7 @@ remains usable for integration while release acceptance is open.
 ## CCR-010 — activate guarded Canny/Hough in project jobs
 
 Status: PROPOSED. Owner coordination: Agent01. Requirements: DET-001, PROJ-002,
-PROJ-011. Affected consumers: Worker registry, Project Storage validation and
+PROJ-007. Affected consumers: Worker registry, Project Storage validation and
 recovery, Desktop, and QGIS. The independently reviewed
 [mixed-validity kernel](https://github.com/NickBurk/Lineament-Studio/pull/68)
 can already run against a bounded GeoTIFF window.
