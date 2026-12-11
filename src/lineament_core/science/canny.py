@@ -98,7 +98,6 @@ def masked_edges(
     image, valid, *, sigma, low, high, aperture=3, l2_gradient=True, percentile=False
 ):
     """Canny with an explicit observed-sample mask and bounded filter support."""
-    import cv2
     import numpy as np
 
     if image.ndim != 2 or image.dtype != np.uint8 or not image.size:
@@ -116,6 +115,40 @@ def masked_edges(
         l2_gradient=l2_gradient,
         percentile=percentile,
     )
+    radius = math.ceil(3 * sigma)
+    guard = radius + aperture // 2
+    magnitude, usable, maxima = _masked_gradients(
+        image,
+        valid,
+        sigma,
+        radius,
+        aperture,
+        l2_gradient,
+    )
+    thresholds = None
+    if percentile:
+        positive = magnitude[usable & (magnitude > 0)]
+        a, b = (
+            np.percentile(positive, (low, high), method="linear")
+            if positive.size
+            else (0, 0)
+        )
+        thresholds = PercentileEvidence(
+            low, high, float(a), float(b), int(positive.size)
+        )
+        low, high = a, b
+
+    return (
+        _masked_hysteresis(maxima, magnitude, low, high),
+        thresholds,
+        MaskEvidence(int(valid.sum()), int(usable.sum()), radius, guard),
+    )
+
+
+def _masked_gradients(image, valid, sigma, radius, aperture, l2_gradient):
+    import cv2
+    import numpy as np
+
     radius = math.ceil(3 * sigma)
     guard = radius + aperture // 2
     diameter = 2 * radius + 1
@@ -146,19 +179,6 @@ def masked_edges(
     ).astype(bool)
     abs_x, abs_y = np.abs(dx), np.abs(dy)
     magnitude = np.hypot(dx, dy) if l2_gradient else abs_x + abs_y
-    thresholds = None
-    if percentile:
-        positive = magnitude[usable & (magnitude > 0)]
-        a, b = (
-            np.percentile(positive, (low, high), method="linear")
-            if positive.size
-            else (0, 0)
-        )
-        thresholds = PercentileEvidence(
-            low, high, float(a), float(b), int(positive.size)
-        )
-        low, high = a, b
-
     tangent = math.tan(math.pi / 8)
     horizontal = abs_y <= tangent * abs_x
     vertical = ~horizontal & (abs_x <= tangent * abs_y)
@@ -174,11 +194,7 @@ def masked_edges(
             (diagonal & ~down, -1, 1),
         ),
     )
-    return (
-        _masked_hysteresis(maxima, magnitude, low, high),
-        thresholds,
-        MaskEvidence(int(valid.sum()), int(usable.sum()), radius, guard),
-    )
+    return magnitude, usable, maxima
 
 
 def _masked_hysteresis(maxima, magnitude, low, high):

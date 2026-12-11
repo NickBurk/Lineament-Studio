@@ -123,14 +123,85 @@ segments across gaps. Require bit-exact equality with the scalar
 reference on small fixtures and no invalid cells in accepted line
 supercovers. Preserve historical behavior with its existing tests.
 
-Full-raster execution needs a global valid-population normalization and
-global threshold population, halos covering all filter/NMS support, and
-union of weak components across tile borders (including diagonal
-neighbors) before seeding. A tile-local Hough pass needs separately
-reviewed cross-tile line consolidation, including native metre
-tolerances, duplicate handling and confidence evidence. The bounded
-profile alone supplies neither whole-array/tiled equivalence nor real
-regional acceptance.
+### DET-001 full-raster edge connectivity candidate
+
+Proposed for independent scientific review. This candidate specifies the
+edge bitmap up to global hysteresis. It does not activate a Worker version,
+change a project format, or define tile-local Hough line consolidation.
+
+1. Run every pass against one private, checksum-verified GeoTIFF snapshot
+   with the existing self-contained-source policy. Reverify its digest
+   before accepting output, so a change during the run rejects the result.
+   Scan calibrated finite observed samples in row-major core tiles with no
+   halo read in this pass. Compute one float64 min/max and valid count for
+   the source. Reject an empty population or nonfinite span. Apply the
+   bounded profile's uint8 conversion to all later halo reads with this
+   same min/max. A tile with no observed samples still contributes its
+   extent and an empty core.
+2. Use a halo of `ceil(3 × sigma) + aperture // 2 + 1`. The final cell is
+   needed for the non-maximum-suppression comparison. Clip expanded reads
+   only at real raster borders. There, apply the same Gaussian, Sobel, mask
+   guard and missing-NMS-neighbor rules as the bounded Canny profile. Crop
+   to the owning tile before accumulating statistics or edge candidates.
+   Each cell has exactly one owner even at shortened right/bottom tiles.
+3. For percentile thresholds, select the two order statistics for each
+   linear percentile over positive, usable, core-owned gradients before
+   suppression. Use the same nonnegative float64 magnitudes as in the
+   bounded profile. A candidate bounded-memory implementation stores
+   those magnitudes in temporary runs and performs radix selection on
+   their ordered IEEE-754 binary64 bit patterns. Match NumPy 2.4.6
+   `percentile(method="linear")`: calculate binary64 `q = p / 100`, then
+   `r = (n - 1) * q`, then `t = r - floor(r)`. Find the samples `a` and
+   `b` at the clipped floor/ceil ranks. With `d = b - a`, use
+   `a + d * t` for `t < 0.5` and `b - d * (1 - t)` otherwise,
+   rounding each operation in binary64 without fused arithmetic. Never
+   replace the endpoint-directed interpolation with an algebraic rewrite.
+   Preserve 0/0/count 0 for an empty population. No tile-local quantiles.
+   Alongside tied and empty cases, test `a=0x1.a8cd2a22dd5a0p+9`,
+   `b=0x1.59aa042bf3390p+15`, `p=0x1.8ffffffffffffp+6`: the bounded
+   implementation returns `0x1.59aa042bf338fp+15`. An unconditional
+   interpolation from `a` returns `b` and would drop `b` from the strict
+   strong population.
+4. Calculate weak and strong candidates at the shared thresholds after
+   suppression. Label 8-connected weak components inside each core.
+   Union every adjacent pair of weak pixels on opposite seams, including
+   the pairs sharing only a corner at a four-tile junction. Mark a global
+   component as seeded if any member is strong. Emit a core's pixel
+   exactly once iff its component is seeded. Per-tile labels and frontier
+   metadata can spill to temporary storage. If memory or disk budgets
+   cannot be met, fail the job instead of silently truncating links.
+5. Check cancellation between reads, passes, seam unions and output
+   tiles. Close readers and remove temporary data on failure or cancel.
+   Evidence includes global sample/gradient counts, calibrated range,
+   thresholds, core tile size, halo, input fingerprint and dependency
+   versions. Record elapsed time, peak RSS and temporary disk high-water
+   mark for large synthetic DEMs.
+
+Acceptance: identical edge bitmaps against the approved guarded bounded
+oracle on overlapping-size inputs. Exercise a step through seams, a weak
+chain seeded across multiple seams, corner-only connectivity, a NoData
+hole that cuts a weak chain, distinct local elevation ranges, a constant
+site, partial/small tiles and an injected snapshot change. Vary core size
+and offsets. Compare gradient bits and NMS bitmaps at seams, clipped
+corners, shortened tiles and real outer borders. Quantile evidence must
+match all threshold bits from the whole positive population. Permute the
+scheduling and union order without changing core ownership and require
+the same edge bitmap. Tile-local Hough needs separately reviewed cross-tile line
+consolidation with native metre tolerances, duplicates and confidence
+evidence before claiming full-raster line extraction. Regional scientific
+acceptance remains separate.
+
+Linux development evidence for the implementation on tile 512, projected
+Int16 synthetic DEM with masked interruption, sigma 1 and exact percentile
+thresholds 25/84. A 16 GiB process address-space limit was applied. At
+5,000 × 5,000 cells the 128 MiB internal budget completed in 5.63 s with
+151.2 MiB process peak RSS and 191.3 MiB sampled scratch (50 ms interval).
+At 20,000 × 20,000, that internal budget rejected seam state as designed.
+The 512 MiB internal budget completed the same 400 million cell case
+in 98.15 s with 498.8 MiB peak process RSS, 3,062.9 MiB sampled scratch
+and 7,142,782 emitted edge pixels. The evidence covers the edge grid
+and scratch profile on Linux. Line extraction and native Windows remain
+separate acceptance work.
 
 ### DET-003 bounded LSD development profile
 
