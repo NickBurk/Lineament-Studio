@@ -50,7 +50,7 @@ uses four UTF-8 text files with normalized LF endings, so Git checkout
 newline settings do not alter its bytes.
 
 `scripts/smoke_qgis_adapter.py` exercises provider enablement, help, version
-handshake, and all three algorithms from the packaged ZIP in a clean Linux
+handshake, and all four algorithms from the packaged ZIP in a clean Linux
 QGIS 3.40.6 profile.
 Add `--qgis-python /usr/bin/python3 --qgis-prefix /usr` on that installation
 to run a saved/reopened Hillshade model and two rows through the QGIS Batch
