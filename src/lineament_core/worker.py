@@ -18,6 +18,7 @@ from .infrastructure.data.exchange_jobs import (
     CONSENSUS_PREVIEW,
     DATASET_EXPORT,
     EXCHANGES,
+    GUARDED_DETECTION_EXPORT,
     STANDARD_ENSEMBLE,
     CLASSICAL_MODELS,
 )
@@ -29,6 +30,7 @@ from .science import curvature, lrm, tpi
 from .science.detection import (
     DETECTORS,
     METRIC_HOUGH_DESCRIPTORS,
+    MASKED_DESCRIPTOR,
     POST_DESCRIPTOR,
     SCALE_DESCRIPTOR,
     validate_hough_version,
@@ -130,7 +132,10 @@ def _parameters(
         if job.algorithm.id == POST_DESCRIPTOR.algorithm.id:
             registry.register(POST_DESCRIPTOR)
             registry.register(SCALE_DESCRIPTOR)
+            registry.register(MASKED_DESCRIPTOR)
         values = dict(registry.validate(job))
+        if job.algorithm == MASKED_DESCRIPTOR.algorithm:
+            values["mixed_validity"] = True
         band = values.pop("band")
         if band < 1:
             raise ContractError(ErrorCode.INVALID_PARAMETERS)
@@ -244,7 +249,10 @@ def serve(
                     and review_snapshot is None
                 )
                 or ((training_job is not None) != (dataset_archive is not None))
-                or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
+                or (
+                    exchange in (STANDARD_ENSEMBLE, GUARDED_DETECTION_EXPORT)
+                    and review_snapshot is not None
+                )
                 or bool(consensus_sources) != (exchange in CONSENSUS)
                 or (exchange in CONSENSUS and review_snapshot is not None)
             ):
@@ -260,6 +268,15 @@ def serve(
             registry = AlgorithmRegistry()
             registry.register(exchange)
             parameters = dict(registry.validate(job))
+            if exchange is GUARDED_DETECTION_EXPORT:
+                band = parameters.pop("band")
+                parameters["mixed_validity"] = True
+                if band < 1:
+                    return ExitCode.INVALID_REQUEST
+                try:
+                    validate_options(**parameters)
+                except (TypeError, OverflowError):
+                    return ExitCode.INVALID_REQUEST
         project = Project.open(project_root)
         try:
             snapshot = project.snapshot()
@@ -269,7 +286,7 @@ def serve(
         if snapshot["project_id"] != str(job.project.id):
             project.close()
             return ExitCode.INVALID_REQUEST
-        if exchange is None and not any(
+        if exchange in (None, GUARDED_DETECTION_EXPORT) and not any(
             a["asset_id"] == str(job.inputs["source"].id) for a in snapshot["assets"]
         ):
             project.close()
@@ -390,6 +407,17 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, next(iter(exchange.output_kinds)))
+        elif exchange is GUARDED_DETECTION_EXPORT:
+            project.export_guarded_detection(
+                str(job.inputs["source"].id),
+                exchange_target,
+                parameters,
+                band=band,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "detection_geojson")
         elif exchange is STANDARD_ENSEMBLE:
             from .science.ensemble_standard import export_standard_ensemble
 

@@ -130,3 +130,20 @@ migration faults and resume, tampered backup, 1.4.0 job and recovery,
 invalid combinations, NoData payload invariance, no false mask edges,
 cancellation before commit, and Desktop reopen and export. Verify old
 executable source/SHA independently and retain the Windows frozen evidence.
+
+Linux historical-reader experiment used unmodified source from
+`7f926ffe4cdb2292fb80d7ce79418f1f5c6e5dff` and
+`8b4a86d63e5307444b9c512109c32e980211d21d`. Both refused ordinary open
+and semantic writes in committed 2.1/4, after catalog-first interruption,
+and with a PREPARED 1.4.0 publication. The 2.0/3 reader also refused
+its explicit resume and abort commands. All eight file hashes in each
+fixture were unchanged after every attempt. The current reader resumed the
+catalog-first state and recovered the PREPARED result. Historical frozen
+Windows executables remain separate evidence.
+
+The separate `guarded_canny_geojson` 1.0.0 exchange uses the same input fields,
+source version binding, and 1.4.0 calculation. The Worker publishes one
+`detection_geojson` to an external new destination under the existing
+commit/cancel lifecycle. The GeoJSON records the source asset/version and
+checksum. An existing project can run this exchange without migration or
+adding a result to its catalog.
