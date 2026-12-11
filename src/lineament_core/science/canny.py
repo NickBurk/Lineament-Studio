@@ -82,13 +82,16 @@ def _detect(image, sigma, low, high, aperture, l2_gradient, percentile):
     ), None
 
 
+MASK_POLICY = "square-guard-supercover"
+
+
 @dataclass(frozen=True)
 class MaskEvidence:
     valid_sample_count: int
     usable_gradient_count: int
     gaussian_radius: int
     guard_radius: int
-    policy: str = "square-guard-supercover"
+    policy: str = MASK_POLICY
 
 
 def masked_edges(

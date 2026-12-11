@@ -108,3 +108,15 @@ to committing, late cancellation cannot mask publication; reopen/recovery resolv
 an uncertain outcome before any retry. Progress callbacks are observers with fixed
 failure diagnostics; an ordinary callback exception does not cancel publication.
 This does not establish a production Worker or close OQ-24 or durability gates.
+
+### Explicit guarded-detection version gate
+
+[CCR-010](../docs/parallel/CONTRACT_CHANGE_REQUESTS.md#ccr-010--guarded-cannyhough-and-project-compatibility)
+adds Manifest 2.1 / SQLite schema 4 for Canny/Hough 1.4.0 publication.
+Existing 1.1/2 and 2.0/3 projects open and retain their published results.
+New projects start at 2.0/3. Use **Upgrade project format** and confirm
+each step. An interrupted upgrade requires the same explicit operation
+to resume. The application records the original manifest and SQLite
+backup in the reported `cache/migration-*` directory. Project input
+and result files stay in place. Readers without 2.1/4 support decline
+such projects before loading or writing results.
