@@ -58,3 +58,9 @@ Processing dialog. Both outputs must be published before the batch test ends.
 Windows QGIS LTR and distribution installation still need acceptance evidence
 under OQ-02. For Windows testing, pass the target standalone bundle with
 `--runtime` and use the Python environment of the target QGIS installation.
+
+**Detect candidate lineaments with a NoData mask** runs guarded Canny/Hough
+1.4.0 on a projected GeoTIFF of at most one million cells. The adapter opens
+no existing Lineament Studio project. It produces a new GeoPackage in the
+native projected CRS, with source and mask provenance in dataset metadata.
+The operation uses the same bounded scientific profile as Desktop.

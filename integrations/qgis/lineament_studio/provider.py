@@ -95,6 +95,23 @@ class SingleAlgorithm(QgsProcessingAlgorithm):
         return {"OUTPUT": str(output)} if completed else {}
 
 
+class GuardedAlgorithm(SingleAlgorithm):
+    mode = "GUARDED"
+
+    def name(self):
+        return "lineaments_guarded"
+
+    def displayName(self):
+        return "Detect candidate lineaments with a NoData mask"
+
+    def shortHelpString(self):
+        return (
+            "Runs guarded Canny/Hough 1.4.0 over a projected GeoTIFF of at most "
+            "one million cells. Saves native projected geometry and mask provenance "
+            "to a new GeoPackage. The input DEM and user projects stay unchanged."
+        )
+
+
 class HillshadeAlgorithm(SingleAlgorithm):
     mode = "HILLSHADE"
     output_label = "Hillshade GeoTIFF"
@@ -153,7 +170,12 @@ class Provider(QgsProcessingProvider):
         return "Lineament Studio"
 
     def loadAlgorithms(self):
-        for algorithm in (SingleAlgorithm, HillshadeAlgorithm, EnsembleAlgorithm):
+        for algorithm in (
+            SingleAlgorithm,
+            GuardedAlgorithm,
+            HillshadeAlgorithm,
+            EnsembleAlgorithm,
+        ):
             self.addAlgorithm(algorithm())
 
 

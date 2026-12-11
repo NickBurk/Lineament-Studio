@@ -19,8 +19,9 @@ from .infrastructure.data.manifest import external
 from .infrastructure.data.project import Project
 from .infrastructure.execution import copy_stream, digest_file
 from .infrastructure.gis.raster import open_tiff, require_self_contained
+from .infrastructure.gis.vector import read_candidate_lines, write_candidate_lines
 from .lifecycle import ExitCode
-from .science.detection import DESCRIPTOR
+from .science.detection import DESCRIPTOR, MASKED_DESCRIPTOR
 from .science.ensemble import MAX_SEGMENTS
 from .science.ensemble_standard import ensemble_plan
 from .science.hillshade import VERSION as HILLSHADE_VERSION
@@ -30,7 +31,12 @@ from .worker import serve
 
 
 _MAX_SOURCE_BYTES = 256 * 1024**2
-_MODE_SUFFIX = {"SINGLE": ".gpkg", "ENSEMBLE": ".gpkg", "HILLSHADE": ".tif"}
+_MODE_SUFFIX = {
+    "SINGLE": ".gpkg",
+    "GUARDED": ".gpkg",
+    "ENSEMBLE": ".gpkg",
+    "HILLSHADE": ".tif",
+}
 
 
 class _InitialJobInput:
@@ -70,9 +76,15 @@ def _job_parameters(mode, metadata, distance_m):
         if not math.isfinite(distance_m) or distance_m <= 0:
             raise ValueError("Ensemble matching distance must be finite and positive")
         return STANDARD_ENSEMBLE.algorithm, {"distance_m": distance_m}
-    return DESCRIPTOR.algorithm, {
+    guarded = mode == "GUARDED"
+    descriptor = MASKED_DESCRIPTOR if guarded else DESCRIPTOR
+    return descriptor.algorithm, {
         "window": [0, 0, metadata["width"], metadata["height"]],
-        "canny": {"sigma": 1, "low": 25, "high": 75},
+        "canny": {
+            "sigma": 1,
+            "low": 20 if guarded else 25,
+            "high": 60 if guarded else 75,
+        },
         "hough": {
             "rho": 1,
             "theta": math.pi / 180,
@@ -80,7 +92,7 @@ def _job_parameters(mode, metadata, distance_m):
             "min_length": 20,
             "max_gap": 2,
         },
-        "percentile": True,
+        "percentile": not guarded,
     }
 
 
@@ -186,6 +198,9 @@ def _processing(mode, dem, destination, job_id, source, target, *, distance_m=0)
         project = Project.create(root)
         try:
             asset_id = project.add_dem(fixed_dem, "reference")
+            if mode == "GUARDED":
+                # This project belongs to this explicitly selected Processing job.
+                project.migrate(confirmed=True)
             snapshot = project.snapshot()
             metadata = snapshot["assets"][0]["metadata"]
             algorithm, parameters = _job_parameters(mode, metadata, distance_m)
@@ -223,14 +238,39 @@ def _processing(mode, dem, destination, job_id, source, target, *, distance_m=0)
                         raise ValueError(
                             "Processing Worker did not produce the requested format"
                         )
-                    with artifact.open("rb") as stream, candidate.open("xb") as write:
-                        copy_stream(stream, write, lambda: False)
-                        write.flush()
-                        os.fsync(write.fileno())
-                    if digest_file(candidate, lambda: False) != output["checksum"]:
-                        raise ValueError(
-                            "Processing output differs from Worker publication"
+                    if mode == "GUARDED":
+                        crs, segments = read_candidate_lines(artifact)
+                        provenance = dict(output["provenance"])
+                        provenance["project_artifact_checksum"] = provenance.pop(
+                            "output_checksum"
                         )
+                        write_candidate_lines(
+                            candidate,
+                            crs,
+                            segments,
+                            dataset_metadata={
+                                "LINEAMENT_DETECTION": json.dumps(
+                                    provenance,
+                                    ensure_ascii=False,
+                                    allow_nan=False,
+                                    separators=(",", ":"),
+                                )
+                            },
+                        )
+                        with candidate.open("rb+") as output_file:
+                            os.fsync(output_file.fileno())
+                    else:
+                        with (
+                            artifact.open("rb") as stream,
+                            candidate.open("xb") as write,
+                        ):
+                            copy_stream(stream, write, lambda: False)
+                            write.flush()
+                            os.fsync(write.fileno())
+                        if digest_file(candidate, lambda: False) != output["checksum"]:
+                            raise ValueError(
+                                "Processing output differs from Worker publication"
+                            )
                 os.link(candidate, destination)
         finally:
             project.close()

@@ -200,3 +200,66 @@ def test_qgis_bridge_publishes_hillshade_and_projected_ensemble(tmp_path, mode, 
         metadata = json.loads(info["dataset_metadata"]["LINEAMENT_ENSEMBLE"])
         assert metadata["eligible_runs"] == 24
         assert metadata["mode"] == "standard-24"
+
+
+def test_guarded_qgis_bridge_detaches_projected_mask_evidence(tmp_path):
+    source = tmp_path / "смешанная.tif"
+    output = tmp_path / "линии.gpkg"
+    data = np.zeros((96, 64), dtype="int16")
+    data[:, 32:] = 200
+    data[43:53, 24:40] = -9999
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=64,
+        height=96,
+        count=1,
+        dtype=data.dtype,
+        nodata=-9999,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as layer:
+        layer.write(data, 1)
+    original = source.read_bytes()
+    job = uuid4()
+    run = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "lineament_desktop",
+            "--qgis-process",
+            "--version",
+            "1",
+            "--job-id",
+            str(job),
+            "--mode",
+            "GUARDED",
+            "--dem",
+            str(source),
+            "--output",
+            str(output),
+        ],
+        input=b"",
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    assert run.returncode == 0, run.stderr.decode(errors="replace")
+    assert [
+        decode_event(line).kind.value for line in run.stdout.splitlines(keepends=True)
+    ][-3:] == [
+        "commit_started",
+        "artifact_created",
+        "completed",
+    ]
+    assert source.read_bytes() == original
+    crs, segments = read_candidate_lines(output)
+    assert CRS.from_wkt(crs).to_epsg() == 32633 and len(segments) == 2
+    assert all(
+        geometry[0][0] == geometry[1][0] == 500063 for geometry, _, _ in segments
+    )
+    metadata = json.loads(read_info(output)["dataset_metadata"]["LINEAMENT_DETECTION"])
+    assert metadata["algorithm_version"] == "1.4.0"
+    assert metadata["parameters"]["mask"]["valid_sample_count"] == 64 * 96 - 160
+    assert metadata["project_artifact_checksum"].startswith("sha256:")

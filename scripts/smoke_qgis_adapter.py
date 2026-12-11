@@ -101,13 +101,13 @@ def main():
             layer.write(values, 1)
             layer.set_band_unit(1, "m")
 
-        def run(algorithm, output, *parameters):
+        def run(algorithm, output, *parameters, dem=source):
             process(
                 "--json",
                 "run",
                 f"lineamentstudio:{algorithm}",
                 "--",
-                f"DEM={source}",
+                f"DEM={dem}",
                 f"RUNTIME={runtime.absolute()}",
                 f"OUTPUT={output}",
                 "MODE=0",
@@ -118,6 +118,28 @@ def main():
         crs, segments = read_candidate_lines(output)
         assert CRS.from_wkt(crs).to_epsg() == 32633
         assert segments and all(row[1] > 0 for row in segments)
+
+        guarded_source = scratch / "masked.tif"
+        with rasterio.open(source) as layer:
+            profile = layer.profile
+        guarded_values = values.copy()
+        guarded_values[57:69, 54:74] = -9999
+        with rasterio.open(
+            guarded_source, "w", **(profile | {"nodata": -9999})
+        ) as layer:
+            layer.write(guarded_values, 1)
+        guarded = scratch / "guarded.gpkg"
+        assert "NoData mask" in process("help", "lineamentstudio:lineaments_guarded")
+        run("lineaments_guarded", guarded, dem=guarded_source)
+        guarded_crs, guarded_segments = read_candidate_lines(guarded)
+        assert (
+            CRS.from_wkt(guarded_crs).to_epsg() == 32633 and len(guarded_segments) == 2
+        )
+        evidence = json.loads(
+            read_info(guarded)["dataset_metadata"]["LINEAMENT_DETECTION"]
+        )
+        assert evidence["algorithm_version"] == "1.4.0"
+        assert evidence["parameters"]["mask"]["valid_sample_count"] == 128 * 128 - 240
 
         hillshade = scratch / "hillshade.tif"
         assert "Hillshade GeoTIFF" in process("help", "lineamentstudio:hillshade")
@@ -138,7 +160,7 @@ def main():
         metadata = json.loads(info["dataset_metadata"]["LINEAMENT_ENSEMBLE"])
         assert metadata["eligible_runs"] == 24
         assert info["features"] > 0
-        print("QGIS Processing SINGLE, Hillshade and Ensemble passed.")
+        print("QGIS Processing SINGLE, GUARDED, Hillshade and Ensemble passed.")
 
         if args.qgis_python:
             subprocess.run(
