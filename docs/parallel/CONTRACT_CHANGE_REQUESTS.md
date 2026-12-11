@@ -146,4 +146,7 @@ source version binding, and 1.4.0 calculation. The Worker publishes one
 `detection_geojson` to an external new destination under the existing
 commit/cancel lifecycle. The GeoJSON records the source asset/version and
 checksum. An existing project can run this exchange without migration or
-adding a result to its catalog.
+adding a result to its catalog. Select the source under the project lock
+from a clean read-only catalog. Reject pending publication, migration intent,
+inconsistent versions and live SQLite sidecars before any recovery or write.
+Recheck the bound asset/version/checksum before copying the source.

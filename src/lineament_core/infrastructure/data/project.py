@@ -188,7 +188,7 @@ class Project:
         self.closed = True
 
     @contextmanager
-    def _access(self):
+    def _access(self, *, detached=False):
         if self.closed:
             raise ProjectError("Project is closed")
         for name in DIRECTORIES:
@@ -202,8 +202,17 @@ class Project:
             project = decode(current, self.root)
             catalog = internal(self.root, "project.sqlite")
             for suffix in ("-wal", "-shm", "-journal"):
-                internal(self.root, "project.sqlite" + suffix)
-            with closing(connect(catalog)) as db:
+                sidecar = internal(self.root, "project.sqlite" + suffix)
+                if detached and sidecar.exists():
+                    raise ProjectError(
+                        "Detached export requires a clean SQLite catalog"
+                    )
+            connection = (
+                sqlite3.connect(catalog.as_uri() + "?mode=ro&immutable=1", uri=True)
+                if detached
+                else connect(catalog)
+            )
+            with closing(connection) as db:
                 if db.execute("PRAGMA user_version").fetchone() != (
                     int(project["schema_version"]),
                 ):
@@ -217,6 +226,10 @@ class Project:
                     "SELECT publication_id,before,after,payload FROM pending"
                 ).fetchone()
                 if pending:
+                    if detached:
+                        raise ProjectError(
+                            "Resolve pending publication before detached export"
+                        )
                     self._recover(db, row[0][1], current, *pending)
                     current = read(manifest, self.root)
                     project = decode(current, self.root)
@@ -583,8 +596,8 @@ class Project:
                     )
             raise
 
-    def snapshot(self):
-        with self._access() as (db, _, project):
+    def snapshot(self, *, detached=False):
+        with self._access(detached=detached) as (db, _, project):
             project["results"] = self._read_results(db, project)
             return project
 
@@ -744,12 +757,24 @@ class Project:
             raise ProjectError("Input snapshot differs from declared source content")
         self._verify_source(asset, cancelled=cancelled)
 
+    def _detached_source(self, source_id, source_version_id, source_checksum):
+        with self._access(detached=True) as (_, _, project):
+            asset = self._find_asset(project, source_id)
+            if (asset["source_version_id"], asset["checksum"]) != (
+                source_version_id,
+                source_checksum,
+            ):
+                raise ProjectError("Selected DEM source version changed")
+            return asset, self._asset_path(asset)
+
     def export_guarded_detection(
         self,
         source_id,
         destination,
         options,
         *,
+        source_version_id,
+        source_checksum,
         band,
         cancelled,
         progress,
@@ -765,9 +790,9 @@ class Project:
 
         if Path(destination).suffix.casefold() != ".geojson":
             raise ValueError("Guarded detection export requires a GeoJSON destination")
-        with self._access() as (_, _, project):
-            asset = self._find_asset(project, source_id)
-            original = self._asset_path(asset)
+        asset, original = self._detached_source(
+            source_id, source_version_id, source_checksum
+        )
         with tempfile.TemporaryDirectory(prefix="lineament-dem-") as temp:
             snapshot = Path(temp) / "input.tif"
             self._copy_verified_dem(asset, original, snapshot, cancelled)

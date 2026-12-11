@@ -249,3 +249,59 @@ def test_tampered_backup_cannot_cross_guarded_catalog_gate(tmp_path):
     Project(root).abort_unstarted_migration(confirmed=True)
     with closing(Project.open(root)) as project:
         assert project.snapshot()["schema_version"] == "3"
+
+
+@pytest.mark.parametrize("state", ["clean", "prepared", "migration_intent", "sidecar"])
+def test_detached_worker_never_recovers_or_changes_project_files(tmp_path, state):
+    from hashlib import sha256
+
+    from lineament_core.infrastructure.data.exchange_jobs import (
+        GUARDED_DETECTION_EXPORT,
+    )
+
+    root, source, job = create_fixture(tmp_path)
+
+    def stop(point):
+        if point == state or (point == "prepared_committed" and state == "prepared"):
+            raise RuntimeError(point)
+
+    if state == "prepared":
+        with closing(Project.open(root, checkpoint=stop)) as project:
+            with pytest.raises(RuntimeError, match="prepared_committed"):
+                project.register_result(
+                    source_id=source,
+                    job_id=str(uuid4()),
+                    detection={**job.parameters, "window": [0, 0, 64, 40]},
+                )
+    elif state == "migration_intent":
+        with closing(Project.open(root, checkpoint=stop)) as project:
+            with pytest.raises(RuntimeError, match=state):
+                project.migrate(confirmed=True)
+    elif state == "sidecar":
+        (root / "project.sqlite-wal").write_bytes(b"unfinished test WAL")
+
+    def hashes():
+        return {
+            file.relative_to(root): sha256(file.read_bytes()).hexdigest()
+            for file in root.rglob("*")
+            if file.is_file()
+        }
+
+    before = hashes()
+    detached = replace(job, algorithm=GUARDED_DETECTION_EXPORT.algorithm)
+    destination = tmp_path / "detached.geojson"
+    status = serve(
+        root,
+        BytesIO(encode_command(detached)),
+        BytesIO(),
+        exchange_target=destination,
+    )
+    assert hashes() == before
+    if state == "clean":
+        assert status is ExitCode.COMPLETED
+        evidence = json.loads(destination.read_bytes())["lineament_detection"]["source"]
+        assert evidence["asset_id"] == source
+        assert evidence["algorithm_version"] == "1.4.0"
+    else:
+        assert status is ExitCode.INVALID_REQUEST
+        assert not destination.exists()
