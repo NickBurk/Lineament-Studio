@@ -1,0 +1,48 @@
+name: CCR-010 historical Windows reader evidence
+
+on:
+  push:
+    branches: ['feature/verify-ccr010-historical-windows']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    env:
+      UV_PYTHON: '3.11.18'
+      UV_MANAGED_PYTHON: 'true'
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47555224617
+          name: LineamentStudio-Windows-x64-development-58f46bba4d991db969f52012cc08c8b38e50d4a2
+          path: ${{ runner.temp }}/historical-reader
+      - name: Provision locked fixture dependencies
+        shell: pwsh
+        run: |
+          python -m pip install uv==0.13.9
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv sync --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check predecessor rejects incompatible projects before writing
+        shell: pwsh
+        run: |
+          $legacy = @(Get-ChildItem "$env:RUNNER_TEMP/historical-reader" -Filter LineamentStudio.exe -Recurse)
+          if ($legacy.Count -ne 1) { throw 'Expected exactly one historical executable' }
+          uv run --locked python scripts/verify_guarded_historical_reader.py $legacy[0].FullName |
+            Tee-Object -FilePath ccr010-historical-windows.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ccr010-historical-windows
+          path: ccr010-historical-windows.json
+          if-no-files-found: error
