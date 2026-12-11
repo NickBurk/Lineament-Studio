@@ -8,6 +8,7 @@ from lineament_core.infrastructure.execution import Cancelled
 from lineament_core.science.global_hough import (
     GlobalLine,
     Peak,
+    _SupportBudget,
     accumulate_votes,
     angle_table,
     assemble_lines,
@@ -128,7 +129,7 @@ def test_dedup_is_greedy_and_nontransitive():
         peak = Peak(9, row, 12)
         endpoints = ((0, row), (10, row))
         lines.append(GlobalLine(peak, endpoints, endpoints, 10, 90, 12))
-    result = deduplicate_lines(reversed(lines), 1)
+    result = deduplicate_lines(reversed(lines), 1, budget=_SupportBudget(100))
     assert [line.pixels for line in result] == [lines[0].pixels, lines[2].pixels]
     assert result[0].duplicate_ids == (lines[1].identity,)
     assert result[1].duplicate_ids == ()
@@ -327,3 +328,37 @@ def test_global_vote_rejects_an_edge_in_an_unobserved_grid_cell(tmp_path):
             cancelled=lambda: False,
             progress=lambda value: None,
         )
+
+
+def test_support_budget_charges_chords_and_global_duplicate_comparisons():
+    edge = np.zeros((23, 25), dtype=bool)
+    edge[11, 2:23] = True
+    normals, _ = angle_table(8)
+
+    def chunks():
+        yield from chunks_for(edge, 5)
+
+    with pytest.raises(ValueError, match="support-work"):
+        assemble_lines(
+            edge.shape,
+            chunks,
+            normals,
+            (Peak(4, 0, 21),),
+            lambda x, y: True,
+            Affine(1, 0, 1000, 0, -1, 1000),
+            rho_step=1.0,
+            metres_per_unit=1.0,
+            max_step_m=1.5,
+            min_length_m=10,
+            duplicate_tolerance_m=1,
+            edge_count=21,
+            max_support_work=22,
+            max_segments=8,
+            memory_bytes=1024**2,
+        )
+    candidates = [
+        GlobalLine(Peak(4, i, 21), ((0, i), (20, i)), ((0, i), (20, i)), 20.0, 90.0, 21)
+        for i in range(4)
+    ]
+    with pytest.raises(ValueError, match="support-work"):
+        deduplicate_lines(candidates, 0, budget=_SupportBudget(2))

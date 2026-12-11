@@ -239,10 +239,23 @@ def _peak_support(chunks, peak, normal, origin, rho_step, extent, cancelled):
     return list(zip(cols.tolist(), rows.tolist(), strict=True)), tangent
 
 
-def _crossing(start, end, observed, cancelled):
+class _SupportBudget:
+    def __init__(self, limit):
+        if type(limit) is not int or limit < 1:
+            raise ValueError("Invalid global Hough support-work budget")
+        self.remaining = limit
+
+    def spend(self, count=1):
+        self.remaining -= count
+        if self.remaining < 0:
+            raise ValueError("Global Hough support-work budget exceeded")
+
+
+def _crossing(start, end, observed, cancelled, budget):
     for index, cell in enumerate(segment_cells(start, end)):
         if index % 512 == 0:
             check_cancelled(cancelled)
+        budget.spend()
         if not observed(*cell):
             return cell
     return None
@@ -260,6 +273,7 @@ def _support_lines(
     max_step_m,
     min_length_m,
     cancelled,
+    budget,
 ):
     import numpy as np
 
@@ -278,7 +292,7 @@ def _support_lines(
         a, b = points[index - 1], points[index]
         if (
             length(a, b) > max_step_m
-            or _crossing(a, b, observed, cancelled) is not None
+            or _crossing(a, b, observed, cancelled, budget) is not None
         ):
             splits.append(index)
     splits.append(len(points))
@@ -289,7 +303,7 @@ def _support_lines(
         if hi - lo < 2:
             continue
         start, end = points[lo], points[hi - 1]
-        invalid = _crossing(start, end, observed, cancelled)
+        invalid = _crossing(start, end, observed, cancelled, budget)
         if invalid is not None:
             cosine, sine = normal
             x, y = invalid[0] - origin[0], invalid[1] - origin[1]
@@ -308,7 +322,7 @@ def _support_lines(
             yield GlobalLine(peak, pixels, geometry, metres, bearing, hi - lo)
 
 
-def deduplicate_lines(lines, duplicate_units, *, cancelled=lambda: False):
+def deduplicate_lines(lines, duplicate_units, *, budget, cancelled=lambda: False):
     from dataclasses import replace
 
     ranked = sorted(
@@ -328,6 +342,7 @@ def deduplicate_lines(lines, duplicate_units, *, cancelled=lambda: False):
         for index, representative in enumerate(retained):
             if index % 128 == 0:
                 check_cancelled(cancelled)
+            budget.spend()
             if _near_edges(representative.geometry, line.geometry, duplicate_units):
                 contributor_ids[index].append(line.identity)
                 break
@@ -370,8 +385,8 @@ def assemble_lines(
         raise ValueError("Invalid global Hough duplicate tolerance")
     if type(max_segments) is not int or not 1 <= max_segments <= 100_000:
         raise ValueError("Invalid global Hough segment limit")
-    if edge_count * len(peaks) > max_support_work:
-        raise ValueError("Global Hough support-work budget exceeded")
+    budget = _SupportBudget(max_support_work)
+    budget.spend(edge_count * len(peaks))
     height, width = shape
     origin = (width - 1) // 2, (height - 1) // 2
     extent = math.ceil(math.hypot(width - 1 - origin[0], height - 1 - origin[1])) + 1
@@ -399,11 +414,14 @@ def assemble_lines(
             max_step_m,
             min_length_m,
             cancelled,
+            budget,
         ):
             if len(candidates) >= max_segments:
                 raise ValueError("Global Hough segment limit exceeded")
             candidates.append(candidate)
-    return deduplicate_lines(candidates, duplicate_units, cancelled=cancelled)
+    return deduplicate_lines(
+        candidates, duplicate_units, budget=budget, cancelled=cancelled
+    )
 
 
 def _make_observation_grid(source, output, band, tile, cancelled):
@@ -458,6 +476,8 @@ def _line_result_from_grids(
     cancelled,
     progress,
 ):
+    import shutil
+    import tempfile
     from functools import lru_cache
 
     import numpy as np
@@ -467,7 +487,11 @@ def _line_result_from_grids(
     from lineament_core.infrastructure.gis.raster import open_tiff, windows
 
     normals, normal_sha = angle_table(angle_count)
-    with open_tiff(edge_path) as edges, open_tiff(mask_path) as mask:
+    with (
+        open_tiff(edge_path) as edges,
+        open_tiff(mask_path) as mask,
+        tempfile.TemporaryFile(dir=edge_path.parent) as coordinates,
+    ):
         if (
             edges.shape != mask.shape
             or edges.transform != mask.transform
@@ -481,22 +505,42 @@ def _line_result_from_grids(
                 "Global Hough requires matching projected edge and mask grids"
             )
 
-        def chunks(verify=False):
+        if type(max_votes) is not int or max_votes < 1:
+            raise ValueError("Invalid global Hough vote-work budget")
+        max_edges = min(edges.width * edges.height, max_votes // len(normals))
+        if max_edges * 8 >= shutil.disk_usage(edge_path.parent).free:
+            raise OSError(
+                "Insufficient disk space for the global edge coordinate stream"
+            )
+
+        def indexed_edges():
+            stored = 0
             for core in windows(edges.width, edges.height, tile):
                 check_cancelled(cancelled)
                 data = edges.read(1, window=core)
-                if verify:
-                    observed_data = mask.read(1, window=core)
-                    if (
-                        not np.logical_or(data == 0, data == 1).all()
-                        or not np.logical_or(
-                            observed_data == 0, observed_data == 1
-                        ).all()
-                        or (data.astype(bool) & ~observed_data.astype(bool)).any()
-                    ):
-                        raise ValueError("Invalid binary edge or observed grid")
+                observed_data = mask.read(1, window=core)
+                if (
+                    not np.logical_or(data == 0, data == 1).all()
+                    or not np.logical_or(observed_data == 0, observed_data == 1).all()
+                    or (data.astype(bool) & ~observed_data.astype(bool)).any()
+                ):
+                    raise ValueError("Invalid binary edge or observed grid")
                 rows, cols = data.nonzero()
-                yield cols + int(core.col_off), rows + int(core.row_off)
+                cols, rows = cols + int(core.col_off), rows + int(core.row_off)
+                stored += cols.size
+                if stored > max_edges:
+                    raise ValueError("Global Hough vote-work budget exceeded")
+                np.column_stack((cols, rows)).astype("<u4").tofile(coordinates)
+                yield cols, rows
+
+        def chunks():
+            coordinates.seek(0)
+            while True:
+                check_cancelled(cancelled)
+                pair = np.fromfile(coordinates, dtype="<u4", count=32768)
+                if not pair.size:
+                    return
+                yield pair[::2], pair[1::2]
 
         @lru_cache(maxsize=4)
         def mask_block(left, top):
@@ -513,13 +557,14 @@ def _line_result_from_grids(
 
         counts, radius, edge_count = accumulate_votes(
             edges.shape,
-            chunks(verify=True),
+            indexed_edges(),
             normals,
             rho_step,
             memory_bytes=memory_bytes,
             max_votes=max_votes,
             cancelled=cancelled,
         )
+        coordinates.flush()
         peaks = find_peaks(
             counts,
             radius,

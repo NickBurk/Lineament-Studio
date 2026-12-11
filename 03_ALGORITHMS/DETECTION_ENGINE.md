@@ -245,8 +245,11 @@ vectors. The bounded probabilistic OpenCV method remains unchanged.
   the compared cells. Order candidates by decreasing votes then canonical
   indices. If the peak-count or work limit is exceeded, report a
   resource error instead of silently omitting lines.
-- For each retained peak, collect the global edge cells that cast a
-  vote for it. Sort by binary64 tangential projection `-x × sin + y × cos`
+- Persist one compact stream of observed edge coordinates during the
+  global vote. Reuse it for each retained peak without rescanning the
+  dense raster. Charge support-record visits, traversed supercover cells,
+  and duplicate comparisons to one cumulative work budget. For each
+  retained peak, collect the global edge cells that cast a vote for it. Sort by binary64 tangential projection `-x × sin + y × cos`
   then by (row, column). Spill sorted runs as needed. Place each in its
   nearest-even integer tangent bin; keep the cell nearest the voted
   normal offset centre, with (row, column) as the tie-break. Split ordered
@@ -300,8 +303,9 @@ Linux development benchmark: a 20,000 × 20,000 projected Int16 step DEM
 with one mixed-NoData interruption. Tile 512, absolute Canny thresholds
 20/84, 180 global normal angles and one-pixel rho bins. Under a 16 GiB
 address-space cap and the 512 MiB internal budget, DEM-to-GeoPackage took
-63.36 s, with 246.5 MiB peak process RSS and 1,529.6 MiB temporary files
-sampled every 50 ms. The grid contained 19,853 edges. One global peak
+54.48 s, with 226.7 MiB peak process RSS and 1,529.6 MiB temporary files
+sampled every 50 ms, plus a private coordinate spool of at most 0.16 MiB
+for this input. The grid contained 19,853 edges. One global peak
 produced two valid native projected line segments, 19,852 m and 19,850 m.
 This measures one analytical fixture on Linux. Native Windows and diverse
 regional DEMs require separate checks.
