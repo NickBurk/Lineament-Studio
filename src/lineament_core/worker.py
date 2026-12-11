@@ -22,6 +22,7 @@ from .infrastructure.data.exchange_jobs import (
     GLOBAL_DETECTION_EXPORT,
     STANDARD_ENSEMBLE,
     OSM_IMPORTS,
+    OSM_ONLINE,
     OSM_PBF,
     CLASSICAL_MODELS,
 )
@@ -250,7 +251,10 @@ def serve(
             if (
                 exchange_target is None
                 or ((exchange in OSM_IMPORTS) != (osm_source is not None))
-                or (exchange in OSM_IMPORTS and review_snapshot is not None)
+                or (
+                    (exchange in OSM_IMPORTS or exchange is OSM_ONLINE)
+                    and review_snapshot is not None
+                )
                 or (
                     (exchange is DATASET_EXPORT or training_job is not None)
                     and review_snapshot is None
@@ -425,6 +429,17 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is OSM_ONLINE:
+            from .infrastructure.gis.osm_context import export_online_osm_context
+
+            export_online_osm_context(
+                exchange_target,
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "osm_context")
         elif exchange in OSM_IMPORTS:
             from .infrastructure.gis.osm_context import export_osm_context
 
