@@ -147,3 +147,33 @@ source version binding, and 1.4.0 calculation. The Worker publishes one
 commit/cancel lifecycle. The GeoJSON records the source asset/version and
 checksum. An existing project can run this exchange without migration or
 adding a result to its catalog.
+
+## CCR-011 — detached full-raster vector extraction
+
+Status: PROPOSED for independent review. Requirements: DET-001, DATA-007,
+PROJ-008. The first production entry point delegates the independently
+reviewed full-raster algorithm to the existing Worker exchange path.
+`global_canny_geopackage` 1.0.0 is a versioned application operation on
+the existing protocol. The output is a detached GeoPackage.
+
+- Existing JSONL 1.0 Job uses one source asset, band and explicit Canny
+  and Hough parameters. Only the approved metrics, grid votes and budget
+  parameters are accepted. Default core tile is 512 with 512 MiB internal
+  budget. Validate types, domains and limits before invoking the detector.
+- Use the selected source's checksum and version to bind the verified
+  snapshot. Emit progress and cooperative cancellation, then one
+  `global_detection_geopackage` artifact at the existing commit boundary.
+  Select a new external .gpkg destination. Persist native projected
+  geometry and existing scientific provenance plus the source asset ID
+  and source version ID in the GeoPackage metadata.
+- Desktop exposes the exchange as whole-DEM vector export. Keep the
+  bounded 1.0–1.4 profiles and their actions intact. All supported project
+  formats can export without upgrades, project writes or catalog entries.
+  An older Worker safely rejects the unknown operation; previous Jobs use
+  their existing semantics. Persisting a global result as a project
+  artifact is outside this change and requires separate compatibility
+  evidence before activation.
+- Acceptance covers real mixed DEM transform and native geometry, alias
+  and depth limits for options, missing and changed sources, cancellation
+  and no partial output, whole-project bytes unchanged, native output
+  reopen, and Ubuntu/Windows/frozen evidence.
