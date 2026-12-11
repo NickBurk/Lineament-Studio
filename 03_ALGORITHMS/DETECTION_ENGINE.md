@@ -206,21 +206,38 @@ separate acceptance work.
 ### DET-001 global line assembly candidate
 
 Proposed for independent scientific review. This operation consumes the
-globally connected guarded edge grid and the matching observed-cell mask
-from the same verified DEM snapshot. It uses one global standard Hough
-vote, preserving long support through tile boundaries. The bounded
-probabilistic OpenCV method remains unchanged and is a distinct profile.
+globally connected guarded edge grid and observed-cell mask created with
+one verified source digest in the private job workspace. Bind their
+digests to that source before voting. Require equal shape, all six affine
+coefficients and equal CRS definitions, and exactly binary cells. Reject
+any edge in an unobserved cell. Recheck all bound digests before accepting
+vectors. The bounded probabilistic OpenCV method remains unchanged.
 
 - Work in pixel-centre grid coordinates for voting. Subtract integer
   `((width - 1) // 2, (height - 1) // 2)` before calculating offsets.
-  For `N` evenly spaced normal angles `k × pi / N`, calculate binary64
-  cosine and sine. Each true edge contributes one count to
-  `round_even((x × cos + y × sin) / rho_step_pixels)`. Use a symmetric
-  grid of signed offsets large enough for all four corners, checked
-  64-bit counts, and explicit memory/work budgets. Store the exact angle
-  table digest. Accumulate in chunks, preserving one vote per edge per
-  angle. Coordinates, vote arithmetic, bin size, angle count and threshold
-  are explicit, with no tile-local normalization or randomized vote order.
+  For `2 <= N <= 720` normal angles `k × pi / N`, build a reproducible
+  table with Python Decimal precision 80, ROUND_HALF_EVEN, and pi
+  `3.141592653589793238462643383279502884197169399375105820974944592307816406286209`.
+  Reduce to the first quadrant by reflection. Set both axis pairs
+  exactly to (1, 0) and (0, 1). For other angles, use 128 Taylor terms
+  starting with 1 and x for cosine and sine, respectively. Obtain each
+  next term by multiplying the previous term by `-(x*x)`, then dividing
+  by the next factorial factor pair's exact integer product. Add in
+  increasing degree. Round the final entries to binary64. Apply reflected
+  cosine signs after the conversion. Canonical encoding is the ordered
+  concatenation of little-endian `(cosine, sine)` binary64 pairs, with
+  positive zero on axes. The table fingerprint is `sha256:` plus the
+  lowercase hex digest of those bytes.
+- Each true edge contributes one count to
+  `round_even((x × cos + y × sin) / rho_step_pixels)`. Compute each
+  binary64 multiplication first, then a binary64 addition, then a
+  binary64 division, with no contraction. The same operations bind the
+  support membership and the tangent projection (`-x × sin + y × cos`).
+  Use a symmetric grid of signed offsets large enough for all four
+  corners, checked 64-bit counts, and explicit memory/work budgets.
+  Accumulate in chunks, preserving one vote per edge per angle.
+  Test a half-bin at angle zero with rho step 2 and signed coordinates
+  +/-1 and +/-3, plus step values one binary64 ULP on either side of 2.
 - A peak has at least the requested integer votes. Use a one-bin
   neighborhood in both axes. Across the 0/pi seam, negate the offset
   before comparing neighboring normal directions. Resolve equal counts
@@ -243,17 +260,22 @@ probabilistic OpenCV method remains unchanged and is a distinct profile.
   at the offending cell's tangential projection using the first
   support index on or after the crossing. Clamp the split to the interior
   of the group, discard undersized groups and revalidate each surviving
-  chord. Take the first crossing in the start-to-end direction to make
-  repeated splits deterministic.
+  chord. Take the first crossing in the start-to-end direction by exact
+  integer cross multiplication. If several invalid cells are touched at
+  the same crossing parameter, use the smallest (row, column) among
+  those cells before computing the split projection.
 - Compute distances by applying the affine linear terms to the
   centre-to-centre pixel displacement and converting source horizontal
   CRS units to metres. Export native projected pixel-centre endpoints
   and axial grid bearing. Globally deduplicate segments using the existing
   undirected endpoint-distance criterion in metres. Rank candidate
   representatives by decreasing support count, decreasing metric length
-  and lexicographic grid endpoints, then peak indices. Retain the winning
-  geometry and record duplicate contributor IDs. No geometry fusion
-  across unobserved cells.
+  and lexicographic grid endpoints, then peak indices. In that order,
+  keep a candidate only if it matches no already kept representative.
+  Otherwise assign its ID to the first matching representative in
+  rank order. This relation is nontransitive; with ranked A, B, C and
+  A~B, B~C, A!~C, retain A and C and assign B only to A. Keep original
+  representative geometry. No geometry fusion across unobserved cells.
 - Report progress and check cancellation between vote chunks, peak
   extraction, support runs, crosses and publication. Preserve DEM and
   edge fingerprints, numerical profile, thresholds, resource budgets,
