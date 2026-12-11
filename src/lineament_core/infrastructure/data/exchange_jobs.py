@@ -13,6 +13,21 @@ GUARDED_DETECTION_EXPORT = replace(
     output_kinds=frozenset({"detection_geojson"}),
 )
 
+GLOBAL_DETECTION_EXPORT = AlgorithmDescriptor(
+    AlgorithmRef("global_canny_geopackage", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"global_detection_geopackage"}),
+    {
+        "canny": Parameter(ParameterType.OBJECT),
+        "hough": Parameter(ParameterType.OBJECT),
+        "band": Parameter(ParameterType.INTEGER, default=1),
+        "tile": Parameter(ParameterType.INTEGER, default=512),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+    scientific_spec="03_ALGORITHMS/DETECTION_ENGINE.md",
+)
+
 REVIEW_EXPORT = AlgorithmDescriptor(
     AlgorithmRef("expert_review_snapshot", "1.0.0"),
     frozenset(),
@@ -129,6 +144,7 @@ CLASSICAL_MODELS = {
     },
 }
 EXCHANGES = {
+    GLOBAL_DETECTION_EXPORT.algorithm.id: GLOBAL_DETECTION_EXPORT,
     GUARDED_DETECTION_EXPORT.algorithm.id: GUARDED_DETECTION_EXPORT,
     REVIEW_EXPORT.algorithm.id: REVIEW_EXPORT,
     DATASET_EXPORT.algorithm.id: DATASET_EXPORT,

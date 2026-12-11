@@ -188,3 +188,11 @@ the existing protocol. The output is a detached GeoPackage.
   and depth limits for options, missing and changed sources, cancellation
   and no partial output, whole-project bytes unchanged, native output
   reopen, and Ubuntu/Windows/frozen evidence.
+
+The Desktop command uses absolute Canny thresholds 20/80 and a one-degree
+normal step. The default 20 m minimum length is overridden by the existing
+visible length setting. The maximum link step is two source-cell diagonals
+in physical units, computed from the affine and source CRS. Use a new
+GeoPackage in a writable external directory with room for temporary grids.
+The operation returns an explicit resource error if the documented
+budgets are exceeded.
