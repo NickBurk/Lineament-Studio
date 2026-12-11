@@ -124,3 +124,101 @@ def test_osm_reopen_requires_complete_metadata_and_matching_category_tags(tmp_pa
     target.write_bytes(encode(original))
     with pytest.raises(ValueError, match="category provenance"):
         read_osm_lines(target)
+
+
+@pytest.fixture
+def projected_osm(tmp_path):
+    import struct
+
+    import numpy as np
+    from pyogrio.raw import write
+
+    package = tmp_path / "roads.gpkg"
+    coordinates = (500000, 5500000, 500020, 5500020)
+    wkb = struct.pack("<BII4d", 1, 2, 2, *coordinates)
+    for layer, value in (("primary", "primary"), ("service", "service")):
+        write(
+            package,
+            np.asarray([wkb], dtype=object),
+            [np.asarray([value], dtype=object)],
+            ["highway"],
+            layer=layer,
+            driver="GPKG",
+            geometry_type="LineString",
+            crs="EPSG:32633",
+        )
+    return package, coordinates
+
+
+def test_osm_geopackage_layer_projection_and_original_digest(tmp_path, projected_osm):
+    from rasterio.warp import transform
+
+    package, (x1, y1, x2, y2) = projected_osm
+    before = package.read_bytes()
+    options = dict(source_label="Fixture", acquisition_date=NOW, categories=("roads",))
+    output = tmp_path / "overlay.geojson"
+    with pytest.raises(ValueError, match="spatial layer"):
+        export_osm_context(package, output, source_layer="", **options)
+    with pytest.raises(ValueError, match="spatial layer"):
+        export_osm_context(package, output, source_layer="missing", **options)
+    export_osm_context(package, output, source_layer="service", **options)
+    document = json.loads(output.read_bytes())
+    metadata = document["lineament_osm"]
+    assert metadata["source_checksum"] == "sha256:" + sha256(before).hexdigest()
+    assert (
+        metadata["source_format"] == "GeoPackage"
+        and metadata["source_layer"] == "service"
+    )
+    assert metadata["schema_version"] == 2
+    assert package.read_bytes() == before
+    assert document["features"][0]["properties"] == {"roads": "service"}
+    xs, ys = transform("EPSG:32633", "EPSG:4326", (x1, x2), (y1, y2))
+    (actual,) = read_osm_lines(output)
+    for point, expected in zip(actual, zip(xs, ys, strict=True), strict=True):
+        assert point == pytest.approx(expected, abs=1e-8, rel=0)
+
+
+def test_osm_geopackage_rejects_sidecars_and_cancellation(tmp_path, projected_osm):
+    from lineament_core.infrastructure.execution import Cancelled
+
+    package, _ = projected_osm
+    options = dict(
+        source_label="Fixture",
+        acquisition_date=NOW,
+        categories=("roads",),
+        source_layer="primary",
+    )
+    output = tmp_path / "overlay.geojson"
+    sidecar = package.with_name(package.name + "-journal")
+    sidecar.write_bytes(b"fixture")
+    with pytest.raises(ValueError, match="sidecars"):
+        export_osm_context(package, output, **options)
+    sidecar.unlink()
+    stop = False
+
+    def stop_after_conversion(_):
+        nonlocal stop
+        stop = True
+
+    with pytest.raises(Cancelled):
+        export_osm_context(
+            package,
+            output,
+            progress=stop_after_conversion,
+            cancelled=lambda: stop,
+            **options,
+        )
+    assert not output.exists()
+
+
+def test_osm_geopackage_requires_sqlite_header_before_native_read(tmp_path):
+    file = _source(tmp_path / "imposter.gpkg", [])
+    with pytest.raises(ValueError, match="SQLite file header"):
+        export_osm_context(
+            file,
+            tmp_path / "overlay.geojson",
+            source_label="Fixture",
+            acquisition_date=NOW,
+            categories=("roads",),
+            source_layer="",
+        )

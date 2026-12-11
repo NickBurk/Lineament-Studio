@@ -71,6 +71,18 @@ OSM_CONTEXT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+OSM_GEOPACKAGE = AlgorithmDescriptor(
+    AlgorithmRef("import_osm_geopackage", "1.0.0"),
+    OSM_CONTEXT.input_names,
+    OSM_CONTEXT.output_kinds,
+    {
+        **OSM_CONTEXT.parameters,
+        "source_layer": Parameter(ParameterType.STRING, default=""),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
+OSM_IMPORTS = (OSM_CONTEXT, OSM_GEOPACKAGE)
 TRAIN_FOREST = AlgorithmDescriptor(
     AlgorithmRef("train_review_forest", "1.0.0"),
     frozenset(),
@@ -105,5 +117,5 @@ EXCHANGES = {
     **{key: descriptor for key, (descriptor, _) in CLASSICAL_MODELS.items()},
     STANDARD_ENSEMBLE.algorithm.id: STANDARD_ENSEMBLE,
     **{entry.algorithm.id: entry for entry in CONSENSUS},
-    OSM_CONTEXT.algorithm.id: OSM_CONTEXT,
+    **{entry.algorithm.id: entry for entry in OSM_IMPORTS},
 }

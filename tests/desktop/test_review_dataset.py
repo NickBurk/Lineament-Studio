@@ -1,11 +1,13 @@
 """Exercise user-facing review and dataset export over a published GeoPackage."""
 
 import json
+import struct
 from dataclasses import replace
 from uuid import uuid4
 from zipfile import ZipFile
 
 import numpy as np
+import pytest
 import rasterio
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtTest import QTest
@@ -33,8 +35,9 @@ def _wait(window):
     raise AssertionError(window.statusBar().currentMessage())
 
 
+@pytest.mark.parametrize("source_format", ("geojson", "gpkg"))
 def test_review_and_dataset_actions_save_then_extend_without_overwrite(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, source_format
 ):
     app = QApplication.instance() or QApplication([])
     dem = tmp_path / "source.tif"
@@ -186,40 +189,55 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         summary = json.loads(consensus.read_bytes())
         assert summary["decisions"][0]["decision"]["status"] == "rejected"
         assert summary["confirmation"]["adjudicator_id"] == str(adjudicator)
-        from rasterio.warp import transform
+        osm_source = tmp_path / f"osm-source.{source_format}"
+        osm_options = {
+            "source_label": "Offline OSM extract",
+            "acquisition_date": "2026-01-02",
+            "categories": ["roads"],
+        }
+        if source_format == "gpkg":
+            from pyogrio.raw import write
 
-        lon, lat = transform(
-            "EPSG:32633", "EPSG:4326", [500010, 500100], [5499990, 5499900]
-        )
-        osm_source = tmp_path / "osm-source.geojson"
-        osm_source.write_text(
-            json.dumps(
-                {
-                    "type": "FeatureCollection",
-                    "features": [
-                        {
-                            "type": "Feature",
-                            "properties": {"highway": "service"},
-                            "geometry": {
-                                "type": "LineString",
-                                "coordinates": list(zip(lon, lat, strict=True)),
-                            },
-                        }
-                    ],
-                }
+            write(
+                osm_source,
+                np.asarray(
+                    [struct.pack("<BII4d", 1, 2, 2, 500010, 5499990, 500100, 5499900)],
+                    dtype=object,
+                ),
+                [np.asarray(["service"], dtype=object)],
+                ["highway"],
+                layer="roads",
+                driver="GPKG",
+                geometry_type="LineString",
+                crs="EPSG:32633",
             )
-        )
+            osm_options["source_layer"] = ""
+        else:
+            from rasterio.warp import transform
+
+            lon, lat = transform(
+                "EPSG:32633", "EPSG:4326", [500010, 500100], [5499990, 5499900]
+            )
+            osm_source.write_text(
+                json.dumps(
+                    {
+                        "type": "FeatureCollection",
+                        "features": [
+                            {
+                                "type": "Feature",
+                                "properties": {"highway": "service"},
+                                "geometry": {
+                                    "type": "LineString",
+                                    "coordinates": list(zip(lon, lat, strict=True)),
+                                },
+                            }
+                        ],
+                    }
+                )
+            )
         osm = tmp_path / "osm-context.geojson"
         assert window.actions["osm_import"].isEnabled()
-        controller.import_osm_context(
-            osm_source,
-            osm,
-            {
-                "source_label": "Offline OSM extract",
-                "acquisition_date": "2026-01-02",
-                "categories": ["roads"],
-            },
-        )
+        controller.import_osm_context(osm_source, osm, osm_options)
         _wait(window)
         assert window.statusBar().currentMessage() == "Файл сохранён"
         assert window.layers.topLevelItemCount() == 3

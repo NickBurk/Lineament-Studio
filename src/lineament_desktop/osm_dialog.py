@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 from lineament_core.infrastructure.gis.osm_context import CATEGORIES
 
 
-def osm_settings(window):
+def osm_settings(window, *, geopackage=False):
     text = window.text
     dialog = QDialog(window)
     dialog.setWindowTitle(text["osm_import"])
@@ -25,6 +25,11 @@ def osm_settings(window):
     date.setMaximumDate(QDate.currentDate())
     form.addRow(text["osm_source"], source)
     form.addRow(text["osm_date"], date)
+    layer = QLineEdit()
+    if geopackage:
+        layer.setMaxLength(200)
+        layer.setPlaceholderText(text["osm_layer_hint"])
+        form.addRow(text["osm_layer"], layer)
     checkboxes = {}
     for category in CATEGORIES:
         selected = QCheckBox(text[f"osm_{category}"])
@@ -40,6 +45,7 @@ def osm_settings(window):
     if dialog.exec() == QDialog.DialogCode.Accepted:
         return {
             "source_label": source.text().strip(),
+            **({"source_layer": layer.text().strip()} if geopackage else {}),
             "acquisition_date": date.date().toString("yyyy-MM-dd"),
             "categories": [
                 key for key, value in checkboxes.items() if value.isChecked()
