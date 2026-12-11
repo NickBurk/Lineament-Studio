@@ -251,9 +251,14 @@ no new rules or collaborators are to be created. Automatic enforcement remains a
 No implementation is permitted from the old preparation base f7a52f7.
 
 DET-001 is VERIFIED_IN_SUPPORTED_PROFILE for bounded, all-valid DEM windows.
-The separate [mixed-validity candidate](https://github.com/NickBurk/Lineament-Studio/pull/68)
-has local kernel and projected export evidence. Worker activation, full-raster
-continuity and regional scientific validation are still open.
+The [bounded mixed-validity kernel](https://github.com/NickBurk/Lineament-Studio/pull/68)
+is integrated at `554a9a14bfcf9afac9598b8d10866549531a6bba` with exact post-merge
+CI pending. [Tiled edge connectivity](https://github.com/NickBurk/Lineament-Studio/pull/69)
+has candidate Ubuntu/Windows and frozen evidence. [CCR-010 activation](https://github.com/NickBurk/Lineament-Studio/pull/70)
+has a passed historical Windows reader gate and requires current Desktop and
+platform evidence. [Global vector assembly](https://github.com/NickBurk/Lineament-Studio/pull/71)
+produced native projected lines on a 20,000 × 20,000 Linux analytical fixture.
+It is a candidate with separate Worker, platform and regional validation gates.
 
 ### Classical ML evidence
 
