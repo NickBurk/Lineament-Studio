@@ -11,6 +11,7 @@ from lineament_core.infrastructure.gis.raster import windows
 from lineament_core.science.canny import _masked_gradients, masked_edges
 from lineament_core.science.tiled_canny import (
     _SeamComponents,
+    _connect_frontier,
     _core_gradients,
     _edge_tile,
     _global_percentiles,
@@ -181,6 +182,26 @@ def test_one_seed_crosses_seams_and_four_tile_corner(tmp_path, tile, interrupt_c
         )
     expected = np.arange(9) < (3 if interrupt_chain else 9)
     np.testing.assert_array_equal(output, np.diag(expected))
+
+
+def test_cancellation_during_a_frontier_join():
+    joined = 0
+
+    def connect(left, right):
+        nonlocal joined
+        assert left and right
+        joined += 1
+
+    frontier = np.ones(512, dtype=np.int64)
+    with pytest.raises(Cancelled):
+        _connect_frontier(
+            SimpleNamespace(connect=connect),
+            frontier,
+            frontier,
+            0,
+            lambda: joined > 32,
+        )
+    assert 32 < joined <= 128 * 3
 
 
 def test_cancel_invalid_budget_and_untrusted_checksum_leave_no_artifact(tmp_path):

@@ -164,6 +164,15 @@ def _edge_tile(src, core, stored_tile, seams):
     return flags[labels]
 
 
+def _connect_frontier(seams, boundary, neighbors, offset, cancelled):
+    for index, label in enumerate(boundary):
+        if index % 128 == 0:
+            check_cancelled(cancelled)
+        along = index + offset
+        for neighbor in neighbors[max(0, along - 1) : along + 2]:
+            seams.connect(label, neighbor)
+
+
 def _label_tiles(src, tile, gradient, low, high, work, seams, cancelled):
     import cv2
     import numpy as np
@@ -192,13 +201,11 @@ def _label_tiles(src, tile, gradient, low, high, work, seams, cancelled):
             return np.where(label, label.astype(np.int64) + next_component - 1, 0)
 
         if row:
-            for x, label in enumerate(frontier(labels[0]), col):
-                for neighbor in previous_bottom[max(0, x - 1) : x + 2]:
-                    seams.connect(label, neighbor)
+            _connect_frontier(
+                seams, frontier(labels[0]), previous_bottom, col, cancelled
+            )
         if col:
-            for y, label in enumerate(frontier(labels[:, 0])):
-                for neighbor in left_edge[max(0, y - 1) : y + 2]:
-                    seams.connect(label, neighbor)
+            _connect_frontier(seams, frontier(labels[:, 0]), left_edge, 0, cancelled)
         left_edge = frontier(labels[:, -1])
         current_bottom[col : col + width] = frontier(labels[-1])
         if col + width == src.width:
@@ -223,7 +230,7 @@ def write_tiled_canny_edges(
     percentile=False,
     tile=512,
     band=1,
-    memory_bytes=128 * 1024**2,
+    memory_bytes=512 * 1024**2,
     cancelled=lambda: False,
     progress=lambda fraction: None,
 ):

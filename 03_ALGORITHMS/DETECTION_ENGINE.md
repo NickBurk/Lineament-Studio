@@ -191,6 +191,18 @@ consolidation with native metre tolerances, duplicates and confidence
 evidence before claiming full-raster line extraction. Regional scientific
 acceptance remains separate.
 
+Linux development evidence for the implementation on tile 512, projected
+Int16 synthetic DEM with masked interruption, sigma 1 and exact percentile
+thresholds 25/84. A 16 GiB process address-space limit was applied. At
+5,000 × 5,000 cells the 128 MiB internal budget completed in 5.63 s with
+151.2 MiB process peak RSS and 191.3 MiB sampled scratch (50 ms interval).
+At 20,000 × 20,000, that internal budget rejected seam state as designed.
+The 512 MiB internal budget completed the same 400 million cell case
+in 98.15 s with 498.8 MiB peak process RSS, 3,062.9 MiB sampled scratch
+and 7,142,782 emitted edge pixels. The evidence covers the edge grid
+and scratch profile on Linux. Line extraction and native Windows remain
+separate acceptance work.
+
 ### DET-003 bounded LSD development profile
 
 Candidate contract for independent scientific review. Use OpenCV's Line Segment
