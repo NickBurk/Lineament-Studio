@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 from lineament_core.application import Job
 from lineament_core.science import curvature, lrm, tpi
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
+from lineament_core.infrastructure.data.manifest import GUARDED_SCHEMA
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.infrastructure.data.consensus import confirmation_fingerprint
 from lineament_core.infrastructure.data.exchange_jobs import (
@@ -24,6 +25,8 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     CONSENSUS_PREVIEW,
     DATASET_EXPORT,
     EXCHANGES,
+    GUARDED_DETECTION_EXPORT,
+    GLOBAL_DETECTION_EXPORT,
     OSM_CONTEXT,
     OSM_GEOPACKAGE,
     OSM_IMPORTS,
@@ -38,6 +41,7 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
     DETECTORS,
     DIRECT_METHODS,
+    MASKED_DESCRIPTOR,
     METRIC_HOUGH_DESCRIPTORS,
     POST_DESCRIPTOR,
     SCALE_DESCRIPTOR,
@@ -67,6 +71,13 @@ MAX_BATCH_SOURCES = 32
 
 
 def _project_operation(kind, root, source=None, mode=None):
+    backup = None
+    if kind == "upgrade":
+        migration = Project(root)
+        try:
+            backup = migration.migrate(confirmed=True)
+        finally:
+            migration.close()
     if kind == "osm_open":
         read_osm_lines(source)
         return source
@@ -77,7 +88,10 @@ def _project_operation(kind, root, source=None, mode=None):
     try:
         if kind == "import":
             project.add_dem(source, mode)
-        return project.snapshot()
+        result = project.snapshot()
+        if backup is not None:
+            result["_upgrade_backup"] = str(backup)
+        return result
     finally:
         project.close()
 
@@ -121,6 +135,9 @@ class ProjectController(QObject):
         window.opacity.valueChanged.connect(self._opacity_changed)
         window.new_requested.connect(self._new_dialog)
         window.open_requested.connect(self._open_dialog)
+        window.upgrade_requested.connect(self._upgrade_dialog)
+        window.export_guarded_requested.connect(self._export_guarded_dialog)
+        window.export_global_requested.connect(self._export_global_dialog)
         window.import_requested.connect(self._import_dialog)
         window.run_requested.connect(self._run_from_view)
         window.batch_requested.connect(self._batch_from_view)
@@ -188,11 +205,16 @@ class ProjectController(QObject):
             return
         if kind in {"export", "ensemble", "support", "statistics", "density", "nodes"}:
             return
+        backup = result.pop("_upgrade_backup", None)
         if self.root != root:
             self._osm_layers.clear()
         self.root = root
         self.snapshot = result
         self._render()
+        if backup is not None:
+            self.window.statusBar().showMessage(
+                self.window.text["upgrade_backup"].format(path=backup)
+            )
 
     def _render(self):
         snapshot = self.snapshot
@@ -209,10 +231,15 @@ class ProjectController(QObject):
             )
             self.window.dem.addItem(Path(asset["uri"]).name, asset["asset_id"])
         for result in snapshot["results"]:
-            info = result["provenance"]["output"]
-            layers.append(
-                self._display(self.window.text[result["provenance"]["algorithm"]], info)
+            provenance = result["provenance"]
+            info = provenance["output"]
+            label = (
+                "canny_guarded"
+                if (provenance["algorithm"], provenance["algorithm_version"])
+                == (MASKED_DESCRIPTOR.algorithm.id, MASKED_DESCRIPTOR.algorithm.version)
+                else provenance["algorithm"]
             )
+            layers.append(self._display(self.window.text[label], info))
             rasters.append(
                 RasterLayer(
                     self.root / result["path"], result["provenance"]["algorithm"]
@@ -954,8 +981,13 @@ class ProjectController(QObject):
         self._batch_pending = jobs
         self._start_job(self._batch_pending.popleft())
 
-    def _configured_job(self, source_id: str) -> Job:
+    def _configured_job(self, source_id: str, *, detached=False) -> Job:
         algorithm = self.window.algorithm.currentData()
+        guarded = algorithm == "canny_guarded"
+        if guarded:
+            if not detached and self.snapshot["schema_version"] != GUARDED_SCHEMA:
+                raise ValueError(self.window.text["guarded_project_required"])
+            algorithm = MASKED_DESCRIPTOR.algorithm.id
         parameters = {
             "vertical_metres_per_unit": self.window.vertical_factor.value(),
             "tile": self.window.tile.value(),
@@ -982,7 +1014,7 @@ class ProjectController(QObject):
             width, height = (asset["metadata"][key] for key in ("width", "height"))
             factor = (
                 self.window.scale_factor.value()
-                if algorithm == SCALE_DESCRIPTOR.algorithm.id
+                if algorithm == SCALE_DESCRIPTOR.algorithm.id and not guarded
                 else 0
             )
             if factor and (
@@ -1013,7 +1045,9 @@ class ProjectController(QObject):
                 parameters.pop("hough")
                 parameters[algorithm] = {"min_length": 20}
             version = DETECTORS[algorithm].algorithm.version
-            if factor:
+            if guarded:
+                version = MASKED_DESCRIPTOR.algorithm.version
+            elif factor:
                 parameters["scale_factor"] = factor
                 version = SCALE_DESCRIPTOR.algorithm.version
             elif (
@@ -1221,6 +1255,113 @@ class ProjectController(QObject):
         if path:
             location = Path(path)
             self.new_project(location.parent / location.stem)
+
+    def _export_guarded_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["export_guarded"],
+            "",
+            "GeoJSON (*.geojson)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            destination = (
+                path if path.casefold().endswith(".geojson") else path + ".geojson"
+            )
+            try:
+                self.export_guarded_detection(destination)
+            except (RuntimeError, ValueError) as error:
+                self.window.show_problem(str(error))
+
+    def export_guarded_detection(self, destination):
+        self._require_idle_project()
+        source_id = self.window.dem.currentData()
+        if source_id is None or self.window.algorithm.currentData() != "canny_guarded":
+            raise ValueError(self.window.text["export_guarded"])
+        job = self._configured_job(source_id, detached=True)
+        self._run_exchange(
+            GUARDED_DETECTION_EXPORT.algorithm,
+            job.parameters,
+            destination,
+            None,
+            inputs=job.inputs,
+        )
+
+    def _export_global_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["export_global"],
+            "",
+            "GeoPackage (*.gpkg)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            destination = path if path.casefold().endswith(".gpkg") else path + ".gpkg"
+            try:
+                self.export_global_detection(destination)
+            except (RuntimeError, ValueError) as error:
+                self.window.show_problem(str(error))
+
+    def export_global_detection(self, destination):
+        self._require_idle_project()
+        source_id = self.window.dem.currentData()
+        asset = next(
+            (
+                entry
+                for entry in self.snapshot["assets"]
+                if entry["asset_id"] == source_id
+            ),
+            None,
+        )
+        if asset is None:
+            raise ValueError(self.window.text["export_global"])
+        metadata = asset["metadata"]
+        scale = metadata.get("horizontal_metres_per_unit")
+        if type(scale) not in (int, float) or not 0 < scale < math.inf:
+            raise ValueError(self.window.text["global_projected_required"])
+        a, b, _, d, e, _ = metadata["transform"]
+        max_step = 2 * max(math.hypot(a + b, d + e), math.hypot(a - b, d - e)) * scale
+        if not 0 < max_step < math.inf:
+            raise ValueError(self.window.text["global_projected_required"])
+        length = self.window.hough_length.value() or 20.0
+        self._run_exchange(
+            GLOBAL_DETECTION_EXPORT.algorithm,
+            {
+                "canny": {"sigma": 1.0, "low": 20.0, "high": 80.0},
+                "hough": {
+                    "angle_count": 180,
+                    "rho_step": 1.0,
+                    "min_votes": 20,
+                    "max_peaks": 256,
+                    "max_votes": 2_000_000_000,
+                    "max_support_work": 200_000_000,
+                    "max_segments": 4096,
+                    "max_step_m": max_step,
+                    "min_length_m": length,
+                    "duplicate_tolerance_m": max_step / 2,
+                },
+            },
+            destination,
+            None,
+            inputs={"source": SourceAssetRef(UUID(source_id))},
+        )
+
+    def _upgrade_dialog(self):
+        path = QFileDialog.getExistingDirectory(
+            self.window, self.window.text["upgrade"], str(self.root or "")
+        )
+        if (
+            path
+            and QMessageBox.question(
+                self.window,
+                self.window.text["upgrade"],
+                self.window.text["upgrade_confirm"],
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            is QMessageBox.StandardButton.Yes
+        ):
+            self._start("upgrade", Path(path))
 
     def _open_dialog(self):
         path = QFileDialog.getOpenFileName(

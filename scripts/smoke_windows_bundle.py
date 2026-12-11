@@ -8,6 +8,7 @@ import subprocess
 from uuid import uuid4
 from zipfile import ZipFile
 from pathlib import Path
+from contextlib import closing
 from uuid import UUID
 
 import numpy as np
@@ -15,11 +16,18 @@ import rasterio
 from rasterio.transform import Affine
 
 from lineament_core.application import Job
-from lineament_core.domain import ProjectRef
-from lineament_core.infrastructure.data.exchange_jobs import CLASSICAL_MODELS, OSM_PBF
+from lineament_core.domain import ProjectRef, SourceAssetRef
+from lineament_core.infrastructure.data.exchange_jobs import (
+    CLASSICAL_MODELS,
+    GLOBAL_DETECTION_EXPORT,
+    GUARDED_DETECTION_EXPORT,
+    OSM_PBF,
+)
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.infrastructure.gis.osm_context import read_osm_lines
+from lineament_core.infrastructure.gis.vector import read_candidate_lines
 from lineament_core.lifecycle import JobLifecycle, JobState
+from lineament_core.science.detection import MASKED_DESCRIPTOR
 from lineament_core.wire import decode_version_offer, encode_command
 
 from qa_training_project import training_project
@@ -66,6 +74,95 @@ def _smoke_models(bundled, directory):
                     assert json.loads(archive.read("model.json"))["method"] == method
                 outcomes[algorithm] = metadata["runtime"]
     return outcomes
+
+
+def _smoke_guarded_detection(bundled, directory):
+    directory.mkdir()
+    source = directory / "маска.tif"
+    image = np.zeros((96, 64), dtype=np.int16)
+    image[:, 32:] = 100
+    image[43:53, 24:40] = -9999
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=64,
+        height=96,
+        count=1,
+        dtype=image.dtype,
+        nodata=-9999,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dataset:
+        dataset.write(image, 1)
+    root = directory / "проект"
+    with closing(Project.create(root)) as project:
+        asset = project.add_dem(source, "copy")
+        before = project.snapshot()
+    ref = ProjectRef(UUID(before["project_id"]))
+    inputs = {"source": SourceAssetRef(UUID(asset))}
+    bounded = dict(
+        window=[0, 0, 64, 96],
+        canny=dict(sigma=1, low=20, high=80),
+        hough=dict(rho=1.0, theta=np.pi / 180, votes=10, min_length=16, max_gap=1),
+    )
+    global_options = dict(
+        tile=9,
+        canny=bounded["canny"],
+        hough=dict(
+            angle_count=12,
+            rho_step=1.0,
+            min_votes=20,
+            max_peaks=8,
+            max_votes=150_000,
+            max_support_work=100_000,
+            max_segments=64,
+            max_step_m=7,
+            min_length_m=20,
+            duplicate_tolerance_m=2,
+        ),
+    )
+    geojson, gpkg = directory / "отдельно.geojson", directory / "вся-цмр.gpkg"
+    for descriptor, options, output in (
+        (GUARDED_DETECTION_EXPORT, bounded, geojson),
+        (GLOBAL_DETECTION_EXPORT, global_options, gpkg),
+        (MASKED_DESCRIPTOR, bounded, None),
+    ):
+        if output is None:
+            with closing(Project.open(root)) as project:
+                assert project.snapshot() == before
+                project.migrate(confirmed=True)
+        job = Job(uuid4(), ref, descriptor.algorithm, inputs, options, "standard")
+        extra = () if output is None else ("--exchange-target", output)
+        worker = bundled("--worker", root, *extra, request=encode_command(job))
+        assert worker.returncode == 0, worker.stderr.decode(
+            errors="replace"
+        ) + worker.stdout.decode(errors="replace")
+        lifecycle = JobLifecycle(job)
+        for frame in worker.stdout.splitlines(keepends=True):
+            lifecycle.accept_frame(frame)
+        assert lifecycle.finish(worker.returncode) is JobState.COMPLETED
+        assert lifecycle.result.artifacts[0].kind in descriptor.output_kinds
+    detached = json.loads(geojson.read_bytes())
+    assert len(detached["features"]) == 2
+    assert detached["lineament_detection"]["source"]["asset_id"] == asset
+    crs, segments = read_candidate_lines(gpkg)
+    assert rasterio.crs.CRS.from_wkt(crs).to_epsg() == 32633 and len(segments) == 2
+    with closing(Project.open(root)) as project:
+        after = project.snapshot()
+    assert after["format_version"] == "2.1" and after["schema_version"] == "4"
+    (persisted,) = after["results"]
+    assert persisted["provenance"]["algorithm_version"] == "1.4.0"
+    assert (
+        persisted["provenance"]["parameters"]["mask"]["valid_sample_count"]
+        == 64 * 96 - 160
+    )
+    assert read_candidate_lines(root / persisted["path"])[1] == segments
+    return {
+        "guarded_detached": "passed",
+        "global_detached": "passed",
+        "guarded_reopen": "passed",
+    }
 
 
 def main():
@@ -185,6 +282,7 @@ def main():
     assert len(read_osm_lines(overlay)) == 4
     evidence["osm_pbf"] = "passed"
     models = _smoke_models(bundled, work / "модели")
+    detection = _smoke_guarded_detection(bundled, work / "детекция")
     print(
         json.dumps(
             {
@@ -192,6 +290,7 @@ def main():
                 "worker": "passed",
                 "desktop": evidence,
                 "models": models,
+                "detection": detection,
             }
         )
     )

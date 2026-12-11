@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from ..gis.raster import SidecarError, inspect_dem, require_self_contained
 from .provenance import (
+    is_masked_detection,
     is_vector_result,
     raster_metadata,
     result_suffix,
@@ -25,7 +26,8 @@ from .provenance import (
 from .manifest import (
     DIRECTORIES,
     FORMAT,
-    LEGACY_SCHEMA,
+    GUARDED_SCHEMA,
+    MIGRATION_TARGETS,
     LIMIT,
     SCHEMA,
     VERSION,
@@ -94,6 +96,12 @@ CREATE TABLE receipts(publication_id TEXT PRIMARY KEY, relink_json TEXT,
 CREATE TABLE migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
 
 """
+
+
+def _supports_result(schema, provenance):
+    if is_masked_detection(provenance):
+        return schema == GUARDED_SCHEMA
+    return not is_vector_result(provenance) or schema in (SCHEMA, GUARDED_SCHEMA)
 
 
 def _validate_result_file(path, provenance):
@@ -180,7 +188,7 @@ class Project:
         self.closed = True
 
     @contextmanager
-    def _access(self):
+    def _access(self, *, detached=False):
         if self.closed:
             raise ProjectError("Project is closed")
         for name in DIRECTORIES:
@@ -194,8 +202,17 @@ class Project:
             project = decode(current, self.root)
             catalog = internal(self.root, "project.sqlite")
             for suffix in ("-wal", "-shm", "-journal"):
-                internal(self.root, "project.sqlite" + suffix)
-            with closing(connect(catalog)) as db:
+                sidecar = internal(self.root, "project.sqlite" + suffix)
+                if detached and sidecar.exists():
+                    raise ProjectError(
+                        "Detached export requires a clean SQLite catalog"
+                    )
+            connection = (
+                sqlite3.connect(catalog.as_uri() + "?mode=ro&immutable=1", uri=True)
+                if detached
+                else connect(catalog)
+            )
+            with closing(connection) as db:
                 if db.execute("PRAGMA user_version").fetchone() != (
                     int(project["schema_version"]),
                 ):
@@ -209,6 +226,10 @@ class Project:
                     "SELECT publication_id,before,after,payload FROM pending"
                 ).fetchone()
                 if pending:
+                    if detached:
+                        raise ProjectError(
+                            "Resolve pending publication before detached export"
+                        )
                     self._recover(db, row[0][1], current, *pending)
                     current = read(manifest, self.root)
                     project = decode(current, self.root)
@@ -240,13 +261,12 @@ class Project:
             raise ProjectError("Migration abort requires explicit confirmation")
         with project_lock(internal(self.root, ".project.lock")):
             intent = internal(self.root, ".migration-intent")
+            _, before, _, old, _ = self._read_migration_intent(intent)
             manifest = read(internal(self.root, "project.lspx"), self.root)
-            if decode(manifest, self.root)["schema_version"] != LEGACY_SCHEMA:
-                raise ProjectError("Cannot abort after the migration version gate")
             with closing(self._migration_catalog()) as db:
-                if db.execute("PRAGMA user_version").fetchone() != (
-                    int(LEGACY_SCHEMA),
-                ):
+                if manifest != before or db.execute(
+                    "PRAGMA user_version"
+                ).fetchone() != (int(old["schema_version"]),):
                     raise ProjectError("Cannot abort after the migration version gate")
                 intent.unlink()
 
@@ -262,8 +282,12 @@ class Project:
         intent = internal(self.root, ".migration-intent")
         if not intent.exists():
             with self._access() as (db, before, project):
-                if project["schema_version"] != LEGACY_SCHEMA:
-                    raise ProjectError("Only legacy projects can be migrated")
+                target = MIGRATION_TARGETS.get(project["schema_version"])
+                if target is None:
+                    raise ProjectError("Project is already at the latest format")
+                format_version, schema_version = target
+                if schema_version == GUARDED_SCHEMA:
+                    self._read_results(db, project)
                 backup = internal(self.root, f"cache/migration-{uuid4()}")
                 backup.mkdir()
                 write(backup / "project.lspx", before)
@@ -274,7 +298,11 @@ class Project:
                 with (backup / "project.sqlite").open("r+b") as stream:
                     os.fsync(stream.fileno())
                 after = encode(
-                    dict(project, format_version=VERSION, schema_version=SCHEMA)
+                    dict(
+                        project,
+                        format_version=format_version,
+                        schema_version=schema_version,
+                    )
                 )
                 data = encode(
                     {
@@ -293,7 +321,7 @@ class Project:
             with closing(self._migration_catalog()) as db:
                 return self._finish_migration(db, intent)
 
-    def _finish_migration(self, db, intent):
+    def _read_migration_intent(self, intent):
         with intent.open("rb") as stream:
             raw = stream.read(12 * LIMIT + 4097)
         if len(raw) > 12 * LIMIT + 4096:
@@ -311,13 +339,20 @@ class Project:
             raise ProjectError("Invalid migration intent") from exc
         before, after = data["before"].encode(), data["after"].encode()
         old, new = decode(before, self.root), decode(after, self.root)
+        target = MIGRATION_TARGETS.get(old["schema_version"])
         if (
-            old["schema_version"] != LEGACY_SCHEMA
-            or new != dict(old, format_version=VERSION, schema_version=SCHEMA)
+            target is None
+            or new != dict(old, format_version=target[0], schema_version=target[1])
             or not data["backup"].startswith("cache/migration-")
             or len(Path(data["backup"]).parts) != 2
         ):
             raise ProjectError("Invalid migration intent")
+        return data, before, after, old, new
+
+    def _finish_migration(self, db, intent):
+        data, before, after, old, new = self._read_migration_intent(intent)
+        source_schema = int(old["schema_version"])
+        target_schema = int(new["schema_version"])
         backup = internal(self.root, data["backup"])
         backup_db = internal(self.root, data["backup"] + "/project.sqlite")
         for suffix in ("-wal", "-shm", "-journal"):
@@ -337,7 +372,7 @@ class Project:
         if db.execute("SELECT 1 FROM pending").fetchone():
             raise ProjectError("Unexpected publication intent during migration")
         if (
-            schema == int(LEGACY_SCHEMA)
+            schema == source_schema
             and manifest == before
             and rows == [(old["project_id"], before)]
         ):
@@ -346,13 +381,17 @@ class Project:
             ) as saved:
                 if any(a != b for a, b in zip_longest(saved.iterdump(), db.iterdump())):
                     raise ProjectError("Legacy project changed after migration backup")
+            if new["schema_version"] == GUARDED_SCHEMA:
+                self._read_results(db, old)
             with db:
                 db.execute("UPDATE project SET manifest=?", (after,))
-                db.execute("INSERT INTO migrations VALUES (?, ?)", (int(SCHEMA), now()))
-                db.execute(f"PRAGMA user_version={int(SCHEMA)}")
+                db.execute(
+                    "INSERT INTO migrations VALUES (?, ?)", (target_schema, now())
+                )
+                db.execute(f"PRAGMA user_version={target_schema}")
             self.checkpoint("migration_catalog_committed")
         elif (
-            schema != int(SCHEMA)
+            schema != target_schema
             or rows != [(old["project_id"], after)]
             or manifest not in (before, after)
         ):
@@ -389,10 +428,7 @@ class Project:
                 asset is None
                 or item["file"][0]
                 != f"results/{identity(result['id'])}{result_suffix(result['provenance'])}"
-                or (
-                    is_vector_result(result["provenance"])
-                    and new["schema_version"] != SCHEMA
-                )
+                or not _supports_result(new["schema_version"], result["provenance"])
             ):
                 raise ProjectError("Inconsistent result publication intent")
             validate_provenance(
@@ -560,35 +596,39 @@ class Project:
                     )
             raise
 
-    def snapshot(self):
-        with self._access() as (db, _, project):
-            results = db.execute(
-                "SELECT id,source_id,job_id,path,checksum,provenance FROM results ORDER BY id"
-            )
-            project["results"] = [
-                dict(
-                    id=i,
-                    source_id=s,
-                    job_id=j,
-                    path=p,
-                    checksum=c,
-                    provenance=self._read_provenance(v, s, c),
-                )
-                for i, s, j, p, c, v in results
-            ]
-            for result in project["results"]:
-                path = internal(self.root, result["path"])
-                provenance = result["provenance"]
-                if result[
-                    "path"
-                ] != f"results/{identity(result['id'])}{result_suffix(provenance)}" or (
-                    is_vector_result(provenance) and project["schema_version"] != SCHEMA
-                ):
-                    raise ProjectError("Unexpected published result path or version")
-                if not path.is_file() or checksum(path) != result["checksum"]:
-                    raise ProjectError("Published result is missing or damaged")
-                _validate_result_file(path, provenance)
+    def snapshot(self, *, detached=False):
+        with self._access(detached=detached) as (db, _, project):
+            project["results"] = self._read_results(db, project)
             return project
+
+    def _read_results(self, db, project):
+        results = db.execute(
+            "SELECT id,source_id,job_id,path,checksum,provenance FROM results ORDER BY id"
+        )
+        validated = [
+            dict(
+                id=i,
+                source_id=s,
+                job_id=j,
+                path=p,
+                checksum=c,
+                provenance=self._read_provenance(v, s, c),
+            )
+            for i, s, j, p, c, v in results
+        ]
+        for result in validated:
+            path = internal(self.root, result["path"])
+            provenance = result["provenance"]
+            if (
+                result["path"]
+                != f"results/{identity(result['id'])}{result_suffix(provenance)}"
+                or not _supports_result(project["schema_version"], provenance)
+            ):
+                raise ProjectError("Unexpected published result path or version")
+            if not path.is_file() or checksum(path) != result["checksum"]:
+                raise ProjectError("Published result is missing or damaged")
+            _validate_result_file(path, provenance)
+        return validated
 
     @staticmethod
     def _read_provenance(raw, source_id, digest):
@@ -707,6 +747,118 @@ class Project:
             )
             self._publish(db, before, project, relink=event)
 
+    def _copy_verified_dem(self, asset, original, snapshot, cancelled):
+        require_self_contained(original)
+        if original.stat().st_size > shutil.disk_usage(snapshot.parent).free:
+            raise OSError("Insufficient disk space for verified DEM snapshot")
+        with original.open("rb") as inp, snapshot.open("xb") as out:
+            copy_stream(inp, out, cancelled)
+        if digest_file(snapshot, cancelled) != asset["checksum"]:
+            raise ProjectError("Input snapshot differs from declared source content")
+        self._verify_source(asset, cancelled=cancelled)
+
+    def _detached_source(self, source_id, source_version_id, source_checksum):
+        with self._access(detached=True) as (_, _, project):
+            asset = self._find_asset(project, source_id)
+            if (asset["source_version_id"], asset["checksum"]) != (
+                source_version_id,
+                source_checksum,
+            ):
+                raise ProjectError("Selected DEM source version changed")
+            return asset, self._asset_path(asset)
+
+    def export_guarded_detection(
+        self,
+        source_id,
+        destination,
+        options,
+        *,
+        source_version_id,
+        source_checksum,
+        band,
+        cancelled,
+        progress,
+        on_commit_started,
+    ):
+        from rasterio.windows import Window
+
+        from lineament_core.science.detection import (
+            MASKED_DESCRIPTOR,
+            detect_dem_window,
+            export_window_geojson,
+        )
+
+        if Path(destination).suffix.casefold() != ".geojson":
+            raise ValueError("Guarded detection export requires a GeoJSON destination")
+        asset, original = self._detached_source(
+            source_id, source_version_id, source_checksum
+        )
+        with tempfile.TemporaryDirectory(prefix="lineament-dem-") as temp:
+            snapshot = Path(temp) / "input.tif"
+            self._copy_verified_dem(asset, original, snapshot, cancelled)
+            params = dict(options)
+            window = Window(*params.pop("window"))
+            result = detect_dem_window(
+                snapshot,
+                window,
+                band=band,
+                cancelled=cancelled,
+                progress=lambda fraction: notify(progress, 0.9 * fraction),
+                **params,
+            )
+            if digest_file(snapshot, cancelled) != asset["checksum"]:
+                raise ProjectError("Input snapshot changed during processing")
+            export_window_geojson(
+                result,
+                destination,
+                cancelled=cancelled,
+                on_commit_started=on_commit_started,
+                source_evidence={
+                    "asset_id": source_id,
+                    "source_version_id": asset["source_version_id"],
+                    "checksum": asset["checksum"],
+                    "algorithm_version": MASKED_DESCRIPTOR.algorithm.version,
+                },
+            )
+
+    def export_global_detection(
+        self,
+        source_id,
+        destination,
+        *,
+        source_version_id,
+        source_checksum,
+        band,
+        tile,
+        canny,
+        hough,
+        cancelled,
+        progress,
+        on_commit_started,
+    ):
+        from lineament_core.science.global_hough import write_global_lineaments
+
+        _, original = self._detached_source(
+            source_id, source_version_id, source_checksum
+        )
+        return write_global_lineaments(
+            original,
+            destination,
+            source_checksum=source_checksum,
+            band=band,
+            tile=tile,
+            canny=canny,
+            hough=hough,
+            cancelled=cancelled,
+            progress=progress,
+            on_commit_started=on_commit_started,
+            project_source={
+                "asset_id": source_id,
+                "source_version_id": source_version_id,
+                "checksum": source_checksum,
+            },
+        )
+
     def register_result(
         self,
         *,
@@ -810,6 +962,7 @@ class Project:
                 DIRECT_METHODS,
                 DESCRIPTOR,
                 LOG_DESCRIPTOR,
+                MASKED_DESCRIPTOR,
                 METRIC_HOUGH_DESCRIPTORS,
                 POST_DESCRIPTOR,
                 SCALE_DESCRIPTOR,
@@ -828,25 +981,21 @@ class Project:
                 descriptor = POST_DESCRIPTOR
             if "scale_factor" in detection:
                 descriptor = SCALE_DESCRIPTOR
+            if detection.get("mixed_validity"):
+                descriptor = MASKED_DESCRIPTOR
             algorithm, VERSION = descriptor.algorithm.id, descriptor.algorithm.version
         with self._access() as (_, _, project):
-            if detection is not None and project["schema_version"] != SCHEMA:
+            selection = {"algorithm": algorithm, "algorithm_version": VERSION}
+            if detection is not None and not _supports_result(
+                project["schema_version"], selection
+            ):
                 raise ProjectError("Vector results require explicit project migration")
             asset = self._find_asset(project, source_id)
             original = self._asset_path(asset)
         # The temporary workspace is private to this run. GDAL only reads this copy.
-        with tempfile.TemporaryDirectory(prefix="lineament-hillshade-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="lineament-dem-") as tmp:
             snapshot = Path(tmp) / "input.tif"
-            require_self_contained(original)
-            if original.stat().st_size > shutil.disk_usage(tmp).free:
-                raise OSError("Insufficient disk space for verified DEM snapshot")
-            with original.open("rb") as inp, snapshot.open("xb") as out:
-                copy_stream(inp, out, cancelled)
-            if digest_file(snapshot, cancelled) != asset["checksum"]:
-                raise ProjectError(
-                    "Input snapshot differs from declared source content"
-                )
-            self._verify_source(asset, cancelled=cancelled)
+            self._copy_verified_dem(asset, original, snapshot, cancelled)
             source = raster_metadata(
                 inspect_dem(snapshot, band=band, cancelled=cancelled)
             )
@@ -896,6 +1045,8 @@ class Project:
                     elevation_min=result.elevation_min,
                     elevation_max=result.elevation_max,
                 )
+                if result.mask is not None:
+                    result_parameters["mask"] = asdict(result.mask)
                 if result.scale is not None:
                     result_parameters["scale"] = result.scale
                 if result.postprocess is not None:
