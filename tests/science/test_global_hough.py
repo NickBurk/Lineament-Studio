@@ -248,3 +248,82 @@ def test_full_dem_to_native_geopackage_is_invariant_to_tile_size(tmp_path):
         )
     assert not output.exists()
     assert digest_file(source, lambda: False) == checksum
+
+
+@pytest.mark.parametrize(
+    "column_step,row_step,angle", [(0, 1, 0), (1, 0, 4), (1, 1, 6), (1, -1, 2)]
+)
+def test_global_support_recovers_four_directions_across_multiple_seams(
+    column_step, row_step, angle
+):
+    edge = np.zeros((75, 83), dtype=bool)
+    pixels = tuple((41 + i * column_step, 37 + i * row_step) for i in range(-20, 21))
+    for col, row in pixels:
+        edge[row, col] = True
+    normals, _ = angle_table(8)
+
+    def chunks():
+        yield from chunks_for(edge, 9, reverse=True)
+
+    (line,) = assemble_lines(
+        edge.shape,
+        chunks,
+        normals,
+        (Peak(angle, 0, 41),),
+        lambda x, y: True,
+        Affine(1, 0, 1000, 0, -1, 1000),
+        rho_step=1.0,
+        metres_per_unit=1.0,
+        max_step_m=1.5,
+        min_length_m=10,
+        duplicate_tolerance_m=1,
+        edge_count=41,
+        max_support_work=1000,
+        max_segments=8,
+        memory_bytes=1024**2,
+    )
+    assert line.pixels == tuple(sorted((pixels[0], pixels[-1])))
+    assert line.length_m == pytest.approx(40 * math.hypot(column_step, row_step))
+    assert line.support_count == 41
+
+
+def test_global_vote_rejects_an_edge_in_an_unobserved_grid_cell(tmp_path):
+    import rasterio
+
+    from lineament_core.science.global_hough import _line_result_from_grids
+
+    edge, mask = tmp_path / "edge.tif", tmp_path / "mask.tif"
+    profile = dict(
+        driver="GTiff",
+        width=9,
+        height=9,
+        count=1,
+        dtype="uint8",
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    )
+    values = np.zeros((9, 9), dtype=np.uint8)
+    values[3, 5] = 1
+    with rasterio.open(edge, "w", **profile) as ds:
+        ds.write(values, 1)
+    with rasterio.open(mask, "w", **profile) as ds:
+        ds.write(1 - values, 1)
+    with pytest.raises(ValueError, match="Invalid binary edge or observed grid"):
+        _line_result_from_grids(
+            edge,
+            mask,
+            tile=3,
+            angle_count=8,
+            rho_step=1.0,
+            min_votes=1,
+            max_peaks=16,
+            max_votes=200,
+            max_support_work=100,
+            max_segments=64,
+            max_step_m=3,
+            min_length_m=4,
+            duplicate_tolerance_m=1,
+            memory_bytes=1024**2,
+            cancelled=lambda: False,
+            progress=lambda value: None,
+        )

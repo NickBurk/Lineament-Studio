@@ -296,6 +296,16 @@ Scientific evaluation on surveyed regional DEMs stays independent of
 analytical equivalence. Public Worker, Project Storage and Desktop launch
 require versioned provenance and a reviewed persistence contract.
 
+Linux development benchmark: a 20,000 × 20,000 projected Int16 step DEM
+with one mixed-NoData interruption. Tile 512, absolute Canny thresholds
+20/84, 180 global normal angles and one-pixel rho bins. Under a 16 GiB
+address-space cap and the 512 MiB internal budget, DEM-to-GeoPackage took
+63.36 s, with 246.5 MiB peak process RSS and 1,529.6 MiB temporary files
+sampled every 50 ms. The grid contained 19,853 edges. One global peak
+produced two valid native projected line segments, 19,852 m and 19,850 m.
+This measures one analytical fixture on Linux. Native Windows and diverse
+regional DEMs require separate checks.
+
 ### DET-003 bounded LSD development profile
 
 Candidate contract for independent scientific review. Use OpenCV's Line Segment
