@@ -27,6 +27,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     OSM_CONTEXT,
     OSM_GEOPACKAGE,
     OSM_IMPORTS,
+    OSM_PBF,
     REVIEW_EXPORT,
     TRAIN_FOREST,
     STANDARD_ENSEMBLE,
@@ -449,8 +450,8 @@ class ProjectController(QObject):
         ):
             raise ValueError(self.window.text["osm_import"])
         self._osm_output = Path(destination).absolute()
-        descriptor = (
-            OSM_GEOPACKAGE if Path(source).suffix.casefold() == ".gpkg" else OSM_CONTEXT
+        descriptor = {".gpkg": OSM_GEOPACKAGE, ".pbf": OSM_PBF}.get(
+            Path(source).suffix.casefold(), OSM_CONTEXT
         )
         self._run_exchange(
             descriptor.algorithm, parameters, destination, None, osm_source=source
@@ -476,7 +477,7 @@ class ProjectController(QObject):
             self.window,
             self.window.text["osm_import"],
             "",
-            "OpenStreetMap (*.geojson *.json *.gpkg)",
+            "OpenStreetMap (*.geojson *.json *.gpkg *.pbf)",
         )
         if (
             not path
