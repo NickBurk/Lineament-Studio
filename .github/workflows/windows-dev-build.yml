@@ -8,6 +8,7 @@ on:
       - 'packaging/**'
       - 'scripts/build_windows_installer.ps1'
       - 'scripts/smoke_windows_bundle.py'
+      - 'tests/fixtures/osm-context.osm.pbf'
       - 'scripts/qa_training_project.py'
       - 'scripts/package_portable.py'
       - 'scripts/collect_runtime_licenses.py'
