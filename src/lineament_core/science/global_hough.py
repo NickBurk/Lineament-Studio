@@ -15,6 +15,43 @@ from .postprocess import _near_edges
 _PI = "3.141592653589793238462643383279502884197169399375105820974944592307816406286209"
 
 
+def validate_profile(canny, hough, *, band, tile):
+    from .canny import validate_canny
+
+    if type(band) is not int or band < 1:
+        raise ValueError("Select an existing DEM band")
+    if type(tile) is not int or not 1 <= tile <= 2048:
+        raise ValueError("Global Canny tile size must be from 1 to 2048")
+    canny = dict(canny)
+    percentile = canny.pop("percentile", False)
+    if type(percentile) is not bool:
+        raise ValueError("Invalid global Canny threshold mode")
+    validate_canny((64, 64), percentile=percentile, **canny)
+    integer_limits = {
+        "angle_count": (2, 720),
+        "min_votes": (1, 2**31 - 1),
+        "max_peaks": (1, 8192),
+        "max_votes": (1, 2**63 - 1),
+        "max_support_work": (1, 2**63 - 1),
+        "max_segments": (1, 100_000),
+    }
+    distances = {"rho_step", "max_step_m", "min_length_m", "duplicate_tolerance_m"}
+    if hough.keys() != integer_limits.keys() | distances:
+        raise ValueError("Supply the global Hough options exactly once")
+    for option, (low, high) in integer_limits.items():
+        value = hough[option]
+        if type(value) is not int or not low <= value <= high:
+            raise ValueError(f"Invalid global Hough option: {option}")
+    for option in distances:
+        value = hough[option]
+        if (
+            type(value) not in (int, float)
+            or not 0 <= value < math.inf
+            or (value == 0 and option != "duplicate_tolerance_m")
+        ):
+            raise ValueError(f"Invalid global Hough distance: {option}")
+
+
 @dataclass(frozen=True)
 class Peak:
     angle_index: int
@@ -619,6 +656,7 @@ def write_global_lineaments(
     band=1,
     tile=512,
     memory_bytes=512 * 1024**2,
+    project_source=None,
     cancelled=lambda: False,
     progress=lambda fraction: None,
     on_commit_started=lambda: None,
@@ -640,6 +678,7 @@ def write_global_lineaments(
 
     from .tiled_canny import write_tiled_canny_edges
 
+    validate_profile(canny, hough, band=band, tile=tile)
     source, destination = Path(source), Path(destination)
     if destination.suffix.casefold() != ".gpkg":
         raise ValueError("Global Hough requires a GeoPackage destination")
@@ -715,6 +754,8 @@ def write_global_lineaments(
             for index, line in enumerate(result, 1)
         ]
         metadata = dict(provenance, contributors=contributors)
+        if project_source is not None:
+            metadata["project_source"] = project_source
         candidate = work / "global-lines.gpkg"
         check_cancelled(cancelled)
         write_candidate_lines(

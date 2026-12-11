@@ -821,6 +821,44 @@ class Project:
                 },
             )
 
+    def export_global_detection(
+        self,
+        source_id,
+        destination,
+        *,
+        source_version_id,
+        source_checksum,
+        band,
+        tile,
+        canny,
+        hough,
+        cancelled,
+        progress,
+        on_commit_started,
+    ):
+        from lineament_core.science.global_hough import write_global_lineaments
+
+        _, original = self._detached_source(
+            source_id, source_version_id, source_checksum
+        )
+        return write_global_lineaments(
+            original,
+            destination,
+            source_checksum=source_checksum,
+            band=band,
+            tile=tile,
+            canny=canny,
+            hough=hough,
+            cancelled=cancelled,
+            progress=progress,
+            on_commit_started=on_commit_started,
+            project_source={
+                "asset_id": source_id,
+                "source_version_id": source_version_id,
+                "checksum": source_checksum,
+            },
+        )
+
     def register_result(
         self,
         *,

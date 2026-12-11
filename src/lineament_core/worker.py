@@ -19,6 +19,7 @@ from .infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     GUARDED_DETECTION_EXPORT,
+    GLOBAL_DETECTION_EXPORT,
     STANDARD_ENSEMBLE,
     OSM_IMPORTS,
     OSM_PBF,
@@ -256,7 +257,12 @@ def serve(
                 )
                 or ((training_job is not None) != (dataset_archive is not None))
                 or (
-                    exchange in (STANDARD_ENSEMBLE, GUARDED_DETECTION_EXPORT)
+                    exchange
+                    in (
+                        STANDARD_ENSEMBLE,
+                        GUARDED_DETECTION_EXPORT,
+                        GLOBAL_DETECTION_EXPORT,
+                    )
                     and review_snapshot is not None
                 )
                 or bool(consensus_sources) != (exchange in CONSENSUS)
@@ -285,7 +291,14 @@ def serve(
                     validate_options(**parameters)
                 except (TypeError, OverflowError):
                     return ExitCode.INVALID_REQUEST
-        detached = exchange is GUARDED_DETECTION_EXPORT
+            elif exchange is GLOBAL_DETECTION_EXPORT:
+                from .science.global_hough import validate_profile
+
+                try:
+                    validate_profile(**parameters)
+                except (TypeError, OverflowError):
+                    return ExitCode.INVALID_REQUEST
+        detached = exchange in (GUARDED_DETECTION_EXPORT, GLOBAL_DETECTION_EXPORT)
         project = Project(project_root) if detached else Project.open(project_root)
         try:
             snapshot = (
@@ -440,6 +453,18 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, next(iter(exchange.output_kinds)))
+        elif exchange is GLOBAL_DETECTION_EXPORT:
+            project.export_global_detection(
+                str(job.inputs["source"].id),
+                exchange_target,
+                source_version_id=selected_source["source_version_id"],
+                source_checksum=selected_source["checksum"],
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+                **parameters,
+            )
+            artifact = ArtifactRef(job.id, "global_detection_geopackage")
         elif exchange is GUARDED_DETECTION_EXPORT:
             project.export_guarded_detection(
                 str(job.inputs["source"].id),
