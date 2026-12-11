@@ -62,6 +62,76 @@ selection and does not process a mixed-validity raster in one pass.
 GeoJSON exports WGS84 line coordinates with projected lengths and grid
 bearings, and records the source grid window and processing options.
 
+### DET-001 mixed-validity window profile candidate
+
+Proposed for independent scientific review before implementation. This is a
+new version of the bounded Canny/Hough operation. Keep the existing
+all-valid versions, options, outputs and provenance. The candidate defines
+a boolean edge grid and native projected line segments for a projected,
+mixed-validity DEM window of no more than one million cells.
+
+1. Apply the source band scale and offset in float64. Treat masked or
+   nonfinite values as invalid. Map the min/max of all observed samples
+   within the window to uint8 by the existing round-to-nearest formula.
+   A constant observed population maps to zero. Reject a window without
+   observed samples. Invalid entries do not participate in normalization.
+2. Smooth the uint8 grid to uint8 with OpenCV Gaussian smoothing of
+   explicit radius `ceil(3 × sigma)` and `BORDER_REFLECT_101`. Compute
+   signed int16 Sobel derivatives with `BORDER_REPLICATE`, scaling
+   aperture 7 by 1/16 as in the existing percentile path. The mask
+   guard is conservative square erosion by Gaussian radius plus
+   `aperture // 2`. Mask erosion treats exterior cells as observed.
+   Every in-window cell in that square must be observed. This guard
+   bounds the composed reflected/replicated sample footprint, including
+   narrow windows. Only masked-out implementation storage can be filled
+   with zero, and usable derivatives cannot depend on that fill.
+3. Compute L1 or L2 magnitude in float64. Derive linear percentiles from
+   positive usable magnitudes when requested. With `t = tan(pi/8)`,
+   choose the horizontal axis when `abs(dy) <= t * abs(dx)`, including
+   equality, and vertical when `abs(dx) <= t * abs(dy)`, including
+   equality. A zero gradient is ineligible. Otherwise choose the
+   diagonal descending to the right in row/column coordinates for equal
+   derivative signs, or ascending to the right for opposite signs.
+   The positive canonical offsets (row, column) are respectively
+   `(0,1)`, `(1,0)`, `(1,1)`, `(-1,1)`. Direction reversal leaves the
+   axis and comparison order unchanged. Compare strictly against the
+   negative offset and inclusively against the positive offset. Exclude
+   centers with a missing or unusable neighbor. Out-of-window neighbors
+   are missing, so an aliased outer-border plateau is never promoted.
+4. Retain the 8-connected weak components (`magnitude > low`) with at
+   least one strong pixel (`magnitude > high`), after suppression.
+   A diagonal connection only needs its two edge pixels to be eligible,
+   regardless of the adjacent corner-touch cells. Compare with an
+   independent scalar flood-fill oracle. Equal percentiles retain the
+   same derived thresholds. An empty positive population yields no edges
+   and, for percentile mode, thresholds 0/0 and count 0. Derive Hough
+   geometry using the existing options and native projected pixel
+   centers. Reject each segment touching an invalid supercover cell,
+   including either side at an exact corner crossing. This geometric
+   constraint is separate from connectivity between edge pixels.
+5. Record calibrated min/max, valid sample count, usable gradient count,
+   filter and mask policy, threshold evidence and OpenCV/runtime versions.
+   Existing Project publication and its commit boundary remain the same.
+   The new algorithm/version and validated provenance shape require
+   review before activation in Worker, Desktop and QGIS.
+
+Validate an edge-free constant site with a hole, a known step interrupted
+by a mask, invariance to different NoData payloads, diagonal weak chains
+with and without an observed bridge, plateau tie behavior, empty mask
+and empty observed population, safe native CRS projection and Hough
+segments across gaps. Require bit-exact equality with the scalar
+reference on small fixtures and no invalid cells in accepted line
+supercovers. Preserve historical behavior with its existing tests.
+
+Full-raster execution needs a global valid-population normalization and
+global threshold population, halos covering all filter/NMS support, and
+union of weak components across tile borders (including diagonal
+neighbors) before seeding. A tile-local Hough pass needs separately
+reviewed cross-tile line consolidation, including native metre
+tolerances, duplicate handling and confidence evidence. The bounded
+profile alone supplies neither whole-array/tiled equivalence nor real
+regional acceptance.
+
 ### DET-003 bounded LSD development profile
 
 Candidate contract for independent scientific review. Use OpenCV's Line Segment

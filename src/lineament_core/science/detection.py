@@ -20,9 +20,12 @@ from . import postprocess as line_processing
 from .orientation import grid_bearing
 from .multiscale import aggregate_dem, scale_grid
 from .canny import (
+    MaskEvidence,
     PercentileEvidence,
     edges,
     hough_pixel_segments,
+    masked_edges,
+    observed_segment,
     percentile_edges,
     projected_segments,
     validate_canny,
@@ -221,6 +224,8 @@ class WindowDetection:
     raw_count: int | None = None
     contributors: tuple = ()
     scale: dict | None = None
+    mask: MaskEvidence | None = None
+    mask_runtime: tuple = ()
 
     def lineage(self):
         return [
@@ -249,14 +254,11 @@ def detect_dem_window(
     band=1,
     postprocess=None,
     scale_factor=None,
+    mixed_validity=False,
     cancelled=lambda: False,
     progress=lambda fraction: None,
 ):
-    """Detect lines in a valid window with at most one million pixels.
-
-    Missing samples reject the selected window so that neither filtering nor
-    hysteresis can create links across an arbitrary NoData fill.
-    """
+    """Detect lines in a bounded window, with explicit opt-in to guarded Canny."""
     import cv2
     import numpy as np
 
@@ -276,6 +278,12 @@ def detect_dem_window(
         postprocess=postprocess,
         scale_factor=scale_factor,
     )
+    if mixed_validity and (
+        canny is None or scale_factor is not None or postprocess is not None
+    ):
+        raise ValueError(
+            "Mixed validity requires unscaled Canny/Hough without postprocessing"
+        )
     if scale_factor is not None:
         from pathlib import Path
         from tempfile import TemporaryDirectory
@@ -323,18 +331,28 @@ def detect_dem_window(
         )
     notify(progress, 0.25)
     check_cancelled(cancelled)
-    if np.ma.getmaskarray(samples).any():
+    valid = ~np.ma.getmaskarray(samples)
+    if not mixed_validity and not valid.all():
         raise ValueError("Detection window contains NoData or nonfinite samples")
-    low, high = float(samples.min()), float(samples.max())
+    if not valid.any():
+        raise ValueError("Detection window has no observed samples")
+    observed = samples.data[valid] if mixed_validity else samples.data
+    low, high = float(observed.min()), float(observed.max())
     span = high - low
     if not np.isfinite(span):
         raise ValueError("Detection elevation range exceeds float64")
-    grayscale = (
-        np.rint((samples.data - low) / span * 255).astype("uint8")
-        if span
-        else np.zeros(samples.shape, dtype="uint8")
-    )
+    if mixed_validity:
+        grayscale = np.zeros(samples.shape, dtype="uint8")
+        if span:
+            grayscale[valid] = np.rint((observed - low) / span * 255).astype("uint8")
+    else:
+        grayscale = (
+            np.rint((observed - low) / span * 255).astype("uint8")
+            if span
+            else np.zeros(samples.shape, dtype="uint8")
+        )
     minimum_metres = None
+    mask_evidence = None
     if lsd is not None or edlines is not None:
         check_cancelled(cancelled)
         name, options = ("lsd", lsd) if lsd is not None else ("edlines", edlines)
@@ -346,6 +364,10 @@ def detect_dem_window(
     else:
         if log is not None:
             edge_map, evidence = log_detector.edges(grayscale, **log), None
+        elif mixed_validity:
+            edge_map, evidence, mask_evidence = masked_edges(
+                grayscale, valid, percentile=percentile, **canny
+            )
         elif percentile:
             edge_map, evidence = percentile_edges(grayscale, **canny)
         else:
@@ -354,6 +376,13 @@ def detect_dem_window(
         check_cancelled(cancelled)
         native_options, minimum_metres = hough_options(hough)
         candidates = hough_pixel_segments(edge_map, **native_options)
+        if mixed_validity:
+            observed_candidates = []
+            for start, end in candidates:
+                check_cancelled(cancelled)
+                if observed_segment(start, end, valid):
+                    observed_candidates.append((start, end))
+            candidates = observed_candidates
     check_cancelled(cancelled)
     segments = tuple(
         projected_segments(
@@ -395,6 +424,16 @@ def detect_dem_window(
     canny_parameters = (
         {"aperture": 3, "l2_gradient": True, **canny} if canny is not None else {}
     )
+    mask_runtime = ()
+    if mask_evidence is not None:
+        import rasterio
+
+        mask_runtime = (
+            ("rasterio", rasterio.__version__),
+            ("gdal", rasterio.__gdal_version__),
+            ("proj", rasterio.__proj_version__),
+            ("numpy", np.__version__),
+        )
     return WindowDetection(
         crs,
         low,
@@ -412,6 +451,8 @@ def detect_dem_window(
         tuple(sorted(postprocess.items())) if postprocess is not None else None,
         raw_count,
         contributors,
+        mask=mask_evidence,
+        mask_runtime=mask_runtime,
     )
 
 
@@ -482,6 +523,9 @@ def export_window_geojson(result, destination):
                 else "absolute"
             ),
         }
+    if result.mask is not None:
+        method["mask"] = asdict(result.mask)
+        method["mask_runtime"] = dict(result.mask_runtime)
     if result.scale is not None:
         method["scale"] = result.scale
     if result.postprocess is not None:
