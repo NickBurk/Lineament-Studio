@@ -514,3 +514,94 @@ def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome):
         }
     finally:
         project.close()
+
+
+def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    app = QApplication.instance() or QApplication([])
+    source = tmp_path / "смешанная-маска.tif"
+    image = np.zeros((96, 64), dtype=np.int16)
+    image[:, 32:] = 100
+    image[43:53, 24:40] = -9999
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=64,
+        height=96,
+        count=1,
+        dtype=image.dtype,
+        nodata=-9999,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dataset:
+        dataset.write(image, 1)
+    root = tmp_path / "проект"
+    window = ProjectWindow("en")
+    controller = ProjectController(window)
+    try:
+        controller.new_project(root)
+        _until(lambda: not window._busy)
+        controller.import_dem(source, "copy")
+        _until(lambda: not window._busy)
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_hough"))
+        window.scale_factor.setValue(2)
+        window.hough_length.setValue(40)
+        window.refine_lines.setChecked(True)
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_guarded"))
+        assert (
+            not window.scale_factor.isEnabled() and not window.hough_length.isEnabled()
+        )
+        assert not window.refine_lines.isEnabled()
+        with pytest.raises(ValueError, match="Upgrade"):
+            controller.run_selected()
+        before = (root / "project.lspx").read_bytes()
+        detached = tmp_path / "отдельный.geojson"
+        assert window.actions["export_guarded"].isEnabled()
+        controller.export_guarded_detection(detached)
+        _until(lambda: not window._busy)
+        assert detached.read_bytes().count(b"LineString") == 2
+        assert b'"algorithm_version": "1.4.0"' in detached.read_bytes()
+        assert (root / "project.lspx").read_bytes() == before
+        assert controller.snapshot["results"] == []
+        monkeypatch.setattr(
+            QFileDialog, "getExistingDirectory", lambda *args: str(root)
+        )
+        monkeypatch.setattr(
+            QMessageBox, "question", lambda *args: QMessageBox.StandardButton.No
+        )
+        window.actions["upgrade"].trigger()
+        assert not window._busy and (root / "project.lspx").read_bytes() == before
+        monkeypatch.setattr(
+            QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes
+        )
+        window.actions["upgrade"].trigger()
+        _until(lambda: not window._busy)
+        assert controller.snapshot["format_version"] == "2.1"
+        assert "Backup saved" in window.statusBar().currentMessage()
+        (backup,) = (root / "cache").glob("migration-*")
+        assert (backup / "project.lspx").read_bytes() == before
+        controller.run_selected()
+        _until(lambda: not window._busy)
+        (saved,) = controller.snapshot["results"]
+        assert saved["provenance"]["algorithm_version"] == "1.4.0"
+        assert saved["provenance"]["output"]["feature_count"] == 2
+        assert window.layers.topLevelItem(1).text(0) == window.text["canny_guarded"]
+        window.layers.setCurrentItem(window.layers.topLevelItem(1))
+        output = tmp_path / "вектор.geojson"
+        controller.export_selected(output)
+        _until(lambda: not window._busy)
+        assert output.read_bytes().count(b"LineString") == 2
+    finally:
+        _close(window, controller)
+    reopened = ProjectWindow("en")
+    second = ProjectController(reopened)
+    try:
+        second.open_project(root)
+        _until(lambda: not reopened._busy)
+        assert second.snapshot["results"] == [saved]
+        assert reopened.layers.topLevelItem(1).text(0) == reopened.text["canny_guarded"]
+    finally:
+        _close(reopened, second)
+    assert app is QApplication.instance()

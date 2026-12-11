@@ -34,6 +34,12 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "canny_guarded": "Canny/Hough with NoData mask",
+        "upgrade": "Upgrade project format",
+        "export_guarded": "Export masked Canny/Hough to GeoJSON",
+        "upgrade_confirm": "Upgrade this project by one format version? A verified catalog and manifest backup will be created before the upgrade.",
+        "guarded_project_required": "Upgrade the project to format 2.1 to save masked Canny/Hough results.",
+        "upgrade_backup": "Project upgraded. Backup saved to {path}",
         "osm_import": "Import local OSM",
         "osm_open": "Open OSM context",
         "osm_source": "Original data source",
@@ -171,6 +177,12 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "canny_guarded": "Canny/Hough с маской NoData",
+        "upgrade": "Обновить формат проекта",
+        "export_guarded": "Экспорт Canny/Hough с маской в GeoJSON",
+        "upgrade_confirm": "Обновить формат этого проекта на одну версию? Перед обновлением будет создана проверенная резервная копия каталога и манифеста.",
+        "guarded_project_required": "Обновите проект до формата 2.1, чтобы сохранять результаты Canny/Hough с маской.",
+        "upgrade_backup": "Формат проекта обновлён. Резервная копия в {path}",
         "osm_import": "Импорт локальных данных OSM",
         "osm_open": "Открыть слой OSM",
         "osm_source": "Источник исходных данных",
@@ -327,6 +339,8 @@ class ProjectWindow(QMainWindow):
 
     new_requested = Signal()
     open_requested = Signal()
+    upgrade_requested = Signal()
+    export_guarded_requested = Signal()
     import_requested = Signal()
     cancel_requested = Signal()
     run_requested = Signal()
@@ -365,7 +379,9 @@ class ProjectWindow(QMainWindow):
         for key, signal in (
             ("new", self.new_requested),
             ("open", self.open_requested),
+            ("upgrade", self.upgrade_requested),
             ("import", self.import_requested),
+            ("export_guarded", self.export_guarded_requested),
             ("export", self.export_requested),
             ("ensemble", self.ensemble_requested),
             ("standard_ensemble", self.standard_ensemble_requested),
@@ -411,6 +427,7 @@ class ProjectWindow(QMainWindow):
         self.algorithm.addItem(self.text["tpi"], "tpi")
         self.algorithm.addItem(self.text["local_relief"], "local_relief")
         self.algorithm.addItem(self.text["canny_hough"], "canny_hough")
+        self.algorithm.addItem(self.text["canny_guarded"], "canny_guarded")
         self.algorithm.addItem(self.text["log_hough"], "log_hough")
         self.algorithm.addItem(self.text["lsd"], "lsd")
         self.algorithm.addItem(self.text["edlines"], "edlines")
@@ -543,6 +560,7 @@ class ProjectWindow(QMainWindow):
         self.vertical_unit.setEnabled(derivative)
         detection = self.algorithm.currentData() in {
             "canny_hough",
+            "canny_guarded",
             "log_hough",
             "lsd",
             "edlines",
@@ -558,6 +576,7 @@ class ProjectWindow(QMainWindow):
         use_tpi = self.algorithm.currentData() in {"tpi", "local_relief"}
         self.tpi_radius.setEnabled(use_tpi)
         self.tile.setValue(256 if use_tpi else 1024 if derivative else 512)
+        self._update_actions()
 
     def _job_message(self, message, batch):
         if batch is not None:
@@ -650,8 +669,15 @@ class ProjectWindow(QMainWindow):
         ready = self._controller_ready and not self._busy
         self.actions["new"].setEnabled(ready)
         self.actions["open"].setEnabled(ready)
+        self.actions["upgrade"].setEnabled(ready)
         self.actions["import"].setEnabled(ready and self.project is not None)
         self.actions["export"].setEnabled(ready and self.vector_selected)
+        self.actions["export_guarded"].setEnabled(
+            ready
+            and self.project is not None
+            and self.dem.count() > 0
+            and self.algorithm.currentData() == "canny_guarded"
+        )
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
         self.actions["support"].setEnabled(ready and self.ensemble_available)
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
