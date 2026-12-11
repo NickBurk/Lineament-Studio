@@ -146,7 +146,10 @@ source version binding, and 1.4.0 calculation. The Worker publishes one
 `detection_geojson` to an external new destination under the existing
 commit/cancel lifecycle. The GeoJSON records the source asset/version and
 checksum. An existing project can run this exchange without migration or
-adding a result to its catalog.
+adding a result to its catalog. Select the source under the project lock
+from a clean read-only catalog. Reject pending publication, migration intent,
+inconsistent versions and live SQLite sidecars before any recovery or write.
+Recheck the bound asset/version/checksum before copying the source.
 
 ## CCR-011 — detached full-raster vector extraction
 
@@ -160,6 +163,14 @@ the existing protocol. The output is a detached GeoPackage.
   and Hough parameters. Only the approved metrics, grid votes and budget
   parameters are accepted. Default core tile is 512 with 512 MiB internal
   budget. Validate types, domains and limits before invoking the detector.
+- Select the source asset ID, source version and checksum under the project
+  lock using the existing immutable detached read introduced for CCR-010.
+  Before reading the DEM, refuse pending publication, migration intent,
+  live SQLite companions and inconsistent manifest/catalog versions. No
+  recovery, migration, checkpoint or writes in this path. Recheck the
+  bound source under the lock before taking the private DEM snapshot.
+  Tests verify manifest, catalog, pending state and artifact hashes are
+  unchanged for admitted clean projects and refused incomplete states.
 - Use the selected source's checksum and version to bind the verified
   snapshot. Emit progress and cooperative cancellation, then one
   `global_detection_geopackage` artifact at the existing commit boundary.

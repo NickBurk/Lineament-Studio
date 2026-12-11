@@ -285,20 +285,32 @@ def serve(
                     validate_options(**parameters)
                 except (TypeError, OverflowError):
                     return ExitCode.INVALID_REQUEST
-        project = Project.open(project_root)
+        detached = exchange is GUARDED_DETECTION_EXPORT
+        project = Project(project_root) if detached else Project.open(project_root)
         try:
-            snapshot = project.snapshot()
+            snapshot = (
+                project.snapshot(detached=True) if detached else project.snapshot()
+            )
         except BaseException:
             project.close()
             raise
         if snapshot["project_id"] != str(job.project.id):
             project.close()
             return ExitCode.INVALID_REQUEST
-        if exchange in (None, GUARDED_DETECTION_EXPORT) and not any(
-            a["asset_id"] == str(job.inputs["source"].id) for a in snapshot["assets"]
-        ):
-            project.close()
-            return ExitCode.INVALID_REQUEST
+        selected_source = None
+        if exchange is None or detached:
+            source_id = str(job.inputs["source"].id)
+            selected_source = next(
+                (
+                    asset
+                    for asset in snapshot["assets"]
+                    if asset["asset_id"] == source_id
+                ),
+                None,
+            )
+            if selected_source is None:
+                project.close()
+                return ExitCode.INVALID_REQUEST
     except (ContractError, ProjectError, ValueError, OSError):
         return ExitCode.INVALID_REQUEST
 
@@ -433,6 +445,8 @@ def serve(
                 str(job.inputs["source"].id),
                 exchange_target,
                 parameters,
+                source_version_id=selected_source["source_version_id"],
+                source_checksum=selected_source["checksum"],
                 band=band,
                 cancelled=cancelled,
                 progress=progress,
