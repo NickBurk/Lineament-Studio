@@ -34,6 +34,18 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "osm_import": "Import local OSM",
+        "osm_open": "Open OSM context",
+        "osm_source": "Original data source",
+        "osm_layer": "GeoPackage layer name",
+        "osm_layer_hint": "Required when the file has multiple spatial layers",
+        "osm_date": "Acquisition date",
+        "osm_roads": "Roads",
+        "osm_railways": "Railways",
+        "osm_waterways": "Waterways",
+        "osm_power": "Power",
+        "osm_buildings": "Buildings",
+        "osm_required": "Enter the source and choose categories.",
         "forest_train": "Train classical model",
         "forest_method": "Model",
         "train_review_forest": "Random Forest",
@@ -159,6 +171,18 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "osm_import": "Импорт локальных данных OSM",
+        "osm_open": "Открыть слой OSM",
+        "osm_source": "Источник исходных данных",
+        "osm_layer": "Имя слоя GeoPackage",
+        "osm_layer_hint": "Обязательно для файла с несколькими пространственными слоями",
+        "osm_date": "Дата получения",
+        "osm_roads": "Дороги",
+        "osm_railways": "Железные дороги",
+        "osm_waterways": "Водотоки",
+        "osm_power": "Электросети",
+        "osm_buildings": "Здания",
+        "osm_required": "Укажите источник и выберите категории.",
         "forest_train": "Обучить классическую модель",
         "forest_method": "Модель",
         "train_review_forest": "Случайный лес",
@@ -317,6 +341,8 @@ class ProjectWindow(QMainWindow):
     custom_rank_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    osm_import_requested = Signal()
+    osm_open_requested = Signal()
     forest_requested = Signal()
     consensus_requested = Signal()
 
@@ -350,6 +376,8 @@ class ProjectWindow(QMainWindow):
             ("custom_rank", self.custom_rank_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("osm_import", self.osm_import_requested),
+            ("osm_open", self.osm_open_requested),
             ("forest_train", self.forest_requested),
             ("consensus_preview", self.consensus_requested),
         ):
@@ -635,6 +663,12 @@ class ProjectWindow(QMainWindow):
         self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["osm_import"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
+        self.actions["osm_open"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
         self.actions["forest_train"].setEnabled(ready and self.project is not None)
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
