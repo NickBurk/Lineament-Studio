@@ -220,29 +220,41 @@ def _masked_maxima(magnitude, usable, axes):
     return maxima & usable & (magnitude > 0)
 
 
-def observed_segment(start, end, valid):
-    """Check all cells touched by a segment joining two observed pixel centers."""
+def segment_cells(start, end):
+    """Yield the closed supercover in traversal order with canonical corner ties."""
     col, row = start
     delta_col, delta_row = end[0] - col, end[1] - row
     width, height = abs(delta_col), abs(delta_row)
     step_col, step_row = (1 if delta_col > 0 else -1), (1 if delta_row > 0 else -1)
     crossed_cols = crossed_rows = 0
-    while valid[row, col]:
-        if crossed_cols == width and crossed_rows == height:
-            return True
+    yield col, row
+    while crossed_cols < width or crossed_rows < height:
         across_col = (2 * crossed_cols + 1) * height
         across_row = (2 * crossed_rows + 1) * width
-        if across_col == across_row and not (
-            valid[row, col + step_col] and valid[row + step_row, col]
-        ):
-            return False
-        if across_col <= across_row:
+        if across_col == across_row:
+            cells = (
+                (col + step_col, row),
+                (col, row + step_row),
+                (col + step_col, row + step_row),
+            )
+            yield from sorted(cells, key=lambda cell: (cell[1], cell[0]))
+            col += step_col
+            row += step_row
+            crossed_cols += 1
+            crossed_rows += 1
+        elif across_col < across_row:
             col += step_col
             crossed_cols += 1
-        if across_row <= across_col:
+            yield col, row
+        else:
             row += step_row
             crossed_rows += 1
-    return False
+            yield col, row
+
+
+def observed_segment(start, end, valid):
+    """Check all cells touched by a segment joining two observed pixel centers."""
+    return all(valid[row, col] for col, row in segment_cells(start, end))
 
 
 def hough_pixel_segments(edge_map, *, rho, theta, votes, min_length, max_gap):
