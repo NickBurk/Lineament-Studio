@@ -121,3 +121,33 @@ remains usable for integration while release acceptance is open.
 - [Exact Windows inventory](https://github.com/NickBurk/Lineament-Studio/actions/runs/47552590807/artifacts/15946813962)
 - [OpenSSL support notice](https://mirror.openssl-library.org/post/2026-11-01-eol34-36/)
 - [Rasterio build and compatibility requirements](https://rasterio.readthedocs.io/en/latest/installation.html)
+
+## CCR-012 — full-raster DET-001 project publication
+
+Status: PROPOSED. Requirements: DET-001, PROJ-002, PROJ-007, PROJ-008.
+[PR #72](https://github.com/NickBurk/Lineament-Studio/pull/72) covers a detached
+GeoPackage. The requested Project → Map → Export → Reopen scenario needs
+a cataloged result and native projected geometry.
+
+The tested 2.1/4 reader at `47f099b8a2805f5c6837179f8612d01569b1a58f`
+opens a project containing a synthetic future algorithm version.
+Snapshot rejects its provenance, but `Project.save` still changes
+`default_profiles`. Persisting the new result under the same format would
+therefore allow semantic writes by an incompatible reader.
+
+Proposed: require Manifest 2.2 / SQLite 5 for full-raster publications.
+Reuse the existing explicit migration, backup, WAL publication and
+recovery. New readers preserve all previous algorithm records and
+read 1.1/2, 2.0/3 and 2.1/4. The global publication operation uses Wire
+1.0, native GeoPackage, existing locking and artifact receipts. Its
+algorithm-specific provenance binds asset/version/checksum, source and
+grid fingerprints, global thresholds, votes, resource budgets,
+contributors, and output checksum. Adapt the existing vector map and
+WGS84 export path to the recognized result. No new catalog or implicit
+migration. Continue to offer the detached exchange without an upgrade.
+
+Before activation, independently review the version gate, schema and
+provenance. Test interrupted migration and publication, predecessor
+refusal before writes, byte preservation, cancellation, actual projected
+Desktop map, export and reopen on both operating systems. Regional
+scientific acceptance remains separate.
