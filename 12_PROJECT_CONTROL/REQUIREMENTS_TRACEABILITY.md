@@ -9,7 +9,7 @@ Implementation/test evidence заполняются только по факти
 | PROJ-001 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E |
 | PROJ-002 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E |
 | PROJ-003 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
-| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
+| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | IN_PROGRESS: Desktop Locate/Relink for Reference, bound confirmation and preserved history; integration acceptance pending |
 | PROJ-008 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
 | PROJ-005 | DATA_MODEL | catalog.jobs/events | P1 | журнал эксперимента и событий, сохранение связей |
 | PROJ-006 | METADATA_SCHEMA | project manifest | P0 | Project manifest schema |
@@ -22,7 +22,7 @@ Implementation/test evidence заполняются только по факти
 | DATA-004 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Vector import integration |
 | DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged |
 | DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
-| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
+| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | partial: local GeoJSON, GeoPackage, bounded PBF and explicit Overpass ways candidate with Qt overlay and attribution; live service/runtime evidence, richer queries and catalog pending |
 | DATA-007 | PERFORMANCE_REQUIREMENTS | data.windowed | P0 | large-raster benchmark |
 | PRE-001 | DEM_PROCESSING | preprocessing | P0 | analytic surface fixtures |
 | PRE-002 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
@@ -57,17 +57,17 @@ Implementation/test evidence заполняются только по факти
 | DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot; full Dataset Builder UI pending |
 | DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending |
 | DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip |
-| ML-001 | ML_ENGINE | ml | P1 | train/evaluate/version |
-| ML-002 | ML_ENGINE | ml | P1 | train/evaluate/version |
+| ML-001 | ML_ENGINE | ml | P1 | partial: offline Random Forest, Extra Trees and Gradient Boosting candidate with verified spatial held-out classes; Windows frozen compatibility and regional validation pending |
+| ML-002 | ML_ENGINE | ml | P1 | partial: model archive includes exact input digests, feature schema, runtime/version and split metrics; project model registry pending |
 | UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
 | UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
 | UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
 | UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
-| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | partial: Desktop serial batch over project DEMs, shared algorithm options, progress, stop-on-failure and commit-safe cancellation |
-| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | clean QGIS execution |
+| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | batch integration |
+| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | partial: isolated SINGLE/Hillshade/24-configuration Ensemble Processing, native GeoPackage/GeoTIFF and clean-profile Linux QGIS 3.40.6 including saved Hillshade Modeler and two-row Batch; Windows QGIS and distributed installation pending |
 | GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test |
 | EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip |
-| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | Report fixture |
+| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | IN_PROGRESS: offline HTML and PDF export with projected DEM map, axial chart and verified detector parameters; release acceptance pending |
 | NFR-REL-001 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
 | NFR-REL-002 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
 | NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection |

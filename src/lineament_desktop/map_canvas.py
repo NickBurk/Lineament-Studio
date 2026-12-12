@@ -25,6 +25,7 @@ from lineament_core.infrastructure.gis.geological_faults import (
     read_fault_traces,
 )
 from lineament_core.infrastructure.gis.geological_raster import render_geological_raster
+from lineament_core.infrastructure.gis.osm_context import read_osm_lines
 from lineament_core.infrastructure.gis.vector import read_candidate_lines
 from lineament_core.science.detection import DETECTORS
 
@@ -59,6 +60,9 @@ def _aligned_line_points(layer, crs, transform):
     if layer.kind == "geology_faults":
         _, traces = read_fault_traces(layer.path)
         source_crs = FAULT_CRS
+    elif layer.kind == "osm_context":
+        source_crs = "EPSG:4326"
+        traces = read_osm_lines(layer.path)
     else:
         source_crs, candidates = read_candidate_lines(layer.path)
         traces = (geometry for geometry, _, _ in candidates)
@@ -71,7 +75,7 @@ def _aligned_line_points(layer, crs, transform):
             x, y = transform_points(source_crs, crs, x, y)
     inverse = ~transform
     aligned = [inverse @ point for point in zip(x, y, strict=True)]
-    if not np.isfinite(aligned).all():
+    if layer.kind not in DETECTORS and not np.isfinite(aligned).all():
         raise ValueError("Vector traces cannot be aligned to the project grid")
     return aligned
 
@@ -107,10 +111,12 @@ def _render(layers, grid, rect, pixels):
             except (OSError, ValueError, rasterio.errors.RasterioError) as error:
                 output.append(error)
             continue
-        if layer.kind in DETECTORS or layer.kind == "geology_faults":
+        if layer.kind in DETECTORS or layer.kind in {"geology_faults", "osm_context"}:
             try:
                 output.append(_aligned_line_points(layer, crs, transform))
             except (OSError, ValueError, rasterio.errors.RasterioError) as error:
+                if layer.kind in DETECTORS:
+                    raise
                 output.append(error)
             continue
         with rasterio.open(layer.path) as source:
@@ -132,17 +138,22 @@ def _render(layers, grid, rect, pixels):
                     resampling=Resampling.bilinear,
                 )
         valid = ~np.ma.getmaskarray(samples) & np.isfinite(samples.data)
-        values = np.asarray(samples.data, dtype="float64")
+        values = np.asarray(samples.data[valid], dtype="float64")
+        gray = np.zeros(samples.shape, dtype="uint8")
         if layer.kind in {"hillshade", "multidirectional_hillshade"}:
-            intensity = np.clip(values * 255, 0, 255)
+            intensity = np.clip(values, 0, 1) * 255
         elif layer.kind == "slope":
-            intensity = np.clip(values * (255 / 90), 0, 255)
-        elif valid.any():
-            low, high = np.percentile(values[valid], (2, 98))
-            intensity = np.clip((values - low) * (255 / max(high - low, 1e-9)), 0, 255)
+            intensity = np.clip(values, 0, 90) * (255 / 90)
+        elif values.size:
+            # Leave headroom for percentile interpolation and subtraction.
+            values *= 0.5
+            low, high = np.percentile(values, (2, 98))
+            intensity = (
+                (np.clip(values, low, high) - low) / max(high - low, 5e-10)
+            ) * 255
         else:
-            intensity = np.zeros(values.shape)
-        gray = intensity.astype("uint8")
+            intensity = values
+        gray[valid] = intensity.astype("uint8")
         rgba = np.empty((*gray.shape, 4), dtype="uint8")
         rgba[..., :3] = gray[..., None]
         rgba[..., 3] = valid.astype("uint8") * 255
@@ -207,13 +218,16 @@ class MapCanvas(QGraphicsView):
         self.scene().clear()
         self._items = []
         for layer in layers:
-            if layer.kind in DETECTORS or layer.kind == "geology_faults":
+            if layer.kind in DETECTORS or layer.kind in {
+                "geology_faults",
+                "osm_context",
+            }:
                 item = QGraphicsPathItem()
-                pen = QPen(
-                    Qt.GlobalColor.magenta
-                    if layer.kind == "geology_faults"
-                    else Qt.GlobalColor.yellow
-                )
+                color = {
+                    "geology_faults": Qt.GlobalColor.magenta,
+                    "osm_context": Qt.GlobalColor.cyan,
+                }.get(layer.kind, Qt.GlobalColor.yellow)
+                pen = QPen(color)
                 pen.setCosmetic(True)
                 pen.setWidth(2)
                 item.setPen(pen)

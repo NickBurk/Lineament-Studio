@@ -18,6 +18,7 @@ from lineament_core.infrastructure.gis.geological_faults import read_fault_trace
 from lineament_core.infrastructure.gis.geological_raster import (
     inspect_geological_raster,
 )
+from lineament_core.infrastructure.gis.osm_context import export_osm_context
 from lineament_desktop.controller import ProjectController
 from lineament_desktop.map_canvas import RasterLayer, _grid, _render
 from lineament_desktop.workspace import ProjectWindow
@@ -183,6 +184,50 @@ def test_desktop_attaches_external_map_without_changing_project(tmp_path, monkey
         np.testing.assert_allclose(ends, [(2, 2), (4, 3), (4, 3), (6, 5)], atol=1e-6)
         window.layers.topLevelItem(2).setCheckState(0, Qt.CheckState.Unchecked)
         assert not controller.map._items[2].isVisible()
+        osm_source = tmp_path / "roads.geojson"
+        osm_source.write_text(
+            json.dumps(
+                {
+                    "type": "FeatureCollection",
+                    "features": [
+                        {
+                            "type": "Feature",
+                            "properties": {"highway": "service"},
+                            "geometry": {
+                                "type": "LineString",
+                                "coordinates": list(zip(lon[:2], lat[:2], strict=True)),
+                            },
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        osm_path = tmp_path / "osm.geojson"
+        export_osm_context(
+            osm_source,
+            osm_path,
+            source_label="Test extract",
+            acquisition_date="2026-01-01",
+            categories=("roads",),
+        )
+        controller.open_osm_context(osm_path)
+        _wait(window)
+        assert [layer.kind for layer in controller.map._layers[1:]] == [
+            "geology_raster",
+            "geology_faults",
+            "osm_context",
+        ]
+        for _ in range(250):
+            if not controller.map._items[3].path().isEmpty():
+                break
+            QTest.qWait(20)
+        rendered = controller.map._items[3].path()
+        ends = [
+            (rendered.elementAt(i).x, rendered.elementAt(i).y)
+            for i in range(rendered.elementCount())
+        ]
+        np.testing.assert_allclose(ends, [(2, 2), (4, 3)], atol=1e-6)
         assert (root / "project.lspx").read_bytes() == original
     finally:
         controller.shutdown()
