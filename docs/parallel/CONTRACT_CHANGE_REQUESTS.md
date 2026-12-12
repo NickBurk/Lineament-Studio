@@ -122,6 +122,17 @@ remains usable for integration while release acceptance is open.
 - [OpenSSL support notice](https://mirror.openssl-library.org/post/2026-11-01-eol34-36/)
 - [Rasterio build and compatibility requirements](https://rasterio.readthedocs.io/en/latest/installation.html)
 
+### Windows patched-wheel feasibility
+
+Both upstream Windows release recipes already build GDAL with vcpkg.
+Rasterio 1.4.4 uses baseline `5fe984bb224cb875c17ba26af24354eaba2a28c9`;
+Pyogrio v0.13.0 uses `89dac9685f8d0ebd0a07d8b93ed51215c3a2fb2c` with its
+dynamic release triplet. Keep each recipe's GDAL and triplet and evaluate
+a pinned supported OpenSSL port, then rebuild and inspect both wheels.
+The vcpkg registry at `d07e37a8b507a250a09696253b41e1a82df0240e` lists
+OpenSSL 3.5.10 as one candidate. Compatibility, driver preservation,
+Windows loading and advisory checks are pending. [Rasterio recipe](https://github.com/rasterio/rasterio/blob/1.4.4/.github/workflows/build-wheels.yaml) · [Pyogrio recipe](https://github.com/geopandas/pyogrio/blob/v0.13.0/.github/workflows/release.yml) · [OpenSSL port registry](https://github.com/microsoft/vcpkg/blob/d07e37a8b507a250a09696253b41e1a82df0240e/versions/o-/openssl.json)
+
 ## CCR-012 — full-raster DET-001 project publication
 
 Status: PROPOSED. Requirements: DET-001, PROJ-002, PROJ-007, PROJ-008.
