@@ -1,8 +1,17 @@
 """Additive local artifact jobs using the existing single-job Worker lifecycle."""
 
+from dataclasses import replace
+
 from lineament_core.application import AlgorithmDescriptor, Parameter, ParameterType
 from lineament_core.domain import AlgorithmRef
 from lineament_core.science.classical_ensembles import EXTRA_TREES, GRADIENT_BOOST
+from lineament_core.science.detection import MASKED_DESCRIPTOR
+
+GUARDED_DETECTION_EXPORT = replace(
+    MASKED_DESCRIPTOR,
+    algorithm=AlgorithmRef("guarded_canny_geojson", "1.0.0"),
+    output_kinds=frozenset({"detection_geojson"}),
+)
 
 REVIEW_EXPORT = AlgorithmDescriptor(
     AlgorithmRef("expert_review_snapshot", "1.0.0"),
@@ -120,6 +129,7 @@ CLASSICAL_MODELS = {
     },
 }
 EXCHANGES = {
+    GUARDED_DETECTION_EXPORT.algorithm.id: GUARDED_DETECTION_EXPORT,
     REVIEW_EXPORT.algorithm.id: REVIEW_EXPORT,
     DATASET_EXPORT.algorithm.id: DATASET_EXPORT,
     **{key: descriptor for key, (descriptor, _) in CLASSICAL_MODELS.items()},

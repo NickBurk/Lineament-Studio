@@ -126,6 +126,12 @@ SCALE_DESCRIPTOR = replace(
 )
 
 
+MASKED_DESCRIPTOR = replace(
+    DESCRIPTOR,
+    algorithm=AlgorithmRef(DESCRIPTOR.algorithm.id, "1.4.0"),
+)
+
+
 def validate_scale_version(factor, version):
     if (factor is not None) != (version == SCALE_DESCRIPTOR.algorithm.version):
         raise ValueError("Block scale requires Canny/Hough algorithm version 1.3.0")
@@ -165,6 +171,7 @@ def validate_options(
     percentile=False,
     postprocess=None,
     scale_factor=None,
+    mixed_validity=False,
 ):
     if len(window) != 4 or any(type(value) is not int for value in window):
         raise ValueError("Detection requires four integer window coordinates")
@@ -178,6 +185,20 @@ def validate_options(
         canny is None and percentile
     ):
         raise ValueError("Select exactly one detector with a compatible threshold mode")
+    if (
+        type(mixed_validity) is not bool
+        or mixed_validity
+        and (
+            canny is None
+            or hough is None
+            or hough_options(hough)[1] is not None
+            or scale_factor is not None
+            or postprocess is not None
+        )
+    ):
+        raise ValueError(
+            "Mixed validity requires native unscaled Canny/Hough without postprocessing"
+        )
     if scale_factor is not None and (
         type(scale_factor) is not int
         or not 1 <= scale_factor <= 16
@@ -277,13 +298,8 @@ def detect_dem_window(
         percentile=percentile,
         postprocess=postprocess,
         scale_factor=scale_factor,
+        mixed_validity=mixed_validity,
     )
-    if mixed_validity and (
-        canny is None or scale_factor is not None or postprocess is not None
-    ):
-        raise ValueError(
-            "Mixed validity requires unscaled Canny/Hough without postprocessing"
-        )
     if scale_factor is not None:
         from pathlib import Path
         from tempfile import TemporaryDirectory
@@ -456,7 +472,14 @@ def detect_dem_window(
     )
 
 
-def export_window_geojson(result, destination):
+def export_window_geojson(
+    result,
+    destination,
+    *,
+    source_evidence=None,
+    cancelled=lambda: False,
+    on_commit_started=lambda: None,
+):
     """Export candidate segments as RFC 7946 lines in longitude/latitude."""
     import json
     import os
@@ -469,6 +492,7 @@ def export_window_geojson(result, destination):
 
     features = []
     for index, (geometry, length, bearing) in enumerate(result.segments, 1):
+        check_cancelled(cancelled)
         x, y = zip(*geometry, strict=True)
         with Env(PROJ_NETWORK="OFF"):
             longitude, latitude = transform(result.crs_wkt, "EPSG:4326", x, y)
@@ -544,10 +568,16 @@ def export_window_geojson(result, destination):
             "thresholds": asdict(result.thresholds) if result.thresholds else None,
         },
     }
+    if source_evidence is not None:
+        collection["lineament_detection"]["source"] = source_evidence
     destination = Path(destination)
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(destination)
     with tempfile.TemporaryDirectory(dir=destination.parent) as folder:
         staged = Path(folder) / "detection.geojson"
         staged.write_text(json.dumps(collection, allow_nan=False), encoding="utf-8")
+        check_cancelled(cancelled)
+        on_commit_started()
         os.link(staged, destination)
 
 
@@ -593,6 +623,11 @@ def export_project_detection(root, result_id, destination):
                     tuple(item["contributors"]) for item in options.get("lineage", ())
                 ),
                 scale=options.get("scale"),
+                mask=MaskEvidence(**options["mask"]) if "mask" in options else None,
+                mask_runtime=tuple(
+                    (key, provenance["dependencies"][key])
+                    for key in ("rasterio", "gdal", "proj", "numpy")
+                ),
             ),
             destination,
         )

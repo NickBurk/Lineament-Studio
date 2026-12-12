@@ -1,0 +1,307 @@
+import json
+import math
+import sqlite3
+from contextlib import closing
+from copy import deepcopy
+from dataclasses import replace
+from io import BytesIO
+from uuid import UUID, uuid4
+
+import numpy as np
+import pytest
+import rasterio
+from affine import Affine
+
+from lineament_core.application import Job
+from lineament_core.domain import ProjectRef, SourceAssetRef
+from lineament_core.infrastructure.data.manifest import ProjectError
+from lineament_core.infrastructure.data.project import Project
+from lineament_core.infrastructure.data.provenance import validate_provenance
+from lineament_core.lifecycle import ExitCode
+from lineament_core.science.detection import (
+    DESCRIPTOR,
+    MASKED_DESCRIPTOR,
+    export_project_detection,
+)
+from lineament_core.wire import Cancel, encode_command
+from lineament_core.worker import serve
+
+
+def create_fixture(tmp_path):
+    source = tmp_path / "source.tif"
+    image = np.zeros((96, 64), dtype=np.int16)
+    image[:, 32:] = 100
+    image[43:53, 24:40] = -9999
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=64,
+        height=96,
+        count=1,
+        dtype=image.dtype,
+        nodata=-9999,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dataset:
+        dataset.write(image, 1)
+    root = tmp_path / "project"
+    with closing(Project.create(root)) as project:
+        input_id = project.add_dem(source, "copy")
+        project_id = project.snapshot()["project_id"]
+    options = dict(
+        window=[0, 0, 64, 96],
+        canny=dict(sigma=1, low=20, high=80),
+        hough=dict(rho=1, theta=math.pi / 180, votes=10, min_length=16, max_gap=1),
+    )
+    job = Job(
+        uuid4(),
+        ProjectRef(UUID(project_id)),
+        MASKED_DESCRIPTOR.algorithm,
+        {"source": SourceAssetRef(UUID(input_id))},
+        options,
+        "standard",
+    )
+    return root, input_id, job
+
+
+def run_job(root, job):
+    return serve(root, BytesIO(encode_command(job)), BytesIO())
+
+
+def test_guarded_job_requires_migration_and_preserves_old_vector(tmp_path):
+    root, source, job = create_fixture(tmp_path)
+    assert run_job(root, job) == ExitCode.FAILED
+    historic_job = replace(
+        job,
+        id=uuid4(),
+        algorithm=DESCRIPTOR.algorithm,
+        parameters={**job.parameters, "window": [0, 0, 64, 40]},
+    )
+    assert run_job(root, historic_job) == ExitCode.COMPLETED
+    with closing(Project.open(root)) as project:
+        before = project.snapshot()
+        assert (before["format_version"], before["schema_version"]) == ("2.0", "3")
+        with pytest.raises(ProjectError, match="explicit confirmation"):
+            project.migrate()
+        backup = project.migrate(confirmed=True)
+    (historical,) = before["results"]
+    artifact = root / historical["path"]
+    prior_bytes = artifact.read_bytes()
+    with closing(sqlite3.connect(backup / "project.sqlite")) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (3,)
+
+    for changes in (
+        {"hough": {**job.parameters["hough"], "min_length_m": 60}},
+        {"scale_factor": 2},
+        {"postprocess": {}},
+        {"mixed_validity": False},
+    ):
+        invalid = replace(job, parameters={**job.parameters, **changes})
+        assert run_job(root, invalid) == ExitCode.INVALID_REQUEST
+    assert run_job(root, job) == ExitCode.COMPLETED
+    with closing(Project.open(root)) as project:
+        after = project.snapshot()
+    assert (after["format_version"], after["schema_version"]) == ("2.1", "4")
+    rows = {r["job_id"]: r for r in after["results"]}
+    assert (
+        rows[str(historic_job.id)] == historical
+        and artifact.read_bytes() == prior_bytes
+    )
+
+    result = rows[str(job.id)]
+    provenance = result["provenance"]
+    assert provenance["algorithm_version"] == "1.4.0"
+    assert provenance["output"]["feature_count"] == 2
+    assert provenance["parameters"]["mask"]["valid_sample_count"] == 64 * 96 - 160
+    assert (
+        provenance["parameters"]["mask"]["usable_gradient_count"] == 64 * 96 - 24 * 18
+    )
+    assert provenance["parameters"]["mask"]["guard_radius"] == 4
+    path = tmp_path / "export.geojson"
+    export_project_detection(root, result["id"], path)
+    collection = json.loads(path.read_bytes())
+    assert len(collection["features"]) == 2
+    assert collection["lineament_detection"]["mask"] == provenance["parameters"]["mask"]
+    for field, value in (
+        ("valid_sample_count", True),
+        ("usable_gradient_count", -1),
+        ("gaussian_radius", 4),
+        ("guard_radius", 100),
+        ("policy", "bad"),
+    ):
+        forged = deepcopy(provenance)
+        forged["parameters"]["mask"][field] = value
+        with pytest.raises(ProjectError, match="Invalid detection mask evidence"):
+            validate_provenance(
+                forged, source_id=source, output_checksum=result["checksum"]
+            )
+    forged = deepcopy(provenance)
+    forged["algorithm_version"] = "1.0.0"
+    with pytest.raises(ProjectError, match="Invalid detection provenance"):
+        validate_provenance(
+            forged, source_id=source, output_checksum=result["checksum"]
+        )
+
+
+@pytest.mark.parametrize(
+    "point",
+    [
+        "migration_intent",
+        "migration_catalog_committed",
+        "migration_manifest_replaced",
+    ],
+)
+def test_guarded_transition_resumes_only_explicitly(tmp_path, point):
+    root, _, _ = create_fixture(tmp_path)
+    before = (root / "project.lspx").read_bytes()
+
+    def interrupt(phase):
+        if phase == point:
+            raise RuntimeError(point)
+
+    with closing(Project.open(root, checkpoint=interrupt)) as project:
+        with pytest.raises(RuntimeError, match=point):
+            project.migrate(confirmed=True)
+    with pytest.raises(ProjectError, match="resume"):
+        Project.open(root)
+    if point != "migration_intent":
+        with pytest.raises(ProjectError, match="version gate"):
+            Project(root).abort_unstarted_migration(confirmed=True)
+    backup = Project(root).migrate(confirmed=True)
+    assert (backup / "project.lspx").read_bytes() == before
+    assert not (root / ".migration-intent").exists()
+    with closing(Project.open(root)) as project:
+        assert project.snapshot()["schema_version"] == "4"
+
+
+def test_guarded_publication_recovers_after_prepared_commit(tmp_path):
+    root, source, job = create_fixture(tmp_path)
+    with closing(Project.open(root)) as project:
+        project.migrate(confirmed=True)
+
+    def interrupt(phase):
+        if phase == "prepared_committed":
+            raise RuntimeError(phase)
+
+    with closing(Project.open(root, checkpoint=interrupt)) as project:
+        with pytest.raises(RuntimeError, match="prepared_committed"):
+            project.register_result(
+                source_id=source,
+                job_id=str(job.id),
+                detection={**job.parameters, "mixed_validity": True},
+            )
+    with closing(Project.open(root)) as project:
+        (recovered,) = project.snapshot()["results"]
+        assert project.snapshot()["results"] == [recovered]
+    assert recovered["job_id"] == str(job.id)
+    assert recovered["provenance"]["algorithm_version"] == "1.4.0"
+
+
+def test_guarded_cancel_and_empty_result_do_not_mutate_historical_metadata(tmp_path):
+    root, source, job = create_fixture(tmp_path)
+    with closing(Project.open(root)) as project:
+        project.migrate(confirmed=True)
+        before = project.snapshot()
+    cancelled = BytesIO(encode_command(job) + encode_command(Cancel(job.id)))
+    assert serve(root, cancelled, BytesIO()) == ExitCode.CANCELLED
+    with closing(Project.open(root)) as project:
+        assert project.snapshot() == before
+    empty = replace(
+        job,
+        id=uuid4(),
+        parameters={
+            **job.parameters,
+            "percentile": True,
+            "hough": {**job.parameters["hough"], "min_length": 1000},
+        },
+    )
+    assert run_job(root, empty) == ExitCode.COMPLETED
+    with closing(Project.open(root)) as project:
+        (result,) = project.snapshot()["results"]
+    provenance = result["provenance"]
+    assert provenance["output"]["feature_count"] == 0
+    assert provenance["parameters"]["thresholds"]["positive_gradient_count"] > 0
+    provenance["parameters"]["thresholds"]["positive_gradient_count"] = 64 * 96
+    with pytest.raises(ProjectError, match="Invalid detection threshold evidence"):
+        validate_provenance(
+            provenance, source_id=source, output_checksum=result["checksum"]
+        )
+
+
+def test_tampered_backup_cannot_cross_guarded_catalog_gate(tmp_path):
+    root, _, _ = create_fixture(tmp_path)
+
+    def interrupt(phase):
+        if phase == "migration_intent":
+            raise RuntimeError(phase)
+
+    with closing(Project.open(root, checkpoint=interrupt)) as p:
+        with pytest.raises(RuntimeError, match="migration_intent"):
+            p.migrate(confirmed=True)
+    (backup,) = (root / "cache").glob("migration-*")
+    with (backup / "project.sqlite").open("ab") as stream:
+        stream.write(b"altered backup")
+    with pytest.raises(ProjectError, match="backup differs"):
+        Project(root).migrate(confirmed=True)
+    with closing(sqlite3.connect(root / "project.sqlite")) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (3,)
+    Project(root).abort_unstarted_migration(confirmed=True)
+    with closing(Project.open(root)) as project:
+        assert project.snapshot()["schema_version"] == "3"
+
+
+@pytest.mark.parametrize("state", ["clean", "prepared", "migration_intent", "sidecar"])
+def test_detached_worker_never_recovers_or_changes_project_files(tmp_path, state):
+    from hashlib import sha256
+
+    from lineament_core.infrastructure.data.exchange_jobs import (
+        GUARDED_DETECTION_EXPORT,
+    )
+
+    root, source, job = create_fixture(tmp_path)
+
+    def stop(point):
+        if point == state or (point == "prepared_committed" and state == "prepared"):
+            raise RuntimeError(point)
+
+    if state == "prepared":
+        with closing(Project.open(root, checkpoint=stop)) as project:
+            with pytest.raises(RuntimeError, match="prepared_committed"):
+                project.register_result(
+                    source_id=source,
+                    job_id=str(uuid4()),
+                    detection={**job.parameters, "window": [0, 0, 64, 40]},
+                )
+    elif state == "migration_intent":
+        with closing(Project.open(root, checkpoint=stop)) as project:
+            with pytest.raises(RuntimeError, match=state):
+                project.migrate(confirmed=True)
+    elif state == "sidecar":
+        (root / "project.sqlite-wal").write_bytes(b"unfinished test WAL")
+
+    def hashes():
+        return {
+            file.relative_to(root): sha256(file.read_bytes()).hexdigest()
+            for file in root.rglob("*")
+            if file.is_file()
+        }
+
+    before = hashes()
+    detached = replace(job, algorithm=GUARDED_DETECTION_EXPORT.algorithm)
+    destination = tmp_path / "detached.geojson"
+    status = serve(
+        root,
+        BytesIO(encode_command(detached)),
+        BytesIO(),
+        exchange_target=destination,
+    )
+    assert hashes() == before
+    if state == "clean":
+        assert status is ExitCode.COMPLETED
+        evidence = json.loads(destination.read_bytes())["lineament_detection"]["source"]
+        assert evidence["asset_id"] == source
+        assert evidence["algorithm_version"] == "1.4.0"
+    else:
+        assert status is ExitCode.INVALID_REQUEST
+        assert not destination.exists()

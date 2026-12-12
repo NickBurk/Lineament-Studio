@@ -4,6 +4,7 @@ import numpy as np
 import rasterio
 import time
 from PySide6.QtCore import QRectF
+from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from rasterio.transform import Affine
@@ -90,39 +91,43 @@ def test_canvas_visibility_opacity_and_reopen(tmp_path):
     ) as dataset:
         dataset.write(np.ones((8, 8), dtype="float32"), 1)
     canvas = MapCanvas()
-    canvas.set_layers((RasterLayer(source, "dem"),))
-    deadline = time.monotonic() + 5
-    while canvas._items[0].pixmap().isNull() and time.monotonic() < deadline:
-        app.processEvents()
-        QTest.qWait(10)
-    assert not canvas._items[0].pixmap().isNull()
-    original = source.read_bytes()
-    source.unlink()
-    canvas.refresh()
-    deadline = time.monotonic() + 5
-    while not canvas._items[0].pixmap().isNull() and time.monotonic() < deadline:
-        app.processEvents()
-        QTest.qWait(10)
-    assert canvas._items[0].pixmap().isNull()
-    source.write_bytes(original)
-    canvas.refresh()
-    deadline = time.monotonic() + 5
-    while canvas._items[0].pixmap().isNull() and time.monotonic() < deadline:
-        app.processEvents()
-        QTest.qWait(10)
-    assert not canvas._items[0].pixmap().isNull()
-    assert canvas.sceneRect().width() == 8
-    canvas.set_opacity(0, 0.4)
-    assert canvas._items[0].opacity() == 0.4
-    canvas.set_visible(0, False)
-    assert not canvas._items[0].isVisible()
-    canvas.set_visible(0, True)
-    assert canvas._items[0].isVisible()
-    canvas.set_layers(())
-    assert not canvas._items
-    canvas.set_layers((RasterLayer(tmp_path / "missing.tif", "dem"),))
-    assert not canvas._layers
-    canvas.set_layers((RasterLayer(source, "dem"),))
-    assert canvas.sceneRect().height() == 8
-    canvas.close()
-    app.processEvents()
+    try:
+        canvas.set_layers((RasterLayer(source, "dem"),))
+        deadline = time.monotonic() + 5
+        while canvas._items[0].pixmap().isNull() and time.monotonic() < deadline:
+            app.processEvents()
+            QTest.qWait(10)
+        assert not canvas._items[0].pixmap().isNull()
+        original = source.read_bytes()
+        source.unlink()
+        canvas.refresh()
+        deadline = time.monotonic() + 5
+        while not canvas._items[0].pixmap().isNull() and time.monotonic() < deadline:
+            app.processEvents()
+            QTest.qWait(10)
+        assert canvas._items[0].pixmap().isNull()
+        source.write_bytes(original)
+        canvas.refresh()
+        deadline = time.monotonic() + 5
+        while canvas._items[0].pixmap().isNull() and time.monotonic() < deadline:
+            app.processEvents()
+            QTest.qWait(10)
+        assert not canvas._items[0].pixmap().isNull()
+        assert canvas.sceneRect().width() == 8
+        canvas.set_opacity(0, 0.4)
+        assert canvas._items[0].opacity() == 0.4
+        canvas.set_visible(0, False)
+        assert not canvas._items[0].isVisible()
+        canvas.set_visible(0, True)
+        assert canvas._items[0].isVisible()
+        canvas.set_layers(())
+        assert not canvas._items
+        canvas.set_layers((RasterLayer(tmp_path / "missing.tif", "dem"),))
+        assert not canvas._layers
+        canvas.set_layers((RasterLayer(source, "dem"),))
+        assert canvas.sceneRect().height() == 8
+    finally:
+        canvas.shutdown()
+        assert canvas.close()
+        canvas.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
