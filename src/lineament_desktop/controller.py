@@ -11,25 +11,42 @@ from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4
 
 from PySide6.QtCore import QObject, QProcess, Qt, QTimer
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
 from lineament_core.application import Job
 from lineament_core.science import curvature, lrm, tpi
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
-from lineament_core.infrastructure.data.project import Project
+from lineament_core.infrastructure.data.project import (
+    Project,
+    RelinkConfirmationRequired,
+)
+from lineament_core.infrastructure.data.manifest import GUARDED_SCHEMA
 from lineament_core.infrastructure.data.consensus import confirmation_fingerprint
 from lineament_core.infrastructure.data.exchange_jobs import (
+    CLASSICAL_MODELS,
     CONSENSUS_EXPORT,
     CONSENSUS_PREVIEW,
     DATASET_EXPORT,
     EXCHANGES,
+    GUARDED_DETECTION_EXPORT,
+    GLOBAL_DETECTION_EXPORT,
+    OSM_CONTEXT,
+    OSM_GEOPACKAGE,
+    OSM_IMPORTS,
+    OSM_ONLINE,
+    OSM_PBF,
     REVIEW_EXPORT,
+    SCIENTIFIC_REPORT,
+    SCIENTIFIC_REPORT_PDF,
+    TRAIN_FOREST,
     STANDARD_ENSEMBLE,
 )
+from lineament_core.infrastructure.gis.osm_context import ATTRIBUTION, read_osm_lines
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import (
     DETECTORS,
     DIRECT_METHODS,
+    MASKED_DESCRIPTOR,
     METRIC_HOUGH_DESCRIPTORS,
     POST_DESCRIPTOR,
     SCALE_DESCRIPTOR,
@@ -51,6 +68,7 @@ from lineament_core.wire import Cancel, encode_command
 
 from .consensus_dialog import consensus_choices
 from .map_canvas import MapCanvas, RasterLayer
+from .osm_dialog import osm_settings
 from .review_dialog import ReviewEntry, chip_settings, review_entry
 from .workspace import LayerDisplay, ProjectWindow
 
@@ -58,14 +76,47 @@ MAX_BATCH_SOURCES = 32
 
 
 def _project_operation(kind, root, source=None, mode=None):
+    backup = None
+    if kind == "upgrade":
+        migration = Project(root)
+        try:
+            backup = migration.migrate(confirmed=True)
+        finally:
+            migration.close()
+    if kind == "osm_open":
+        read_osm_lines(source)
+        return source
     if kind == "new":
         project = Project.create(root)
     else:
         project = Project.open(root)
     try:
+        changed_id = None
         if kind == "import":
-            project.add_dem(source, mode)
-        return project.snapshot()
+            changed_id = project.add_dem(source, mode)
+        elif kind == "relink":
+            asset_id, expected = mode
+            project.relink(
+                asset_id,
+                source,
+                accept_changed=expected is not None,
+                expected_checksum=expected.candidate_checksum if expected else None,
+                expected_source_version=expected.source_version_id
+                if expected
+                else None,
+            )
+            changed_id = asset_id
+        snapshot = project.snapshot()
+        if kind in {"open", "upgrade"}:
+            snapshot["_source_status"] = {
+                asset["asset_id"]: project.source(asset["asset_id"])[1]
+                for asset in snapshot["assets"]
+            }
+        elif changed_id is not None:
+            snapshot["_source_status"] = {changed_id: project.source(changed_id)[1]}
+        if backup is not None:
+            snapshot["_upgrade_backup"] = str(backup)
+        return snapshot
     finally:
         project.close()
 
@@ -78,8 +129,11 @@ class ProjectController(QObject):
         self.window = window
         self.root: Path | None = None
         self.snapshot: dict | None = None
+        self._source_status = {}
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="project-io")
         self._future = None
+        self._osm_layers = []
+        self._osm_output = None
         self._consensus_preview = None
         self._closing = False
         self._operation_context = None
@@ -97,7 +151,8 @@ class ProjectController(QObject):
         self._worker_command = worker_command or (
             sys.executable,
             "-m",
-            "lineament_core.worker",
+            "lineament_desktop",
+            "--worker",
         )
         self.map = MapCanvas(window)
         self.map.preview_error.connect(window.show_problem)
@@ -107,7 +162,11 @@ class ProjectController(QObject):
         window.opacity.valueChanged.connect(self._opacity_changed)
         window.new_requested.connect(self._new_dialog)
         window.open_requested.connect(self._open_dialog)
+        window.upgrade_requested.connect(self._upgrade_dialog)
+        window.export_guarded_requested.connect(self._export_guarded_dialog)
+        window.export_global_requested.connect(self._export_global_dialog)
         window.import_requested.connect(self._import_dialog)
+        window.relink_requested.connect(self._relink_dialog)
         window.run_requested.connect(self._run_from_view)
         window.batch_requested.connect(self._batch_from_view)
         window.export_requested.connect(self._export_dialog)
@@ -120,6 +179,11 @@ class ProjectController(QObject):
         window.custom_rank_requested.connect(self._custom_rank_dialog)
         window.review_requested.connect(self._review_dialog)
         window.dataset_requested.connect(self._dataset_dialog)
+        window.report_requested.connect(self._report_dialog)
+        window.osm_import_requested.connect(self._osm_import_dialog)
+        window.osm_open_requested.connect(self._osm_open_dialog)
+        window.osm_online_requested.connect(self._osm_online_dialog)
+        window.forest_requested.connect(self._forest_dialog)
         window.consensus_requested.connect(self._consensus_dialog)
         window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)
         window.cancel_requested.connect(self.cancel)
@@ -139,13 +203,13 @@ class ProjectController(QObject):
     def _start(self, kind, root, source=None, mode=None):
         if self._process is not None or self.window._busy:
             raise RuntimeError("Another operation is active")
-        self.window.show_busy(self.window.text[kind])
-        self._operation_context = (kind, root)
+        self.window.show_busy(self.window.text["open" if kind == "refresh" else kind])
+        self._operation_context = (kind, root, source, mode)
         self._future = self._pool.submit(_project_operation, kind, root, source, mode)
         self._poll.start()
 
     def _poll_operation(self):
-        if not self._future.done():
+        if self._closing or self._future is None or not self._future.done():
             return
         self._poll.stop()
         future = self._future
@@ -157,19 +221,48 @@ class ProjectController(QObject):
         self._operation_finished(self._operation_context, result)
 
     def _operation_finished(self, context, result):
-        kind, root = context
+        if self._closing:
+            return
+        kind, root, *request = context
         self.window.finish_busy()
+        if kind == "relink" and isinstance(result, RelinkConfirmationRequired):
+            path, (asset_id, _) = request
+            choice = QMessageBox.question(
+                self.window,
+                self.window.text["relink"],
+                self.window.text["relink_confirm"].format(
+                    path=path, digest=result.candidate_checksum
+                ),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if choice == QMessageBox.StandardButton.Yes:
+                self._start("relink", root, path, (asset_id, result))
+            return
         if isinstance(result, Exception):
             logging.getLogger(__name__).exception(
                 "Project %s failed", kind, exc_info=result
             )
             self.window.show_problem(str(result))
             return
+        if kind == "osm_open":
+            self._attach_osm(result)
+            return
         if kind in {"export", "ensemble", "support", "statistics", "density", "nodes"}:
             return
+        if self.root != root or kind in {"open", "upgrade"}:
+            self._source_status = {}
+        self._source_status.update(result.pop("_source_status", {}))
+        backup = result.pop("_upgrade_backup", None)
+        if self.root != root:
+            self._osm_layers.clear()
         self.root = root
         self.snapshot = result
         self._render()
+        if backup is not None:
+            self.window.statusBar().showMessage(
+                self.window.text["upgrade_backup"].format(path=backup)
+            )
 
     def _render(self):
         snapshot = self.snapshot
@@ -178,23 +271,46 @@ class ProjectController(QObject):
         rasters = []
         self.window.dem.clear()
         for asset in snapshot["assets"]:
+            status = self._source_status.get(asset["asset_id"], "available")
+            available = status == "available"
             info = asset["metadata"]
-            layers.append(self._display(Path(asset["uri"]).name, info))
             path = Path(asset["uri"])
+            name = (
+                path.name
+                if available
+                else self.window.text[f"source_{status}"].format(name=path.name)
+            )
+            layers.append(self._display(name, info))
             rasters.append(
-                RasterLayer(path if path.is_absolute() else self.root / path, "dem")
+                RasterLayer(
+                    path if path.is_absolute() else self.root / path,
+                    "dem",
+                    visible=available,
+                )
             )
-            self.window.dem.addItem(Path(asset["uri"]).name, asset["asset_id"])
+            self.window.dem.addItem(name, asset["asset_id"])
         for result in snapshot["results"]:
-            info = result["provenance"]["output"]
-            layers.append(
-                self._display(self.window.text[result["provenance"]["algorithm"]], info)
+            provenance = result["provenance"]
+            info = provenance["output"]
+            label = (
+                "canny_guarded"
+                if (provenance["algorithm"], provenance["algorithm_version"])
+                == (MASKED_DESCRIPTOR.algorithm.id, MASKED_DESCRIPTOR.algorithm.version)
+                else provenance["algorithm"]
             )
+            layers.append(self._display(self.window.text[label], info))
             rasters.append(
                 RasterLayer(
                     self.root / result["path"], result["provenance"]["algorithm"]
                 )
             )
+        for path in self._osm_layers:
+            layers.append(
+                self._display(
+                    f"OSM · {path.name} · {ATTRIBUTION}", {"crs": "EPSG:4326"}
+                )
+            )
+            rasters.append(RasterLayer(path, "osm_context"))
         self.window.vector_selected = False
         self.window.show_project(project, self.root.name, tuple(layers))
         self.map.set_layers(
@@ -202,8 +318,34 @@ class ProjectController(QObject):
             grid_metadata=snapshot["assets"][0]["metadata"] if rasters else None,
         )
 
+        for index, asset in enumerate(snapshot["assets"]):
+            item = self.window.layers.topLevelItem(index)
+            item.setToolTip(0, asset["uri"])
+            if self._source_status.get(asset["asset_id"], "available") != "available":
+                item.setCheckState(0, Qt.CheckState.Unchecked)
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
+        self._refresh_ensemble_action()
+
     def _refresh_ensemble_action(self):
         source_id = self.window.dem.currentData()
+        asset = (
+            next(
+                (
+                    item
+                    for item in self.snapshot["assets"]
+                    if item["asset_id"] == source_id
+                ),
+                None,
+            )
+            if self.snapshot is not None
+            else None
+        )
+        self.window.source_available = (
+            self._source_status.get(source_id, "available") == "available"
+        )
+        self.window.relink_available = (
+            asset is not None and asset["storage_mode"] == "reference"
+        )
         self.window.ensemble_available = self.snapshot is not None and any(
             row["source_id"] == source_id
             and row["provenance"]["algorithm"] in DETECTORS
@@ -413,8 +555,190 @@ class ProjectController(QObject):
             review,
         )
 
+    def export_scientific_report(self, destination):
+        source = self.window.dem.currentData()
+        if (
+            self.root is None
+            or self.window._busy
+            or self._process is not None
+            or not source
+            or not self.window.ensemble_available
+        ):
+            raise ValueError(self.window.text["scientific_report"])
+        report = (
+            SCIENTIFIC_REPORT_PDF
+            if Path(destination).suffix.casefold() == ".pdf"
+            else SCIENTIFIC_REPORT
+        )
+        self._run_exchange(
+            report.algorithm,
+            {"language": self.window.language},
+            destination,
+            None,
+            inputs={"source": SourceAssetRef(UUID(source))},
+        )
+
+    def _report_dialog(self):
+        path, selected = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["scientific_report"],
+            "",
+            "HTML (*.html);;PDF (*.pdf)",
+            options=QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            extension = ".pdf" if selected == "PDF (*.pdf)" else ".html"
+            if Path(path).suffix.casefold() != extension:
+                path += extension
+            self.export_scientific_report(path)
+
+    def import_osm_context(self, source, destination, parameters):
+        if (
+            self.root is None
+            or self.window._busy
+            or self._process is not None
+            or not self.snapshot["assets"]
+        ):
+            raise ValueError(self.window.text["osm_import"])
+        self._osm_output = Path(destination).absolute()
+        descriptor = {".gpkg": OSM_GEOPACKAGE, ".pbf": OSM_PBF}.get(
+            Path(source).suffix.casefold(), OSM_CONTEXT
+        )
+        self._run_exchange(
+            descriptor.algorithm, parameters, destination, None, osm_source=source
+        )
+
+    def open_osm_context(self, path):
+        if (
+            self.root is None
+            or self.window._busy
+            or self._process is not None
+            or not self.snapshot["assets"]
+        ):
+            raise ValueError(self.window.text["osm_open"])
+        self._start("osm_open", self.root, Path(path).absolute())
+
+    def _attach_osm(self, resolved):
+        if resolved not in self._osm_layers:
+            self._osm_layers.append(resolved)
+            self._render()
+
+    def _osm_import_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self.window,
+            self.window.text["osm_import"],
+            "",
+            "OpenStreetMap (*.geojson *.json *.gpkg *.pbf)",
+        )
+        if (
+            not path
+            or (
+                parameters := osm_settings(
+                    self.window, geopackage=Path(path).suffix.casefold() == ".gpkg"
+                )
+            )
+            is None
+        ):
+            return
+        if not parameters["source_label"] or not parameters["categories"]:
+            self.window.show_problem(self.window.text["osm_required"])
+            return
+        destination, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["osm_import"],
+            "",
+            "GeoJSON (*.geojson)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if destination:
+            self.import_osm_context(
+                path,
+                destination
+                if destination.lower().endswith(".geojson")
+                else destination + ".geojson",
+                parameters,
+            )
+
+    def _osm_online_dialog(self):
+        from lineament_core.infrastructure.gis.osm_context import plan_online_osm
+
+        text = self.window.text
+        settings = osm_settings(self.window, online=True)
+        if settings is None:
+            return
+        try:
+            categories = settings["categories"]
+            bounds, _ = plan_online_osm(
+                [float(value) for value in settings["bounds"]], categories
+            )
+        except (ValueError, KeyError):
+            self.window.show_problem(text["osm_online_invalid"])
+            return
+        consent = QMessageBox.question(
+            self.window,
+            text["osm_online"],
+            text["osm_online_consent"],
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if consent != QMessageBox.StandardButton.Yes:
+            return
+        destination, _ = QFileDialog.getSaveFileName(
+            self.window,
+            text["osm_online"],
+            "",
+            "GeoJSON (*.geojson)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if destination:
+            if not destination.lower().endswith(".geojson"):
+                destination += ".geojson"
+            self._osm_output = Path(destination).absolute()
+            self._run_exchange(
+                OSM_ONLINE.algorithm,
+                {"bounds": bounds, "categories": categories},
+                destination,
+                None,
+            )
+
+    def _osm_open_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self.window, self.window.text["osm_open"], "", "GeoJSON (*.geojson)"
+        )
+        if path:
+            self.open_osm_context(path)
+
+    def train_review_forest(
+        self,
+        dataset,
+        review,
+        destination,
+        *,
+        seed=1,
+        algorithm_id=TRAIN_FOREST.algorithm.id,
+    ):
+        if self.root is None or self.window._busy or self._process is not None:
+            raise ValueError(self.window.text["forest_train"])
+        descriptor, _ = CLASSICAL_MODELS[algorithm_id]
+        self._run_exchange(
+            descriptor.algorithm,
+            {"seed": seed},
+            destination,
+            review,
+            dataset=dataset,
+        )
+
     def _run_exchange(
-        self, algorithm, parameters, destination, review, *, inputs=None, consensus=()
+        self,
+        algorithm,
+        parameters,
+        destination,
+        review,
+        *,
+        inputs=None,
+        consensus=(),
+        osm_source=None,
+        dataset=None,
     ):
         job = Job(
             uuid4(),
@@ -427,6 +751,10 @@ class ProjectController(QObject):
         flags = ["--exchange-target", str(Path(destination).absolute())]
         if review is not None:
             flags.extend(("--review-snapshot", str(Path(review).absolute())))
+        if osm_source is not None:
+            flags.extend(("--osm-source", str(Path(osm_source).absolute())))
+        if dataset is not None:
+            flags.extend(("--dataset-archive", str(Path(dataset).absolute())))
         for path in consensus:
             flags.extend(("--consensus-source", str(Path(path).absolute())))
         self._start_job(job, exchange_args=flags)
@@ -469,6 +797,55 @@ class ProjectController(QObject):
                 path if path.lower().endswith(".zip") else path + ".zip",
                 size=settings[0],
                 stride=settings[1],
+            )
+
+    def _forest_dialog(self):
+        text = self.window.text
+        labels = {text[key]: key for key in CLASSICAL_MODELS}
+        choice, accepted = QInputDialog.getItem(
+            self.window,
+            text["forest_train"],
+            text["forest_method"],
+            list(labels),
+            0,
+            False,
+        )
+        if not accepted:
+            return
+        dataset, _ = QFileDialog.getOpenFileName(
+            self.window, text["forest_dataset"], "", "ZIP (*.zip)"
+        )
+        if not dataset:
+            return
+        review, _ = QFileDialog.getOpenFileName(
+            self.window, text["review_previous"], "", "JSON (*.json)"
+        )
+        if not review:
+            return
+        seed, accepted = QInputDialog.getInt(
+            self.window,
+            text["forest_train"],
+            text["forest_seed"],
+            1,
+            -(2**31),
+            2**31 - 1,
+        )
+        if not accepted:
+            return
+        output, _ = QFileDialog.getSaveFileName(
+            self.window,
+            text["forest_train"],
+            "",
+            "ZIP (*.zip)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if output:
+            self.train_review_forest(
+                dataset,
+                review,
+                output if output.lower().endswith(".zip") else output + ".zip",
+                seed=seed,
+                algorithm_id=labels[choice],
             )
 
     def _consensus_dialog(self):
@@ -726,8 +1103,13 @@ class ProjectController(QObject):
         self._batch_pending = jobs
         self._start_job(self._batch_pending.popleft())
 
-    def _configured_job(self, source_id: str) -> Job:
+    def _configured_job(self, source_id: str, *, detached=False) -> Job:
         algorithm = self.window.algorithm.currentData()
+        guarded = algorithm == "canny_guarded"
+        if guarded:
+            if not detached and self.snapshot["schema_version"] != GUARDED_SCHEMA:
+                raise ValueError(self.window.text["guarded_project_required"])
+            algorithm = MASKED_DESCRIPTOR.algorithm.id
         parameters = {
             "vertical_metres_per_unit": self.window.vertical_factor.value(),
             "tile": self.window.tile.value(),
@@ -754,7 +1136,7 @@ class ProjectController(QObject):
             width, height = (asset["metadata"][key] for key in ("width", "height"))
             factor = (
                 self.window.scale_factor.value()
-                if algorithm == SCALE_DESCRIPTOR.algorithm.id
+                if algorithm == SCALE_DESCRIPTOR.algorithm.id and not guarded
                 else 0
             )
             if factor and (
@@ -785,7 +1167,9 @@ class ProjectController(QObject):
                 parameters.pop("hough")
                 parameters[algorithm] = {"min_length": 20}
             version = DETECTORS[algorithm].algorithm.version
-            if factor:
+            if guarded:
+                version = MASKED_DESCRIPTOR.algorithm.version
+            elif factor:
                 parameters["scale_factor"] = factor
                 version = SCALE_DESCRIPTOR.algorithm.version
             elif (
@@ -876,7 +1260,7 @@ class ProjectController(QObject):
         self._batch_stop = False
         self.window.finish_busy()
         if not self._closing:
-            self._start("open", self.root)
+            self._start("refresh", self.root)
         self.window.statusBar().showMessage(
             f"{summary} — {detail}" if detail else summary
         )
@@ -920,6 +1304,7 @@ class ProjectController(QObject):
         if error == QProcess.ProcessError.FailedToStart:
             self._process.deleteLater()
             self._process = None
+            self._osm_output = None
             self._discard_consensus_preview()
             message = self.window.text["worker_failed_start"]
             if self._batch_total:
@@ -937,6 +1322,7 @@ class ProjectController(QObject):
         process = self._process
         self._process = None
         process.deleteLater()
+        osm_output, self._osm_output = self._osm_output, None
         try:
             if self._buffer:
                 raise ValueError("Incomplete Worker frame")
@@ -962,11 +1348,19 @@ class ProjectController(QObject):
                 if self._job.algorithm == CONSENSUS_PREVIEW.algorithm:
                     self._finish_consensus_preview()
                 elif self._job.algorithm.id in EXCHANGES:
+                    if (
+                        any(
+                            self._job.algorithm == entry.algorithm
+                            for entry in (*OSM_IMPORTS, OSM_ONLINE)
+                        )
+                        and osm_output is not None
+                    ):
+                        self._attach_osm(osm_output)
                     self.window.statusBar().showMessage(
                         self.window.text["artifact_saved"]
                     )
                 else:
-                    self._start("open", self.root)
+                    self._start("refresh", self.root)
             else:
                 self._discard_consensus_preview()
         except Exception as exc:
@@ -984,12 +1378,135 @@ class ProjectController(QObject):
             location = Path(path)
             self.new_project(location.parent / location.stem)
 
+    def _export_guarded_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["export_guarded"],
+            "",
+            "GeoJSON (*.geojson)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            destination = (
+                path if path.casefold().endswith(".geojson") else path + ".geojson"
+            )
+            try:
+                self.export_guarded_detection(destination)
+            except (RuntimeError, ValueError) as error:
+                self.window.show_problem(str(error))
+
+    def export_guarded_detection(self, destination):
+        self._require_idle_project()
+        source_id = self.window.dem.currentData()
+        if source_id is None or self.window.algorithm.currentData() != "canny_guarded":
+            raise ValueError(self.window.text["export_guarded"])
+        job = self._configured_job(source_id, detached=True)
+        self._run_exchange(
+            GUARDED_DETECTION_EXPORT.algorithm,
+            job.parameters,
+            destination,
+            None,
+            inputs=job.inputs,
+        )
+
+    def _export_global_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["export_global"],
+            "",
+            "GeoPackage (*.gpkg)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            destination = path if path.casefold().endswith(".gpkg") else path + ".gpkg"
+            try:
+                self.export_global_detection(destination)
+            except (RuntimeError, ValueError) as error:
+                self.window.show_problem(str(error))
+
+    def export_global_detection(self, destination):
+        self._require_idle_project()
+        source_id = self.window.dem.currentData()
+        asset = next(
+            (
+                entry
+                for entry in self.snapshot["assets"]
+                if entry["asset_id"] == source_id
+            ),
+            None,
+        )
+        if asset is None:
+            raise ValueError(self.window.text["export_global"])
+        metadata = asset["metadata"]
+        scale = metadata.get("horizontal_metres_per_unit")
+        if type(scale) not in (int, float) or not 0 < scale < math.inf:
+            raise ValueError(self.window.text["global_projected_required"])
+        a, b, _, d, e, _ = metadata["transform"]
+        max_step = 2 * max(math.hypot(a + b, d + e), math.hypot(a - b, d - e)) * scale
+        if not 0 < max_step < math.inf:
+            raise ValueError(self.window.text["global_projected_required"])
+        length = self.window.hough_length.value() or 20.0
+        self._run_exchange(
+            GLOBAL_DETECTION_EXPORT.algorithm,
+            {
+                "canny": {"sigma": 1.0, "low": 20.0, "high": 80.0},
+                "hough": {
+                    "angle_count": 180,
+                    "rho_step": 1.0,
+                    "min_votes": 20,
+                    "max_peaks": 256,
+                    "max_votes": 2_000_000_000,
+                    "max_support_work": 200_000_000,
+                    "max_segments": 4096,
+                    "max_step_m": max_step,
+                    "min_length_m": length,
+                    "duplicate_tolerance_m": max_step / 2,
+                },
+            },
+            destination,
+            None,
+            inputs={"source": SourceAssetRef(UUID(source_id))},
+        )
+
+    def _upgrade_dialog(self):
+        path = QFileDialog.getExistingDirectory(
+            self.window, self.window.text["upgrade"], str(self.root or "")
+        )
+        if (
+            path
+            and QMessageBox.question(
+                self.window,
+                self.window.text["upgrade"],
+                self.window.text["upgrade_confirm"],
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            is QMessageBox.StandardButton.Yes
+        ):
+            self._start("upgrade", Path(path))
+
     def _open_dialog(self):
         path = QFileDialog.getOpenFileName(
             self.window, self.window.text["open"], "", "Project (*.lspx)"
         )[0]
         if path:
             self.open_project(Path(path).parent)
+
+    def _relink_dialog(self):
+        asset_id = self.window.dem.currentData()
+        if not self.window.relink_available or self.root is None:
+            return
+        asset = next(
+            item for item in self.snapshot["assets"] if item["asset_id"] == asset_id
+        )
+        path, _ = QFileDialog.getOpenFileName(
+            self.window,
+            self.window.text["relink"],
+            asset["uri"],
+            "GeoTIFF (*.tif *.tiff)",
+        )
+        if path:
+            self._start("relink", self.root, Path(path).absolute(), (asset_id, None))
 
     def _import_dialog(self):
         path = QFileDialog.getOpenFileName(
@@ -1029,3 +1546,7 @@ class ProjectController(QObject):
         self._discard_consensus_preview()
         self._pool.shutdown(wait=True, cancel_futures=False)
         self.map.shutdown()
+        self._future = None
+        self._operation_context = None
+        self.window.set_controller_ready(False)
+        self.window.finish_busy()
