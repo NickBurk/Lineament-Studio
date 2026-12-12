@@ -77,6 +77,19 @@ def test_locate_relink_preserves_history_and_requires_confirmation_for_new_bytes
         assert window.layers.topLevelItem(0).checkState(0) == Qt.CheckState.Unchecked
         assert window.layers.topLevelItemCount() == 2
         monkeypatch.setattr(
+            QFileDialog, "getExistingDirectory", lambda *_, **__: str(root)
+        )
+        monkeypatch.setattr(
+            QMessageBox, "question", lambda *_, **__: QMessageBox.StandardButton.Yes
+        )
+        window.actions["upgrade"].trigger()
+        _wait(window)
+        assert controller.snapshot["schema_version"] == "4"
+        assert controller.snapshot["results"] == initial["results"]
+        assert "Файл отсутствует" in window.layers.topLevelItem(0).text(0)
+        assert not window.actions["run"].isEnabled()
+        assert window.actions["relink"].isEnabled()
+        monkeypatch.setattr(
             QFileDialog, "getOpenFileName", lambda *_, **__: (str(located), "")
         )
         window.actions["relink"].trigger()

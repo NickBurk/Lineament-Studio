@@ -107,7 +107,7 @@ def _project_operation(kind, root, source=None, mode=None):
             )
             changed_id = asset_id
         snapshot = project.snapshot()
-        if kind == "open":
+        if kind in {"open", "upgrade"}:
             snapshot["_source_status"] = {
                 asset["asset_id"]: project.source(asset["asset_id"])[1]
                 for asset in snapshot["assets"]
