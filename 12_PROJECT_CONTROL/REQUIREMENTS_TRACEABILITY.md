@@ -252,13 +252,19 @@ No implementation is permitted from the old preparation base f7a52f7.
 
 DET-001 is VERIFIED_IN_SUPPORTED_PROFILE for bounded, all-valid DEM windows.
 The [bounded mixed-validity kernel](https://github.com/NickBurk/Lineament-Studio/pull/68)
-is integrated at `554a9a14bfcf9afac9598b8d10866549531a6bba` with exact post-merge
-CI pending. [Tiled edge connectivity](https://github.com/NickBurk/Lineament-Studio/pull/69)
-has candidate Ubuntu/Windows and frozen evidence. [CCR-010 activation](https://github.com/NickBurk/Lineament-Studio/pull/70)
-has a passed historical Windows reader gate and requires current Desktop and
-platform evidence. [Global vector assembly](https://github.com/NickBurk/Lineament-Studio/pull/71)
-produced native projected lines on a 20,000 × 20,000 Linux analytical fixture.
-It is a candidate with separate Worker, platform and regional validation gates.
+and [tiled edges](https://github.com/NickBurk/Lineament-Studio/pull/69) passed
+exact Ubuntu and Windows integration checks. [CCR-010](https://github.com/NickBurk/Lineament-Studio/pull/70)
+is integrated with the verified candidate tree. Exact post-merge CI 49011678275
+remains pending. The [full-raster kernel](https://github.com/NickBurk/Lineament-Studio/pull/71)
+and [detached Desktop/Worker export](https://github.com/NickBurk/Lineament-Studio/pull/72)
+have candidate platform and native Windows evidence. The full GeoPackage ran
+on a 20,000 × 20,000 analytical masked DEM on Linux and hosted Windows.
+Storing this result in a Lineament project, displaying it after reopening,
+and regional scientific validation remain open. See CCR-012.
+
+DATA-005 local import supports GeoJSON, GeoPackage and PBF through the
+integrated #50, #58 and #59 changes. Keep DATA-005 in progress until
+applicable OSM Online integration and acceptance complete.
 
 ### Classical ML evidence
 
