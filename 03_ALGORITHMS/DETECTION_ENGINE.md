@@ -203,6 +203,113 @@ and 7,142,782 emitted edge pixels. The evidence covers the edge grid
 and scratch profile on Linux. Line extraction and native Windows remain
 separate acceptance work.
 
+### DET-001 global line assembly candidate
+
+Proposed for independent scientific review. This operation consumes the
+globally connected guarded edge grid and observed-cell mask created with
+one verified source digest in the private job workspace. Bind their
+digests to that source before voting. Require equal shape, all six affine
+coefficients and equal CRS definitions, and exactly binary cells. Reject
+any edge in an unobserved cell. Recheck all bound digests before accepting
+vectors. The bounded probabilistic OpenCV method remains unchanged.
+
+- Work in pixel-centre grid coordinates for voting. Subtract integer
+  `((width - 1) // 2, (height - 1) // 2)` before calculating offsets.
+  For `2 <= N <= 720` normal angles `k × pi / N`, build a reproducible
+  table with Python Decimal precision 80, ROUND_HALF_EVEN, and pi
+  `3.141592653589793238462643383279502884197169399375105820974944592307816406286209`.
+  Reduce to the first quadrant by reflection. Set both axis pairs
+  exactly to (1, 0) and (0, 1). For other angles, use 128 Taylor terms
+  starting with 1 and x for cosine and sine, respectively. Obtain each
+  next term by multiplying the previous term by `-(x*x)`, then dividing
+  by the next factorial factor pair's exact integer product. Add in
+  increasing degree. Round the final entries to binary64. Apply reflected
+  cosine signs after the conversion. Canonical encoding is the ordered
+  concatenation of little-endian `(cosine, sine)` binary64 pairs, with
+  positive zero on axes. The table fingerprint is `sha256:` plus the
+  lowercase hex digest of those bytes.
+- Each true edge contributes one count to
+  `round_even((x × cos + y × sin) / rho_step_pixels)`. Compute each
+  binary64 multiplication first, then a binary64 addition, then a
+  binary64 division, with no contraction. The same operations bind the
+  support membership and the tangent projection (`-x × sin + y × cos`).
+  Use a symmetric grid of signed offsets large enough for all four
+  corners, checked 64-bit counts, and explicit memory/work budgets.
+  Accumulate in chunks, preserving one vote per edge per angle.
+  Test a half-bin at angle zero with rho step 2 and signed coordinates
+  +/-1 and +/-3, plus step values one binary64 ULP on either side of 2.
+- A peak has at least the requested integer votes. Use a one-bin
+  neighborhood in both axes. Across the 0/pi seam, negate the offset
+  before comparing neighboring normal directions. Resolve equal counts
+  by the smallest canonical (angle index, signed offset bin) among
+  the compared cells. Order candidates by decreasing votes then canonical
+  indices. If the peak-count or work limit is exceeded, report a
+  resource error instead of silently omitting lines.
+- Persist one compact stream of observed edge coordinates during the
+  global vote. Reuse it for each retained peak without rescanning the
+  dense raster. Charge support-record visits, traversed supercover cells,
+  and duplicate comparisons to one cumulative work budget. For each
+  retained peak, collect the global edge cells that cast a vote for it. Sort by binary64 tangential projection `-x × sin + y × cos`
+  then by (row, column). Spill sorted runs as needed. Place each in its
+  nearest-even integer tangent bin; keep the cell nearest the voted
+  normal offset centre, with (row, column) as the tie-break. Split ordered
+  support when the distance between successive cell centres is greater
+  than the inclusive `max_step_m`, or their pixel-centre supercover
+  touches any unobserved cell, including exact corner touches.
+- Propose a segment from the first to last retained supporting pixel
+  centre in each group. Require at least two support cells and native
+  length at least `min_length_m`. Verify the complete segment's
+  supercover. If it crosses an unobserved cell, split its ordered support
+  at the offending cell's tangential projection using the first
+  support index on or after the crossing. Clamp the split to the interior
+  of the group, discard undersized groups and revalidate each surviving
+  chord. Take the first crossing in the start-to-end direction by exact
+  integer cross multiplication. If several invalid cells are touched at
+  the same crossing parameter, use the smallest (row, column) among
+  those cells before computing the split projection.
+- Compute distances by applying the affine linear terms to the
+  centre-to-centre pixel displacement and converting source horizontal
+  CRS units to metres. Export native projected pixel-centre endpoints
+  and axial grid bearing. Globally deduplicate segments using the existing
+  undirected endpoint-distance criterion in metres. Rank candidate
+  representatives by decreasing support count, decreasing metric length
+  and lexicographic grid endpoints, then peak indices. In that order,
+  keep a candidate only if it matches no already kept representative.
+  Otherwise assign its ID to the first matching representative in
+  rank order. This relation is nontransitive; with ranked A, B, C and
+  A~B, B~C, A!~C, retain A and C and assign B only to A. Keep original
+  representative geometry. No geometry fusion across unobserved cells.
+- Report progress and check cancellation between vote chunks, peak
+  extraction, support runs, crosses and publication. Preserve DEM and
+  edge fingerprints, numerical profile, thresholds, resource budgets,
+  counts through each stage, peak and support identities, and GDAL,
+  PROJ, OpenCV and NumPy versions. Keep scratch private and publish
+  only after final input validation and cooperative cancellation.
+
+Acceptance includes a scalar whole-array accumulator oracle, identical
+chunked votes and final vectors for multiple source block orders, lines
+spanning multiple tiles in four directions, angular wrap/tie behavior,
+collinear but disconnected segments, invalid strips and exact corner
+contacts, parallel nearby lines, deliberate duplicates, rotated and
+anisotropic affines, non-metre projected CRS and resource/cancel faults.
+Run the same geometries at different tile sizes and verify numerical
+differences by fixed tolerances for projected coordinates. Record time,
+RSS and scratch for the 20,000-cell-per-side target under a 16 GiB limit.
+Scientific evaluation on surveyed regional DEMs stays independent of
+analytical equivalence. Public Worker, Project Storage and Desktop launch
+require versioned provenance and a reviewed persistence contract.
+
+Linux development benchmark: a 20,000 × 20,000 projected Int16 step DEM
+with one mixed-NoData interruption. Tile 512, absolute Canny thresholds
+20/84, 180 global normal angles and one-pixel rho bins. Under a 16 GiB
+address-space cap and the 512 MiB internal budget, DEM-to-GeoPackage took
+54.48 s, with 226.7 MiB peak process RSS and 1,529.6 MiB temporary files
+sampled every 50 ms, plus a private coordinate spool of at most 0.16 MiB
+for this input. The grid contained 19,853 edges. One global peak
+produced two valid native projected line segments, 19,852 m and 19,850 m.
+This measures one analytical fixture on Linux. Native Windows and diverse
+regional DEMs require separate checks.
+
 ### DET-003 bounded LSD development profile
 
 Candidate contract for independent scientific review. Use OpenCV's Line Segment
