@@ -26,6 +26,7 @@ from .provenance import (
 from .manifest import (
     DIRECTORIES,
     FORMAT,
+    GLOBAL_SCHEMA,
     GUARDED_SCHEMA,
     MIGRATION_TARGETS,
     LIMIT,
@@ -100,8 +101,12 @@ CREATE TABLE migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
 
 def _supports_result(schema, provenance):
     if is_masked_detection(provenance):
-        return schema == GUARDED_SCHEMA
-    return not is_vector_result(provenance) or schema in (SCHEMA, GUARDED_SCHEMA)
+        return schema in (GUARDED_SCHEMA, GLOBAL_SCHEMA)
+    return not is_vector_result(provenance) or schema in (
+        SCHEMA,
+        GUARDED_SCHEMA,
+        GLOBAL_SCHEMA,
+    )
 
 
 def _validate_result_file(path, provenance):
@@ -286,7 +291,7 @@ class Project:
                 if target is None:
                     raise ProjectError("Project is already at the latest format")
                 format_version, schema_version = target
-                if schema_version == GUARDED_SCHEMA:
+                if schema_version in (GUARDED_SCHEMA, GLOBAL_SCHEMA):
                     self._read_results(db, project)
                 backup = internal(self.root, f"cache/migration-{uuid4()}")
                 backup.mkdir()
@@ -381,7 +386,7 @@ class Project:
             ) as saved:
                 if any(a != b for a, b in zip_longest(saved.iterdump(), db.iterdump())):
                     raise ProjectError("Legacy project changed after migration backup")
-            if new["schema_version"] == GUARDED_SCHEMA:
+            if new["schema_version"] in (GUARDED_SCHEMA, GLOBAL_SCHEMA):
                 self._read_results(db, old)
             with db:
                 db.execute("UPDATE project SET manifest=?", (after,))
@@ -886,7 +891,6 @@ class Project:
             MULTIDIRECTIONAL_ID,
             MULTIDIRECTIONAL_VERSION,
             VERSION,
-            Cancelled,
             Illumination,
             MultidirectionalIllumination,
             run,
@@ -1123,42 +1127,55 @@ class Project:
                     **extra_dependencies,
                 ),
             )
-            with self._access() as (db, before, project):
-                current = self._find_asset(project, source_id)
-                validate_provenance(
-                    provenance,
-                    source_id=source_id,
-                    output_checksum=digest,
-                    bound_asset=current,
-                )
-
-                def check_before_intent():
-                    if cancelled():
-                        raise Cancelled()
-                    self._verify_source(current, cancelled=cancelled)
-                    self.checkpoint("before_commit_boundary")
-                    check_cancelled(cancelled)
-                    on_commit_started()
-
-                key = str(uuid4())
-                self._publish(
-                    db,
-                    before,
-                    project,
-                    source=output,
-                    uri=f"results/{key}{result_suffix(provenance)}",
-                    expected=digest,
-                    validator=lambda path: _validate_result_file(path, provenance),
-                    before_intent=check_before_intent,
-                    cancelled=cancelled,
-                    result=dict(
-                        id=key,
-                        source_id=source_id,
-                        job_id=job_id,
-                        provenance=provenance,
-                    ),
-                )
+            key = self._publish_computed_result(
+                output, provenance, source_id, job_id, cancelled, on_commit_started
+            )
         notify(progress, 1.0)
+        return key
+
+    def _publish_computed_result(
+        self, output, provenance, source_id, job_id, cancelled, on_commit_started
+    ):
+        from lineament_core.science.hillshade import Cancelled
+
+        digest = provenance["output_checksum"]
+        with self._access() as (db, before, project):
+            if not _supports_result(project["schema_version"], provenance):
+                raise ProjectError("Vector results require explicit project migration")
+            current = self._find_asset(project, source_id)
+            validate_provenance(
+                provenance,
+                source_id=source_id,
+                output_checksum=digest,
+                bound_asset=current,
+            )
+
+            def check_before_intent():
+                if cancelled():
+                    raise Cancelled()
+                self._verify_source(current, cancelled=cancelled)
+                self.checkpoint("before_commit_boundary")
+                check_cancelled(cancelled)
+                on_commit_started()
+
+            key = str(uuid4())
+            self._publish(
+                db,
+                before,
+                project,
+                source=output,
+                uri=f"results/{key}{result_suffix(provenance)}",
+                expected=digest,
+                validator=lambda path: _validate_result_file(path, provenance),
+                before_intent=check_before_intent,
+                cancelled=cancelled,
+                result=dict(
+                    id=key,
+                    source_id=source_id,
+                    job_id=job_id,
+                    provenance=provenance,
+                ),
+            )
         return key
 
     @staticmethod

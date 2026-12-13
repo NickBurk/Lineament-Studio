@@ -386,3 +386,38 @@ def test_detached_global_exchange_has_native_geometry_and_does_not_change_projec
         == ExitCode.INVALID_REQUEST
     )
     assert not (tmp_path / "bad.gpkg").exists() and state() == before
+
+
+@pytest.mark.parametrize(
+    "interrupt_at",
+    ["migration_catalog_committed", "migration_manifest_replaced"],
+)
+def test_global_format_upgrade_preserves_guarded_result(tmp_path, interrupt_at):
+    root, _, job = create_fixture(tmp_path)
+    with closing(Project.open(root)) as project:
+        project.migrate(confirmed=True)
+    assert run_job(root, job) == ExitCode.COMPLETED
+    with closing(Project.open(root)) as project:
+        before = project.snapshot()
+    historical = before["results"][0]
+    artifact = root / historical["path"]
+    prior_bytes = artifact.read_bytes()
+    prior_manifest = (root / "project.lspx").read_bytes()
+
+    def interrupt(phase):
+        if phase == interrupt_at:
+            raise RuntimeError("interrupted global upgrade")
+
+    with closing(Project.open(root, checkpoint=interrupt)) as project:
+        with pytest.raises(RuntimeError, match="interrupted global upgrade"):
+            project.migrate(confirmed=True)
+    with closing(Project(root)) as project:
+        backup = project.migrate(confirmed=True)
+        after = project.snapshot()
+
+    assert (after["format_version"], after["schema_version"]) == ("2.2", "5")
+    assert after["results"] == before["results"]
+    assert artifact.read_bytes() == prior_bytes
+    assert (backup / "project.lspx").read_bytes() == prior_manifest
+    with closing(sqlite3.connect(backup / "project.sqlite")) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (4,)

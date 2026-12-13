@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 from lineament_core.application import Job
 from lineament_core.science import curvature, lrm, tpi
 from lineament_core.domain import AlgorithmRef, ProjectRef, SourceAssetRef
-from lineament_core.infrastructure.data.manifest import GUARDED_SCHEMA
+from lineament_core.infrastructure.data.manifest import GLOBAL_SCHEMA, GUARDED_SCHEMA
 from lineament_core.infrastructure.data.project import Project
 from lineament_core.infrastructure.data.consensus import confirmation_fingerprint
 from lineament_core.infrastructure.data.exchange_jobs import (
@@ -985,7 +985,10 @@ class ProjectController(QObject):
         algorithm = self.window.algorithm.currentData()
         guarded = algorithm == "canny_guarded"
         if guarded:
-            if not detached and self.snapshot["schema_version"] != GUARDED_SCHEMA:
+            if not detached and self.snapshot["schema_version"] not in (
+                GUARDED_SCHEMA,
+                GLOBAL_SCHEMA,
+            ):
                 raise ValueError(self.window.text["guarded_project_required"])
             algorithm = MASKED_DESCRIPTOR.algorithm.id
         parameters = {
