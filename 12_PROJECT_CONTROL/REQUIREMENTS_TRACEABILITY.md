@@ -250,21 +250,31 @@ Manual independent CHAT02 review and Owner Merge are the authorized governance p
 no new rules or collaborators are to be created. Automatic enforcement remains a risk.
 No implementation is permitted from the old preparation base f7a52f7.
 
-DET-001 is VERIFIED_IN_SUPPORTED_PROFILE for bounded, all-valid DEM windows.
-The [bounded mixed-validity kernel](https://github.com/NickBurk/Lineament-Studio/pull/68)
-and [tiled edges](https://github.com/NickBurk/Lineament-Studio/pull/69) passed
-exact Ubuntu and Windows integration checks. [CCR-010](https://github.com/NickBurk/Lineament-Studio/pull/70)
-is integrated with the verified candidate tree. Exact post-merge CI 49011678275
-remains pending. The [full-raster kernel](https://github.com/NickBurk/Lineament-Studio/pull/71)
-and [detached Desktop/Worker export](https://github.com/NickBurk/Lineament-Studio/pull/72)
-have candidate platform and native Windows evidence. The full GeoPackage ran
-on a 20,000 × 20,000 analytical masked DEM on Linux and hosted Windows.
-Storing this result in a Lineament project, displaying it after reopening,
-and regional scientific validation remain open. See CCR-012.
+### Integrated detection and OSM evidence
 
-DATA-005 local import supports GeoJSON, GeoPackage and PBF through the
-integrated #50, #58 and #59 changes. Keep DATA-005 in progress until
-applicable OSM Online integration and acceptance complete.
+DET-001 remains `VERIFIED_IN_SUPPORTED_PROFILE`. The masked, bounded
+project workflow passed both platforms at #70 merge `d2e18cf` (816
+tests per OS). The full-raster kernel and detached GeoPackage path
+passed at #71 `edbe224` and #72 `7452c5b` (840 and 842 per OS).
+A 20,000 × 20,000 analytical mixed-NoData DEM exercised the detached
+path on hosted Windows. Project publication, map, export and reopen
+are implemented in [CCR-012 candidate #73](https://github.com/NickBurk/Lineament-Studio/pull/73).
+The candidate and regional scientific acceptance remain open.
+[CI #70](https://github.com/NickBurk/Lineament-Studio/actions/runs/49011678275) ·
+[CI #71](https://github.com/NickBurk/Lineament-Studio/actions/runs/49013146852) ·
+[CI #72](https://github.com/NickBurk/Lineament-Studio/actions/runs/49046987277)
+
+DATA-005 local import supports GeoJSON, GeoPackage and PBF through
+#50, #58 and #59. OSM-001 Online integrated at `9b4de48` with
+865 clean tests per OS and a deterministic Overpass fixture.
+Keep both requirements in progress pending live-service acceptance.
+[CI #60](https://github.com/NickBurk/Lineament-Studio/actions/runs/49048387785)
+
+REP-001 HTML/PDF Reports merged at `74985a4`. Both JUnit archives
+reported 866 tests with zero failures, errors or skips. This confirms
+the supported report profile. Keep REP-001 in progress until all
+mandatory formats and report content are accepted.
+[CI #49](https://github.com/NickBurk/Lineament-Studio/actions/runs/49066881489)
 
 ### Classical ML evidence
 
