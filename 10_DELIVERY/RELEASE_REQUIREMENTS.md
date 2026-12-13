@@ -45,7 +45,14 @@ Installer на чистом снимке системы.
 5. На копии поддерживаемого старого проекта проверьте открытие без
    автоматического изменения формата, предложенную явную миграцию и
    повторное открытие. Сравните контрольные суммы DEM и уже опубликованных
-   результатов. Проверьте удаление программы с сохранением проекта.
+   результатов. Для CCR-012 откройте проект 2.1/4 с сохранённым
+   результатом 1.4.0 и сначала выполните detached GeoPackage-экспорт.
+   Убедитесь, что файлы проекта не изменились. Подтвердите обновление
+   до 2.2/5, сохраните результат 1.5.0 и повторно откройте проект.
+   Проверьте оба результата на карте и экспорт нового результата в WGS84.
+   На отдельной копии откройте обновлённый проект прежней сборкой:
+   приложение должно отказать, а контрольные суммы файлов должны совпасть.
+   Проверьте удаление программы с сохранением проекта.
 
 Для отката закройте приложение, сохраните изменённый проект отдельной копией
 и переустановите ранее проверенную сборку. Если версия проекта изменилась,
@@ -58,7 +65,10 @@ Record the Windows build, exact release commit, artifact checksums and test DEM.
 Verify both the Portable ZIP and Installer in separate clean snapshots without
 system Python or QGIS. Take the machine offline, use a Unicode path, and follow
 the five project-to-export steps above. Attach the outputs, checksums and
-observed outcomes. A Windows CI runner and its artifacts are separate evidence.
+observed outcomes. For CCR-012, exercise detached export on 2.1/4, explicit
+upgrade to 2.2/5, cataloged full-raster output, reopen and WGS84 export.
+Verify an older build rejects a copy of the migrated project with all
+file hashes unchanged. A Windows CI runner and its artifacts are separate evidence.
 
 For rollback, close the application, keep a separate copy of the current
 project, and install the previously verified build. After a project format
