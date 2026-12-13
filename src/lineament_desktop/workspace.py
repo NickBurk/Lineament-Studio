@@ -34,6 +34,11 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "geology_raster": "Import geological map",
+        "geology_requires_dem": "Open a project with a DEM to align the geological map.",
+        "geology_layer": "Geological map: {name}",
+        "geology_faults": "Reading geological faults",
+        "geology_fault_layer": "Geological faults: {name}",
         "relink": "Locate / relink DEM",
         "relink_confirm": "The replacement differs from the original DEM. Create a new source version? Prior results keep their original provenance.\n{path}\n{digest}",
         "source_missing": "{name} · Missing",
@@ -191,6 +196,11 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "geology_raster": "Импорт геологической карты",
+        "geology_requires_dem": "Откройте проект с DEM для совмещения геологической карты.",
+        "geology_layer": "Геологическая карта: {name}",
+        "geology_faults": "Чтение геологических разломов",
+        "geology_fault_layer": "Геологические разломы: {name}",
         "relink": "Найти / перепривязать DEM",
         "relink_confirm": "Файл отличается от исходного DEM. Создать новую версию источника? Прежние результаты сохранят исходный provenance.\n{path}\n{digest}",
         "source_missing": "{name} · Файл отсутствует",
@@ -371,6 +381,7 @@ class ProjectWindow(QMainWindow):
     export_guarded_requested = Signal()
     export_global_requested = Signal()
     import_requested = Signal()
+    geology_raster_requested = Signal()
     relink_requested = Signal()
     cancel_requested = Signal()
     run_requested = Signal()
@@ -416,6 +427,7 @@ class ProjectWindow(QMainWindow):
             ("open", self.open_requested),
             ("upgrade", self.upgrade_requested),
             ("import", self.import_requested),
+            ("geology_raster", self.geology_raster_requested),
             ("relink", self.relink_requested),
             ("export_guarded", self.export_guarded_requested),
             ("export_global", self.export_global_requested),
@@ -710,6 +722,9 @@ class ProjectWindow(QMainWindow):
         self.actions["open"].setEnabled(ready)
         self.actions["upgrade"].setEnabled(ready)
         self.actions["import"].setEnabled(ready and self.project is not None)
+        self.actions["geology_raster"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
         self.actions["relink"].setEnabled(ready and self.relink_available)
         self.actions["export"].setEnabled(ready and self.vector_selected)
         self.actions["export_global"].setEnabled(
