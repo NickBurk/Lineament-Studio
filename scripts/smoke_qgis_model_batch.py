@@ -24,6 +24,7 @@ def main():
         QgsProcessingModelChildAlgorithm,
         QgsProcessingModelChildParameterSource,
         QgsProcessingModelOutput,
+        QgsRasterLayer,
     )
     from lineament_studio.provider import Provider
 
@@ -80,6 +81,13 @@ def main():
 
     completed = []
     dialog = ObservedBatchDialog(algorithm)
+    dialog_closed = False
+
+    def mark_closed():
+        nonlocal dialog_closed
+        dialog_closed = True
+
+    dialog.destroyed.connect(mark_closed)
     outputs = [scratch / f"batch-{i}.tif" for i in range(2)]
     dialog.execute(
         [
@@ -87,6 +95,7 @@ def main():
             for output in outputs
         ]
     )
+    expected = set(map(str, outputs))
     loop = QEventLoop()
     deadline = QTimer()
     deadline.setSingleShot(True)
@@ -95,8 +104,9 @@ def main():
 
     def check_batch():
         if (
-            all(path.is_file() for path in outputs)
-            and app.taskManager().countActiveTasks() == 0
+            set(completed) == expected
+            and all(path.is_file() for path in outputs)
+            and (dialog_closed or not dialog.cancelButton().isEnabled())
         ):
             loop.quit()
 
@@ -105,9 +115,12 @@ def main():
     deadline.start(20000)
     loop.exec()
     monitor.stop()
-    assert deadline.isActive(), (completed, app.taskManager().countActiveTasks())
+    assert deadline.isActive(), (completed, dialog_closed)
     deadline.stop()
-    assert set(map(str, outputs)) == set(completed), completed
+    assert set(completed) == expected and len(completed) == len(outputs), completed
+    for output in outputs:
+        raster = QgsRasterLayer(str(output), output.stem, "gdal")
+        assert raster.isValid() and raster.bandCount() == 1, output
     print("QGIS Batch Processing generated two independent Hillshade GeoTIFFs.")
 
 
