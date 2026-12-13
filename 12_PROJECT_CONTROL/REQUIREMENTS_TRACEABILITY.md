@@ -9,7 +9,7 @@ Implementation/test evidence заполняются только по факти
 | PROJ-001 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E |
 | PROJ-002 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E |
 | PROJ-003 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
-| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
+| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | IN_PROGRESS: Desktop Locate/Relink for Reference, bound confirmation and preserved history; integration acceptance pending |
 | PROJ-008 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
 | PROJ-005 | DATA_MODEL | catalog.jobs/events | P1 | журнал эксперимента и событий, сохранение связей |
 | PROJ-006 | METADATA_SCHEMA | project manifest | P0 | Project manifest schema |
@@ -18,16 +18,16 @@ Implementation/test evidence заполняются только по факти
 | DATA-002 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
 | DATA-008 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
 | DATA-009 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
-| DATA-003 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Raster import integration |
+| DATA-003 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | IN_PROGRESS: external palette/RGB(A) GeoTIFF and RFC 7946 geological fault outlines; context catalog and clean Windows acceptance pending |
 | DATA-004 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Vector import integration |
 | DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged |
 | DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
-| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
+| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | partial: local GeoJSON, GeoPackage, bounded PBF and explicit Overpass ways candidate with Qt overlay and attribution; live service/runtime evidence, richer queries and catalog pending |
 | DATA-007 | PERFORMANCE_REQUIREMENTS | data.windowed | P0 | large-raster benchmark |
 | PRE-001 | DEM_PROCESSING | preprocessing | P0 | analytic surface fixtures |
 | PRE-002 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
 | PRE-003 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
-| DET-001 | DETECTION_ENGINE | detection.canny/log | P0 | synthetic edge/step/impulse |
+| DET-001 | DETECTION_ENGINE | detection.canny/log | P0 | bounded Desktop window on a large DEM through Worker and project reopen; inter-window equivalence and regional acceptance pending |
 | DET-002 | DETECTION_ENGINE | detection.canny/log | P0 | synthetic edge/step/impulse |
 | DET-003 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures |
 | DET-004 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures |
@@ -46,7 +46,7 @@ Implementation/test evidence заполняются только по факти
 | STR-003 | STRUCTURAL_ANALYSIS | structural | P1 | partial: Desktop uniform disk length/count GeoTIFF export, native affine and explicit coverage mask |
 | STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | partial: bounded intersections, near-miss convergence and junction evidence in Desktop GeoJSON export; local LSM and geological interpretation excluded |
 | RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation |
-| RANK-002 | RANKING_SYSTEM | ranking | P1 | partial: versioned JSON profiles with user metrics, bounds, weights and thresholds exported from Desktop; visual profile editor pending |
+| RANK-002 | RANKING_SYSTEM | ranking | P1 | partial: Desktop authoring and export of versioned JSON geometry profiles with metric, direction, weight, normalization and thresholds; broader cohort evidence pending |
 | RANK-003 | RANKING_SYSTEM | ranking | P1 | profile/geological separation |
 | REV-001 | INDEPENDENT_ANNOTATION | review | P1 | partial: detached snapshots with immutable revisions, project/result binding, import and comparison. Desktop can record detached decisions; in-project catalog and full Review Studio pending. |
 | REV-002 | INDEPENDENT_ANNOTATION | review | P1 | independent review with candidate pick on a selected map layer, existing detached snapshot and consensus workflows; full candidate queue and catalog pending |
@@ -57,17 +57,17 @@ Implementation/test evidence заполняются только по факти
 | DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot; full Dataset Builder UI pending |
 | DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending |
 | DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip |
-| ML-001 | ML_ENGINE | ml | P1 | train/evaluate/version |
-| ML-002 | ML_ENGINE | ml | P1 | train/evaluate/version |
+| ML-001 | ML_ENGINE | ml | P1 | partial: offline Random Forest, Extra Trees and Gradient Boosting candidate with verified spatial held-out classes; Windows frozen compatibility and regional validation pending |
+| ML-002 | ML_ENGINE | ml | P1 | partial: model archive includes exact input digests, feature schema, runtime/version and split metrics; project model registry pending |
 | UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
 | UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
 | UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
 | UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
-| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | partial: Desktop serial batch over project DEMs, shared algorithm options, progress, stop-on-failure and commit-safe cancellation |
-| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | clean QGIS execution |
+| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | batch integration |
+| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | partial: isolated SINGLE/Hillshade/24-configuration Ensemble Processing, native GeoPackage/GeoTIFF and clean-profile Linux QGIS 3.40.6 including saved Hillshade Modeler and two-row Batch; Windows QGIS and distributed installation pending |
 | GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test |
 | EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip |
-| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | Report fixture |
+| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | IN_PROGRESS: offline HTML and PDF export with projected DEM map, axial chart and verified detector parameters; release acceptance pending |
 | NFR-REL-001 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
 | NFR-REL-002 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
 | NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection |
@@ -154,7 +154,7 @@ Windows standalone GIS bundle compatibility or product acceptance.
 | DATA-001 | P0 | Self-contained GeoTIFF DEM import | src/lineament_core/infrastructure/data/project.py; src/lineament_core/infrastructure/gis/raster.py | tests/integration/test_vertical_slice.py::test_smoke_reopens_in_fresh_process | Previous Push/PR CI JUnit | Other reader profiles | VERIFIED_IN_SUPPORTED_PROFILE |
 | DATA-002 | P0 | Preflight grid, units, NoData, statistics | src/lineament_core/infrastructure/gis/raster.py | tests/gis/test_raster.py::test_preflight | Previous Push/PR CI JUnit | More CRS/unit profiles | VERIFIED_IN_SUPPORTED_PROFILE |
 | DATA-003 | P1 | No geology raster importer | — | — | — | Full geologic raster import | NOT_STARTED |
-| DATA-004 | P1 | GeoPackage driver smoke | — (production vector import adapter not implemented) | tests/gis/test_runtime.py::test_vector_geopackage_with_same_gdal | Previous Push/PR CI JUnit | Geology vector project import | IN_PROGRESS |
+| DATA-004 | P1 | Bounded fault GeoJSON overlay; GeoPackage driver smoke | src/lineament_core/infrastructure/gis/geological_faults.py | tests/gis/test_runtime.py::test_vector_geopackage_with_same_gdal | Previous Push/PR CI JUnit | Geology vector project import | IN_PROGRESS |
 | DATA-005 | P1 | No OSM import | — | — | — | Local and online OSM import | NOT_STARTED |
 | DATA-006 | P0 | Hillshade keeps CRS; candidate coordinate transform verified only in runtime tests | src/lineament_core/science/hillshade.py | tests/gis/test_runtime.py::test_offline_runtime_inventory_and_geopackage | Previous Push/PR CI JUnit | Explicit product reprojection/grid cases | IN_PROGRESS |
 | DATA-007 | P0 | Bounded window and halo processing | src/lineament_core/science/hillshade.py | tests/science/test_hillshade.py::test_analytic_oracle_and_tile_equivalence | Previous Push/PR CI JUnit | 20k × 20k performance/peak RAM | IN_PROGRESS |

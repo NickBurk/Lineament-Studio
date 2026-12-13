@@ -62,6 +62,254 @@ selection and does not process a mixed-validity raster in one pass.
 GeoJSON exports WGS84 line coordinates with projected lengths and grid
 bearings, and records the source grid window and processing options.
 
+### DET-001 mixed-validity window profile candidate
+
+Proposed for independent scientific review before implementation. This is a
+new version of the bounded Canny/Hough operation. Keep the existing
+all-valid versions, options, outputs and provenance. The candidate defines
+a boolean edge grid and native projected line segments for a projected,
+mixed-validity DEM window of no more than one million cells.
+
+1. Apply the source band scale and offset in float64. Treat masked or
+   nonfinite values as invalid. Map the min/max of all observed samples
+   within the window to uint8 by the existing round-to-nearest formula.
+   A constant observed population maps to zero. Reject a window without
+   observed samples. Invalid entries do not participate in normalization.
+2. Smooth the uint8 grid to uint8 with OpenCV Gaussian smoothing of
+   explicit radius `ceil(3 × sigma)` and `BORDER_REFLECT_101`. Compute
+   signed int16 Sobel derivatives with `BORDER_REPLICATE`, scaling
+   aperture 7 by 1/16 as in the existing percentile path. The mask
+   guard is conservative square erosion by Gaussian radius plus
+   `aperture // 2`. Mask erosion treats exterior cells as observed.
+   Every in-window cell in that square must be observed. This guard
+   bounds the composed reflected/replicated sample footprint, including
+   narrow windows. Only masked-out implementation storage can be filled
+   with zero, and usable derivatives cannot depend on that fill.
+3. Compute L1 or L2 magnitude in float64. Derive linear percentiles from
+   positive usable magnitudes when requested. With `t = tan(pi/8)`,
+   choose the horizontal axis when `abs(dy) <= t * abs(dx)`, including
+   equality, and vertical when `abs(dx) <= t * abs(dy)`, including
+   equality. A zero gradient is ineligible. Otherwise choose the
+   diagonal descending to the right in row/column coordinates for equal
+   derivative signs, or ascending to the right for opposite signs.
+   The positive canonical offsets (row, column) are respectively
+   `(0,1)`, `(1,0)`, `(1,1)`, `(-1,1)`. Direction reversal leaves the
+   axis and comparison order unchanged. Compare strictly against the
+   negative offset and inclusively against the positive offset. Exclude
+   centers with a missing or unusable neighbor. Out-of-window neighbors
+   are missing, so an aliased outer-border plateau is never promoted.
+4. Retain the 8-connected weak components (`magnitude > low`) with at
+   least one strong pixel (`magnitude > high`), after suppression.
+   A diagonal connection only needs its two edge pixels to be eligible,
+   regardless of the adjacent corner-touch cells. Compare with an
+   independent scalar flood-fill oracle. Equal percentiles retain the
+   same derived thresholds. An empty positive population yields no edges
+   and, for percentile mode, thresholds 0/0 and count 0. Derive Hough
+   geometry using the existing options and native projected pixel
+   centers. Reject each segment touching an invalid supercover cell,
+   including either side at an exact corner crossing. This geometric
+   constraint is separate from connectivity between edge pixels.
+5. Record calibrated min/max, valid sample count, usable gradient count,
+   filter and mask policy, threshold evidence and OpenCV/runtime versions.
+   Existing Project publication and its commit boundary remain the same.
+   The new algorithm/version and validated provenance shape require
+   review before activation in Worker, Desktop and QGIS.
+
+Validate an edge-free constant site with a hole, a known step interrupted
+by a mask, invariance to different NoData payloads, diagonal weak chains
+with and without an observed bridge, plateau tie behavior, empty mask
+and empty observed population, safe native CRS projection and Hough
+segments across gaps. Require bit-exact equality with the scalar
+reference on small fixtures and no invalid cells in accepted line
+supercovers. Preserve historical behavior with its existing tests.
+
+### DET-001 full-raster edge connectivity candidate
+
+Proposed for independent scientific review. This candidate specifies the
+edge bitmap up to global hysteresis. It does not activate a Worker version,
+change a project format, or define tile-local Hough line consolidation.
+
+1. Run every pass against one private, checksum-verified GeoTIFF snapshot
+   with the existing self-contained-source policy. Reverify its digest
+   before accepting output, so a change during the run rejects the result.
+   Scan calibrated finite observed samples in row-major core tiles with no
+   halo read in this pass. Compute one float64 min/max and valid count for
+   the source. Reject an empty population or nonfinite span. Apply the
+   bounded profile's uint8 conversion to all later halo reads with this
+   same min/max. A tile with no observed samples still contributes its
+   extent and an empty core.
+2. Use a halo of `ceil(3 × sigma) + aperture // 2 + 1`. The final cell is
+   needed for the non-maximum-suppression comparison. Clip expanded reads
+   only at real raster borders. There, apply the same Gaussian, Sobel, mask
+   guard and missing-NMS-neighbor rules as the bounded Canny profile. Crop
+   to the owning tile before accumulating statistics or edge candidates.
+   Each cell has exactly one owner even at shortened right/bottom tiles.
+3. For percentile thresholds, select the two order statistics for each
+   linear percentile over positive, usable, core-owned gradients before
+   suppression. Use the same nonnegative float64 magnitudes as in the
+   bounded profile. A candidate bounded-memory implementation stores
+   those magnitudes in temporary runs and performs radix selection on
+   their ordered IEEE-754 binary64 bit patterns. Match NumPy 2.4.6
+   `percentile(method="linear")`: calculate binary64 `q = p / 100`, then
+   `r = (n - 1) * q`, then `t = r - floor(r)`. Find the samples `a` and
+   `b` at the clipped floor/ceil ranks. With `d = b - a`, use
+   `a + d * t` for `t < 0.5` and `b - d * (1 - t)` otherwise,
+   rounding each operation in binary64 without fused arithmetic. Never
+   replace the endpoint-directed interpolation with an algebraic rewrite.
+   Preserve 0/0/count 0 for an empty population. No tile-local quantiles.
+   Alongside tied and empty cases, test `a=0x1.a8cd2a22dd5a0p+9`,
+   `b=0x1.59aa042bf3390p+15`, `p=0x1.8ffffffffffffp+6`: the bounded
+   implementation returns `0x1.59aa042bf338fp+15`. An unconditional
+   interpolation from `a` returns `b` and would drop `b` from the strict
+   strong population.
+4. Calculate weak and strong candidates at the shared thresholds after
+   suppression. Label 8-connected weak components inside each core.
+   Union every adjacent pair of weak pixels on opposite seams, including
+   the pairs sharing only a corner at a four-tile junction. Mark a global
+   component as seeded if any member is strong. Emit a core's pixel
+   exactly once iff its component is seeded. Per-tile labels and frontier
+   metadata can spill to temporary storage. If memory or disk budgets
+   cannot be met, fail the job instead of silently truncating links.
+5. Check cancellation between reads, passes, seam unions and output
+   tiles. Close readers and remove temporary data on failure or cancel.
+   Evidence includes global sample/gradient counts, calibrated range,
+   thresholds, core tile size, halo, input fingerprint and dependency
+   versions. Record elapsed time, peak RSS and temporary disk high-water
+   mark for large synthetic DEMs.
+
+Acceptance: identical edge bitmaps against the approved guarded bounded
+oracle on overlapping-size inputs. Exercise a step through seams, a weak
+chain seeded across multiple seams, corner-only connectivity, a NoData
+hole that cuts a weak chain, distinct local elevation ranges, a constant
+site, partial/small tiles and an injected snapshot change. Vary core size
+and offsets. Compare gradient bits and NMS bitmaps at seams, clipped
+corners, shortened tiles and real outer borders. Quantile evidence must
+match all threshold bits from the whole positive population. Permute the
+scheduling and union order without changing core ownership and require
+the same edge bitmap. Tile-local Hough needs separately reviewed cross-tile line
+consolidation with native metre tolerances, duplicates and confidence
+evidence before claiming full-raster line extraction. Regional scientific
+acceptance remains separate.
+
+Linux development evidence for the implementation on tile 512, projected
+Int16 synthetic DEM with masked interruption, sigma 1 and exact percentile
+thresholds 25/84. A 16 GiB process address-space limit was applied. At
+5,000 × 5,000 cells the 128 MiB internal budget completed in 5.63 s with
+151.2 MiB process peak RSS and 191.3 MiB sampled scratch (50 ms interval).
+At 20,000 × 20,000, that internal budget rejected seam state as designed.
+The 512 MiB internal budget completed the same 400 million cell case
+in 98.15 s with 498.8 MiB peak process RSS, 3,062.9 MiB sampled scratch
+and 7,142,782 emitted edge pixels. The evidence covers the edge grid
+and scratch profile on Linux. Line extraction and native Windows remain
+separate acceptance work.
+
+### DET-001 global line assembly candidate
+
+Proposed for independent scientific review. This operation consumes the
+globally connected guarded edge grid and observed-cell mask created with
+one verified source digest in the private job workspace. Bind their
+digests to that source before voting. Require equal shape, all six affine
+coefficients and equal CRS definitions, and exactly binary cells. Reject
+any edge in an unobserved cell. Recheck all bound digests before accepting
+vectors. The bounded probabilistic OpenCV method remains unchanged.
+
+- Work in pixel-centre grid coordinates for voting. Subtract integer
+  `((width - 1) // 2, (height - 1) // 2)` before calculating offsets.
+  For `2 <= N <= 720` normal angles `k × pi / N`, build a reproducible
+  table with Python Decimal precision 80, ROUND_HALF_EVEN, and pi
+  `3.141592653589793238462643383279502884197169399375105820974944592307816406286209`.
+  Reduce to the first quadrant by reflection. Set both axis pairs
+  exactly to (1, 0) and (0, 1). For other angles, use 128 Taylor terms
+  starting with 1 and x for cosine and sine, respectively. Obtain each
+  next term by multiplying the previous term by `-(x*x)`, then dividing
+  by the next factorial factor pair's exact integer product. Add in
+  increasing degree. Round the final entries to binary64. Apply reflected
+  cosine signs after the conversion. Canonical encoding is the ordered
+  concatenation of little-endian `(cosine, sine)` binary64 pairs, with
+  positive zero on axes. The table fingerprint is `sha256:` plus the
+  lowercase hex digest of those bytes.
+- Each true edge contributes one count to
+  `round_even((x × cos + y × sin) / rho_step_pixels)`. Compute each
+  binary64 multiplication first, then a binary64 addition, then a
+  binary64 division, with no contraction. The same operations bind the
+  support membership and the tangent projection (`-x × sin + y × cos`).
+  Use a symmetric grid of signed offsets large enough for all four
+  corners, checked 64-bit counts, and explicit memory/work budgets.
+  Accumulate in chunks, preserving one vote per edge per angle.
+  Test a half-bin at angle zero with rho step 2 and signed coordinates
+  +/-1 and +/-3, plus step values one binary64 ULP on either side of 2.
+- A peak has at least the requested integer votes. Use a one-bin
+  neighborhood in both axes. Across the 0/pi seam, negate the offset
+  before comparing neighboring normal directions. Resolve equal counts
+  by the smallest canonical (angle index, signed offset bin) among
+  the compared cells. Order candidates by decreasing votes then canonical
+  indices. If the peak-count or work limit is exceeded, report a
+  resource error instead of silently omitting lines.
+- Persist one compact stream of observed edge coordinates during the
+  global vote. Reuse it for each retained peak without rescanning the
+  dense raster. Charge support-record visits, traversed supercover cells,
+  and duplicate comparisons to one cumulative work budget. For each
+  retained peak, collect the global edge cells that cast a vote for it. Sort by binary64 tangential projection `-x × sin + y × cos`
+  then by (row, column). Spill sorted runs as needed. Place each in its
+  nearest-even integer tangent bin; keep the cell nearest the voted
+  normal offset centre, with (row, column) as the tie-break. Split ordered
+  support when the distance between successive cell centres is greater
+  than the inclusive `max_step_m`, or their pixel-centre supercover
+  touches any unobserved cell, including exact corner touches.
+- Propose a segment from the first to last retained supporting pixel
+  centre in each group. Require at least two support cells and native
+  length at least `min_length_m`. Verify the complete segment's
+  supercover. If it crosses an unobserved cell, split its ordered support
+  at the offending cell's tangential projection using the first
+  support index on or after the crossing. Clamp the split to the interior
+  of the group, discard undersized groups and revalidate each surviving
+  chord. Take the first crossing in the start-to-end direction by exact
+  integer cross multiplication. If several invalid cells are touched at
+  the same crossing parameter, use the smallest (row, column) among
+  those cells before computing the split projection.
+- Compute distances by applying the affine linear terms to the
+  centre-to-centre pixel displacement and converting source horizontal
+  CRS units to metres. Export native projected pixel-centre endpoints
+  and axial grid bearing. Globally deduplicate segments using the existing
+  undirected endpoint-distance criterion in metres. Rank candidate
+  representatives by decreasing support count, decreasing metric length
+  and lexicographic grid endpoints, then peak indices. In that order,
+  keep a candidate only if it matches no already kept representative.
+  Otherwise assign its ID to the first matching representative in
+  rank order. This relation is nontransitive; with ranked A, B, C and
+  A~B, B~C, A!~C, retain A and C and assign B only to A. Keep original
+  representative geometry. No geometry fusion across unobserved cells.
+- Report progress and check cancellation between vote chunks, peak
+  extraction, support runs, crosses and publication. Preserve DEM and
+  edge fingerprints, numerical profile, thresholds, resource budgets,
+  counts through each stage, peak and support identities, and GDAL,
+  PROJ, OpenCV and NumPy versions. Keep scratch private and publish
+  only after final input validation and cooperative cancellation.
+
+Acceptance includes a scalar whole-array accumulator oracle, identical
+chunked votes and final vectors for multiple source block orders, lines
+spanning multiple tiles in four directions, angular wrap/tie behavior,
+collinear but disconnected segments, invalid strips and exact corner
+contacts, parallel nearby lines, deliberate duplicates, rotated and
+anisotropic affines, non-metre projected CRS and resource/cancel faults.
+Run the same geometries at different tile sizes and verify numerical
+differences by fixed tolerances for projected coordinates. Record time,
+RSS and scratch for the 20,000-cell-per-side target under a 16 GiB limit.
+Scientific evaluation on surveyed regional DEMs stays independent of
+analytical equivalence. Public Worker, Project Storage and Desktop launch
+require versioned provenance and a reviewed persistence contract.
+
+Linux development benchmark: a 20,000 × 20,000 projected Int16 step DEM
+with one mixed-NoData interruption. Tile 512, absolute Canny thresholds
+20/84, 180 global normal angles and one-pixel rho bins. Under a 16 GiB
+address-space cap and the 512 MiB internal budget, DEM-to-GeoPackage took
+54.48 s, with 226.7 MiB peak process RSS and 1,529.6 MiB temporary files
+sampled every 50 ms, plus a private coordinate spool of at most 0.16 MiB
+for this input. The grid contained 19,853 edges. One global peak
+produced two valid native projected line segments, 19,852 m and 19,850 m.
+This measures one analytical fixture on Linux. Native Windows and diverse
+regional DEMs require separate checks.
+
 ### DET-003 bounded LSD development profile
 
 Candidate contract for independent scientific review. Use OpenCV's Line Segment
