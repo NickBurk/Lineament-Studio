@@ -79,7 +79,7 @@ def main():
             )
             if result.returncode:
                 raise RuntimeError(result.stderr.decode(errors="replace")[-4096:])
-            return result.stdout.decode("utf-8")
+            return result.stdout.decode("utf-8", errors="replace")
 
         process("plugins", "enable", "lineament_studio")
         assert "Candidate GeoPackage" in process("help", "lineamentstudio:lineaments")
