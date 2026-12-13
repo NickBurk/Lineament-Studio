@@ -34,6 +34,7 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 
 _TEXT = {
     "en": {
+        "scientific_report": "Export scientific report",
         "canny_guarded": "Canny/Hough with NoData mask",
         "upgrade": "Upgrade project format",
         "export_guarded": "Export masked Canny/Hough to GeoJSON",
@@ -184,6 +185,7 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "scientific_report": "Экспорт научного отчёта",
         "canny_guarded": "Canny/Hough с маской NoData",
         "upgrade": "Обновить формат проекта",
         "export_guarded": "Экспорт Canny/Hough с маской в GeoJSON",
@@ -370,6 +372,7 @@ class ProjectWindow(QMainWindow):
     custom_rank_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    report_requested = Signal()
     osm_import_requested = Signal()
     osm_open_requested = Signal()
     osm_online_requested = Signal()
@@ -378,6 +381,7 @@ class ProjectWindow(QMainWindow):
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
+        self.language = language
         self.text = _TEXT[language]
         self.project: ProjectRef | None = None
         self._controller_ready = False
@@ -409,6 +413,7 @@ class ProjectWindow(QMainWindow):
             ("custom_rank", self.custom_rank_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("scientific_report", self.report_requested),
             ("osm_import", self.osm_import_requested),
             ("osm_open", self.osm_open_requested),
             ("osm_online", self.osm_online_requested),
@@ -710,6 +715,7 @@ class ProjectWindow(QMainWindow):
         self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["scientific_report"].setEnabled(ready and self.ensemble_available)
         for action in ("osm_import", "osm_open", "osm_online"):
             self.actions[action].setEnabled(
                 ready and self.project is not None and self.dem.count() > 0
