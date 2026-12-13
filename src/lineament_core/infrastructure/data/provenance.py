@@ -131,31 +131,138 @@ def _validate_global_detection(record):
         or datetime.fromisoformat(record["created_at"]).utcoffset() is None
     ):
         raise ValueError("Invalid global detection provenance")
-    validate_profile(
-        evidence["canny"],
-        evidence["hough"],
-        band=record["band"],
-        tile=evidence["edge_grid"]["tile"],
+    canny, hough, grid = (evidence[key] for key in ("canny", "hough", "edge_grid"))
+    if type(canny) is not dict or type(hough) is not dict:
+        raise ValueError("Invalid global detection options")
+    validate_profile(canny, hough, band=record["band"], tile=grid["tile"])
+    runtime = DEPENDENCIES | {"opencv"}
+    if (
+        grid.keys()
+        != runtime
+        | {
+            "source_checksum",
+            "valid_sample_count",
+            "usable_gradient_count",
+            "positive_gradient_count",
+            "elevation_min",
+            "elevation_max",
+            "thresholds",
+            "tile",
+            "halo",
+        }
+        or any(grid[k] != record["dependencies"][k] for k in runtime)
+        or evidence["pyogrio"] != record["dependencies"]["pyogrio"]
+        or type(grid["halo"]) is not int
+        or grid["halo"]
+        != math.ceil(3 * canny["sigma"]) + canny.get("aperture", 3) // 2 + 1
+        or record["band"] > source["bands"]
+    ):
+        raise ValueError("Invalid global detection grid evidence")
+    valid, usable, positive, edges, peaks = (
+        grid["valid_sample_count"],
+        grid["usable_gradient_count"],
+        grid["positive_gradient_count"],
+        evidence["edge_count"],
+        evidence["peak_count"],
     )
+    if (
+        any(type(n) is not int for n in (valid, usable, positive, edges, peaks))
+        or not 0
+        <= edges
+        <= positive
+        <= usable
+        <= valid
+        <= source["width"] * source["height"]
+        or not 0 <= peaks <= hough["max_peaks"]
+        or not 0 <= output["feature_count"] <= hough["max_segments"]
+        or not all(valid_number(grid[k]) for k in ("elevation_min", "elevation_max"))
+        or grid["elevation_min"] > grid["elevation_max"]
+    ):
+        raise ValueError("Invalid global detection counts")
+    thresholds = grid["thresholds"]
+    if canny.get("percentile", False):
+        if (
+            type(thresholds) is not dict
+            or thresholds.keys()
+            != {
+                "low_percentile",
+                "high_percentile",
+                "low_threshold",
+                "high_threshold",
+                "positive_gradient_count",
+            }
+            or (thresholds["low_percentile"], thresholds["high_percentile"])
+            != (canny["low"], canny["high"])
+            or type(thresholds["positive_gradient_count"]) is not int
+            or thresholds["positive_gradient_count"] != positive
+            or not all(
+                valid_number(thresholds[k]) for k in ("low_threshold", "high_threshold")
+            )
+            or not (
+                0 < thresholds["low_threshold"] <= thresholds["high_threshold"]
+                if positive
+                else (thresholds["low_threshold"], thresholds["high_threshold"])
+                == (0, 0)
+            )
+        ):
+            raise ValueError("Invalid global percentile thresholds")
+    elif thresholds is not None:
+        raise ValueError("Absolute global detection has no percentile evidence")
     for digest in (
         *evidence["fingerprints"].values(),
         evidence["angle_table_checksum"],
     ):
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             raise ValueError("Invalid global detection fingerprint")
+    from lineament_core.science.global_hough import angle_table
+
+    if evidence["angle_table_checksum"] != angle_table(hough["angle_count"])[1]:
+        raise ValueError("Invalid global detection angle table")
+    identities = set()
     for number, item in enumerate(evidence["contributors"], 1):
         if (
             type(item) is not dict
             or item.keys()
             != {"fid", "identity", "votes", "support_count", "duplicates"}
+            or type(item["fid"]) is not int
             or item["fid"] != number
-            or any(
-                type(item[key]) is not int or item[key] <= 0
-                for key in ("votes", "support_count")
-            )
-            or not isinstance(item["duplicates"], list)
+            or any(type(item[k]) is not int for k in ("votes", "support_count"))
+            or not hough["min_votes"] <= item["votes"] <= edges
+            or not 2 <= item["support_count"] <= item["votes"]
+            or type(item["duplicates"]) is not list
         ):
             raise ValueError("Invalid global detection contributor")
+        for contributor in (item["identity"], *item["duplicates"]):
+            key = _global_segment_identity(contributor, source, hough["angle_count"])
+            if key in identities:
+                raise ValueError("Duplicate global detection identity")
+            identities.add(key)
+
+
+def _global_segment_identity(identity, source, angle_count):
+    if (
+        type(identity) is not list
+        or len(identity) != 3
+        or type(identity[0]) is not int
+        or not 0 <= identity[0] < angle_count
+        or type(identity[1]) is not int
+        or type(identity[2]) is not list
+        or len(identity[2]) != 2
+    ):
+        raise ValueError("Invalid global detection identity")
+    ends = identity[2]
+    for point in ends:
+        if (
+            type(point) is not list
+            or len(point) != 2
+            or any(type(value) is not int for value in point)
+            or not 0 <= point[0] < source["width"]
+            or not 0 <= point[1] < source["height"]
+        ):
+            raise ValueError("Invalid global detection endpoint")
+    if ends[0] >= ends[1]:
+        raise ValueError("Global detection endpoints must be sorted and distinct")
+    return identity[0], identity[1], tuple(map(tuple, ends))
 
 
 def is_vector_result(record):
