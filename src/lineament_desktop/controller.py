@@ -26,6 +26,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     DATASET_EXPORT,
     EXCHANGES,
     GUARDED_DETECTION_EXPORT,
+    GLOBAL_DETECTION_EXPORT,
     OSM_CONTEXT,
     OSM_GEOPACKAGE,
     OSM_IMPORTS,
@@ -135,6 +136,7 @@ class ProjectController(QObject):
         window.open_requested.connect(self._open_dialog)
         window.upgrade_requested.connect(self._upgrade_dialog)
         window.export_guarded_requested.connect(self._export_guarded_dialog)
+        window.export_global_requested.connect(self._export_global_dialog)
         window.import_requested.connect(self._import_dialog)
         window.run_requested.connect(self._run_from_view)
         window.batch_requested.connect(self._batch_from_view)
@@ -1239,6 +1241,65 @@ class ProjectController(QObject):
             destination,
             None,
             inputs=job.inputs,
+        )
+
+    def _export_global_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["export_global"],
+            "",
+            "GeoPackage (*.gpkg)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            destination = path if path.casefold().endswith(".gpkg") else path + ".gpkg"
+            try:
+                self.export_global_detection(destination)
+            except (RuntimeError, ValueError) as error:
+                self.window.show_problem(str(error))
+
+    def export_global_detection(self, destination):
+        self._require_idle_project()
+        source_id = self.window.dem.currentData()
+        asset = next(
+            (
+                entry
+                for entry in self.snapshot["assets"]
+                if entry["asset_id"] == source_id
+            ),
+            None,
+        )
+        if asset is None:
+            raise ValueError(self.window.text["export_global"])
+        metadata = asset["metadata"]
+        scale = metadata.get("horizontal_metres_per_unit")
+        if type(scale) not in (int, float) or not 0 < scale < math.inf:
+            raise ValueError(self.window.text["global_projected_required"])
+        a, b, _, d, e, _ = metadata["transform"]
+        max_step = 2 * max(math.hypot(a + b, d + e), math.hypot(a - b, d - e)) * scale
+        if not 0 < max_step < math.inf:
+            raise ValueError(self.window.text["global_projected_required"])
+        length = self.window.hough_length.value() or 20.0
+        self._run_exchange(
+            GLOBAL_DETECTION_EXPORT.algorithm,
+            {
+                "canny": {"sigma": 1.0, "low": 20.0, "high": 80.0},
+                "hough": {
+                    "angle_count": 180,
+                    "rho_step": 1.0,
+                    "min_votes": 20,
+                    "max_peaks": 256,
+                    "max_votes": 2_000_000_000,
+                    "max_support_work": 200_000_000,
+                    "max_segments": 4096,
+                    "max_step_m": max_step,
+                    "min_length_m": length,
+                    "duplicate_tolerance_m": max_step / 2,
+                },
+            },
+            destination,
+            None,
+            inputs={"source": SourceAssetRef(UUID(source_id))},
         )
 
     def _upgrade_dialog(self):

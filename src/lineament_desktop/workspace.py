@@ -37,6 +37,8 @@ _TEXT = {
         "canny_guarded": "Canny/Hough with NoData mask",
         "upgrade": "Upgrade project format",
         "export_guarded": "Export masked Canny/Hough to GeoJSON",
+        "export_global": "Export whole-DEM lineaments",
+        "global_projected_required": "Select a projected DEM for whole-raster detection.",
         "upgrade_confirm": "Upgrade this project by one format version? A verified catalog and manifest backup will be created before the upgrade.",
         "guarded_project_required": "Upgrade the project to format 2.1 to save masked Canny/Hough results.",
         "upgrade_backup": "Project upgraded. Backup saved to {path}",
@@ -180,6 +182,8 @@ _TEXT = {
         "canny_guarded": "Canny/Hough с маской NoData",
         "upgrade": "Обновить формат проекта",
         "export_guarded": "Экспорт Canny/Hough с маской в GeoJSON",
+        "export_global": "Экспорт линеаментов всей ЦМР",
+        "global_projected_required": "Для полнорастровой детекции выберите ЦМР в проекционной системе координат.",
         "upgrade_confirm": "Обновить формат этого проекта на одну версию? Перед обновлением будет создана проверенная резервная копия каталога и манифеста.",
         "guarded_project_required": "Обновите проект до формата 2.1, чтобы сохранять результаты Canny/Hough с маской.",
         "upgrade_backup": "Формат проекта обновлён. Резервная копия в {path}",
@@ -341,6 +345,7 @@ class ProjectWindow(QMainWindow):
     open_requested = Signal()
     upgrade_requested = Signal()
     export_guarded_requested = Signal()
+    export_global_requested = Signal()
     import_requested = Signal()
     cancel_requested = Signal()
     run_requested = Signal()
@@ -382,6 +387,7 @@ class ProjectWindow(QMainWindow):
             ("upgrade", self.upgrade_requested),
             ("import", self.import_requested),
             ("export_guarded", self.export_guarded_requested),
+            ("export_global", self.export_global_requested),
             ("export", self.export_requested),
             ("ensemble", self.ensemble_requested),
             ("standard_ensemble", self.standard_ensemble_requested),
@@ -672,6 +678,9 @@ class ProjectWindow(QMainWindow):
         self.actions["upgrade"].setEnabled(ready)
         self.actions["import"].setEnabled(ready and self.project is not None)
         self.actions["export"].setEnabled(ready and self.vector_selected)
+        self.actions["export_global"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
         self.actions["export_guarded"].setEnabled(
             ready
             and self.project is not None

@@ -565,6 +565,18 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
         assert b'"algorithm_version": "1.4.0"' in detached.read_bytes()
         assert (root / "project.lspx").read_bytes() == before
         assert controller.snapshot["results"] == []
+        from lineament_core.infrastructure.gis.vector import read_candidate_lines
+
+        assert window.actions["export_global"].isEnabled()
+        native = tmp_path / "вся-цмр.gpkg"
+        controller.export_global_detection(native)
+        _until(lambda: not window._busy)
+        crs, segments = read_candidate_lines(native)
+        assert rasterio.crs.CRS.from_wkt(crs).to_epsg() == 32633
+        assert {geometry[0][0] for geometry, _, _ in segments} == {500063}
+        assert len(segments) >= 2
+        assert (root / "project.lspx").read_bytes() == before
+        assert controller.snapshot["results"] == []
         monkeypatch.setattr(
             QFileDialog, "getExistingDirectory", lambda *args: str(root)
         )

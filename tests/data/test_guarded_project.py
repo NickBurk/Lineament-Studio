@@ -305,3 +305,84 @@ def test_detached_worker_never_recovers_or_changes_project_files(tmp_path, state
     else:
         assert status is ExitCode.INVALID_REQUEST
         assert not destination.exists()
+
+
+def test_detached_global_exchange_has_native_geometry_and_does_not_change_project(
+    tmp_path,
+):
+    from hashlib import sha256
+
+    from pyogrio import read_info
+    from rasterio.crs import CRS
+
+    from lineament_core.infrastructure.data.exchange_jobs import GLOBAL_DETECTION_EXPORT
+    from lineament_core.infrastructure.gis.vector import read_candidate_lines
+
+    root, source, job = create_fixture(tmp_path)
+    options = {
+        "tile": 9,
+        "canny": {"sigma": 1, "low": 20, "high": 80},
+        "hough": {
+            "angle_count": 12,
+            "rho_step": 1.0,
+            "min_votes": 20,
+            "max_peaks": 8,
+            "max_votes": 150_000,
+            "max_support_work": 100_000,
+            "max_segments": 64,
+            "max_step_m": 7,
+            "min_length_m": 20,
+            "duplicate_tolerance_m": 2,
+        },
+    }
+    request = replace(
+        job, algorithm=GLOBAL_DETECTION_EXPORT.algorithm, parameters=options
+    )
+
+    def state():
+        return {
+            p.relative_to(root): sha256(p.read_bytes()).hexdigest()
+            for p in root.rglob("*")
+            if p.is_file()
+        }
+
+    before = state()
+    destination = tmp_path / "whole.gpkg"
+    assert (
+        serve(
+            root,
+            BytesIO(encode_command(request)),
+            BytesIO(),
+            exchange_target=destination,
+        )
+        == ExitCode.COMPLETED
+    )
+    assert state() == before
+    crs, segments = read_candidate_lines(destination)
+    assert CRS.from_wkt(crs).to_epsg() == 32633 and len(segments) == 2
+    assert all(
+        geometry[0][0] == geometry[1][0] == 500063 for geometry, _, _ in segments
+    )
+    metadata = json.loads(
+        read_info(destination)["dataset_metadata"]["LINEAMENT_GLOBAL_DETECTION"]
+    )
+    assert metadata["project_source"]["asset_id"] == source
+    assert metadata["project_source"]["checksum"] == metadata["fingerprints"]["source"]
+    cancelled = BytesIO(encode_command(request) + encode_command(Cancel(request.id)))
+    cancelled_destination = tmp_path / "cancelled.gpkg"
+    assert (
+        serve(root, cancelled, BytesIO(), exchange_target=cancelled_destination)
+        == ExitCode.CANCELLED
+    )
+    assert not cancelled_destination.exists() and state() == before
+    bad = replace(request, parameters={**options, "hough": {"max_peaks": 70000}})
+    assert (
+        serve(
+            root,
+            BytesIO(encode_command(bad)),
+            BytesIO(),
+            exchange_target=tmp_path / "bad.gpkg",
+        )
+        == ExitCode.INVALID_REQUEST
+    )
+    assert not (tmp_path / "bad.gpkg").exists() and state() == before

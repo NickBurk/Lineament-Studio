@@ -150,3 +150,49 @@ adding a result to its catalog. Select the source under the project lock
 from a clean read-only catalog. Reject pending publication, migration intent,
 inconsistent versions and live SQLite sidecars before any recovery or write.
 Recheck the bound asset/version/checksum before copying the source.
+
+## CCR-011 — detached full-raster vector extraction
+
+Status: PROPOSED for independent review. Requirements: DET-001, DATA-007,
+PROJ-008. The first production entry point delegates the independently
+reviewed full-raster algorithm to the existing Worker exchange path.
+`global_canny_geopackage` 1.0.0 is a versioned application operation on
+the existing protocol. The output is a detached GeoPackage.
+
+- Existing JSONL 1.0 Job uses one source asset, band and explicit Canny
+  and Hough parameters. Only the approved metrics, grid votes and budget
+  parameters are accepted. Default core tile is 512 with 512 MiB internal
+  budget. Validate types, domains and limits before invoking the detector.
+- Select the source asset ID, source version and checksum under the project
+  lock using the existing immutable detached read introduced for CCR-010.
+  Before reading the DEM, refuse pending publication, migration intent,
+  live SQLite companions and inconsistent manifest/catalog versions. No
+  recovery, migration, checkpoint or writes in this path. Recheck the
+  bound source under the lock before taking the private DEM snapshot.
+  Tests verify manifest, catalog, pending state and artifact hashes are
+  unchanged for admitted clean projects and refused incomplete states.
+- Use the selected source's checksum and version to bind the verified
+  snapshot. Emit progress and cooperative cancellation, then one
+  `global_detection_geopackage` artifact at the existing commit boundary.
+  Select a new external .gpkg destination. Persist native projected
+  geometry and existing scientific provenance plus the source asset ID
+  and source version ID in the GeoPackage metadata.
+- Desktop exposes the exchange as whole-DEM vector export. Keep the
+  bounded 1.0–1.4 profiles and their actions intact. All supported project
+  formats can export without upgrades, project writes or catalog entries.
+  An older Worker safely rejects the unknown operation; previous Jobs use
+  their existing semantics. Persisting a global result as a project
+  artifact is outside this change and requires separate compatibility
+  evidence before activation.
+- Acceptance covers real mixed DEM transform and native geometry, alias
+  and depth limits for options, missing and changed sources, cancellation
+  and no partial output, whole-project bytes unchanged, native output
+  reopen, and Ubuntu/Windows/frozen evidence.
+
+The Desktop command uses absolute Canny thresholds 20/80 and a one-degree
+normal step. The default 20 m minimum length is overridden by the existing
+visible length setting. The maximum link step is two source-cell diagonals
+in physical units, computed from the affine and source CRS. Use a new
+GeoPackage in a writable external directory with room for temporary grids.
+The operation returns an explicit resource error if the documented
+budgets are exceeded.
