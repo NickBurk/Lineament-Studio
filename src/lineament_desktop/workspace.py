@@ -35,6 +35,8 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 _TEXT = {
     "en": {
         "canny_guarded": "Canny/Hough with NoData mask",
+        "canny_global": "Whole-DEM Canny/Hough",
+        "global_project_required": "Upgrade this project to format 2.2 to save whole-DEM results.",
         "upgrade": "Upgrade project format",
         "export_guarded": "Export masked Canny/Hough to GeoJSON",
         "export_global": "Export whole-DEM lineaments",
@@ -185,6 +187,8 @@ _TEXT = {
     },
     "ru": {
         "canny_guarded": "Canny/Hough с маской NoData",
+        "canny_global": "Canny/Hough для всей ЦМР",
+        "global_project_required": "Обновите проект до формата 2.2 для сохранения полнорастровых результатов.",
         "upgrade": "Обновить формат проекта",
         "export_guarded": "Экспорт Canny/Hough с маской в GeoJSON",
         "export_global": "Экспорт линеаментов всей ЦМР",
@@ -446,6 +450,7 @@ class ProjectWindow(QMainWindow):
         self.algorithm.addItem(self.text["local_relief"], "local_relief")
         self.algorithm.addItem(self.text["canny_hough"], "canny_hough")
         self.algorithm.addItem(self.text["canny_guarded"], "canny_guarded")
+        self.algorithm.addItem(self.text["canny_global"], "canny_global")
         self.algorithm.addItem(self.text["log_hough"], "log_hough")
         self.algorithm.addItem(self.text["lsd"], "lsd")
         self.algorithm.addItem(self.text["edlines"], "edlines")
@@ -579,12 +584,13 @@ class ProjectWindow(QMainWindow):
         detection = self.algorithm.currentData() in {
             "canny_hough",
             "canny_guarded",
+            "canny_global",
             "log_hough",
             "lsd",
             "edlines",
         }
         self.hough_length.setEnabled(
-            self.algorithm.currentData() in {"canny_hough", "log_hough"}
+            self.algorithm.currentData() in {"canny_hough", "canny_global", "log_hough"}
         )
         self.tile.setEnabled(not detection)
         self.vertical_factor.setEnabled(not detection)

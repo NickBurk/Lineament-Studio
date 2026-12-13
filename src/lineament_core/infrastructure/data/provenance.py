@@ -56,10 +56,112 @@ def is_masked_detection(record):
     )
 
 
+GLOBAL_DETECTION_VERSION = "1.5.0"
+
+
+def is_global_detection(record):
+    return (
+        record["algorithm"] == "canny_hough"
+        and record["algorithm_version"] == GLOBAL_DETECTION_VERSION
+    )
+
+
+def _validate_global_detection(record):
+    from rasterio.crs import CRS
+
+    from lineament_core.science.global_hough import validate_profile
+
+    source, output, evidence = (
+        record[key] for key in ("source", "output", "parameters")
+    )
+    _validate_raster_metadata(source)
+    if (
+        type(evidence) is not dict
+        or type(output) is not dict
+        or type(record["dependencies"]) is not dict
+        or evidence.keys()
+        != {
+            "method",
+            "coordinate_reference",
+            "source_band",
+            "fingerprints",
+            "canny",
+            "hough",
+            "edge_grid",
+            "angle_table_checksum",
+            "edge_count",
+            "peak_count",
+            "metres_per_unit",
+            "transform",
+            "memory_budget_bytes",
+            "pyogrio",
+            "feature_count",
+            "contributors",
+            "project_source",
+        }
+        or evidence["method"] != "global-standard-hough-candidate"
+        or output.keys() != {"crs", "feature_count"}
+        or CRS.from_wkt(output["crs"]) != CRS.from_wkt(source["crs"])
+        or not CRS.from_wkt(output["crs"]).is_projected
+        or evidence["coordinate_reference"] != output["crs"]
+        or evidence["transform"] != source["transform"][:6]
+        or evidence["metres_per_unit"] != source["horizontal_metres_per_unit"]
+        or type(record["band"]) is not int
+        or record["band"] != source["band"]
+        or record["band"] != evidence["source_band"]
+        or evidence["project_source"]
+        != {
+            "asset_id": record["source_asset_id"],
+            "source_version_id": record["source_version_id"],
+            "checksum": record["source_checksum"],
+        }
+        or type(evidence["fingerprints"]) is not dict
+        or type(evidence["edge_grid"]) is not dict
+        or type(evidence["contributors"]) is not list
+        or evidence["fingerprints"].keys() != {"source", "edges", "observed"}
+        or evidence["fingerprints"]["source"] != record["source_checksum"]
+        or evidence["edge_grid"]["source_checksum"] != record["source_checksum"]
+        or type(output["feature_count"]) is not int
+        or output["feature_count"] != evidence["feature_count"]
+        or output["feature_count"] != len(evidence["contributors"])
+        or type(evidence["memory_budget_bytes"]) is not int
+        or evidence["memory_budget_bytes"] != 512 * 1024**2
+        or record["dependencies"].keys() != DEPENDENCIES | {"opencv", "pyogrio"}
+        or any(type(v) is not str or not v for v in record["dependencies"].values())
+        or datetime.fromisoformat(record["created_at"]).utcoffset() is None
+    ):
+        raise ValueError("Invalid global detection provenance")
+    validate_profile(
+        evidence["canny"],
+        evidence["hough"],
+        band=record["band"],
+        tile=evidence["edge_grid"]["tile"],
+    )
+    for digest in (
+        *evidence["fingerprints"].values(),
+        evidence["angle_table_checksum"],
+    ):
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            raise ValueError("Invalid global detection fingerprint")
+    for number, item in enumerate(evidence["contributors"], 1):
+        if (
+            type(item) is not dict
+            or item.keys()
+            != {"fid", "identity", "votes", "support_count", "duplicates"}
+            or item["fid"] != number
+            or any(
+                type(item[key]) is not int or item[key] <= 0
+                for key in ("votes", "support_count")
+            )
+            or not isinstance(item["duplicates"], list)
+        ):
+            raise ValueError("Invalid global detection contributor")
+
+
 def is_vector_result(record):
     if type(record["algorithm"]) is not str:
         return False
-    if is_masked_detection(record):
+    if is_masked_detection(record) or is_global_detection(record):
         return True
     if record["algorithm_version"] == POST_DESCRIPTOR.algorithm.version:
         return record["algorithm"] == POST_DESCRIPTOR.algorithm.id
@@ -157,6 +259,9 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             or record["source_checksum"] != bound_asset["checksum"]
         ):
             raise ValueError("Source snapshot differs from declared source version")
+        if is_global_detection(record):
+            _validate_global_detection(record)
+            return encode(record)
         if is_vector_result(record):
             from rasterio.crs import CRS
 

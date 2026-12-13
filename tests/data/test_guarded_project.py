@@ -390,7 +390,7 @@ def test_detached_global_exchange_has_native_geometry_and_does_not_change_projec
 
 @pytest.mark.parametrize(
     "interrupt_at",
-    ["migration_catalog_committed", "migration_manifest_replaced"],
+    ["migration_intent", "migration_catalog_committed", "migration_manifest_replaced"],
 )
 def test_global_format_upgrade_preserves_guarded_result(tmp_path, interrupt_at):
     root, _, job = create_fixture(tmp_path)
@@ -421,3 +421,63 @@ def test_global_format_upgrade_preserves_guarded_result(tmp_path, interrupt_at):
     assert (backup / "project.lspx").read_bytes() == prior_manifest
     with closing(sqlite3.connect(backup / "project.sqlite")) as db:
         assert db.execute("PRAGMA user_version").fetchone() == (4,)
+
+
+@pytest.mark.parametrize("prepared_interruption", [False, True])
+def test_cataloged_global_result_requires_explicit_upgrade_and_reopens(
+    tmp_path, prepared_interruption
+):
+    root, _, job = create_fixture(tmp_path)
+    options = dict(
+        source_id=str(job.inputs["source"].id),
+        job_id=str(job.id),
+        band=1,
+        tile=32,
+        canny=dict(sigma=1, low=20, high=80),
+        hough=dict(
+            angle_count=36,
+            rho_step=1.0,
+            min_votes=20,
+            max_peaks=32,
+            max_votes=200_000,
+            max_support_work=200_000,
+            max_segments=64,
+            max_step_m=7.0,
+            min_length_m=20.0,
+            duplicate_tolerance_m=3.0,
+        ),
+    )
+    from lineament_core.infrastructure.data.exchange_jobs import GLOBAL_DETECTION_RESULT
+
+    global_job = replace(
+        job,
+        algorithm=GLOBAL_DETECTION_RESULT.algorithm,
+        parameters={key: options[key] for key in ("band", "tile", "canny", "hough")},
+    )
+    with closing(Project.open(root)) as project:
+        project.migrate(confirmed=True)
+        with pytest.raises(ProjectError, match="explicit project migration"):
+            project.register_global_detection(**options)
+        assert not project.snapshot()["results"]
+        project.migrate(confirmed=True)
+    cancelled_job = BytesIO(encode_command(global_job) + encode_command(Cancel(job.id)))
+    assert serve(root, cancelled_job, BytesIO()) == ExitCode.CANCELLED
+    with closing(Project.open(root)) as project:
+        assert not project.snapshot()["results"]
+
+    if prepared_interruption:
+
+        def interrupt(phase):
+            if phase == "prepared_committed":
+                raise RuntimeError(phase)
+
+        with closing(Project.open(root, checkpoint=interrupt)) as project:
+            with pytest.raises(RuntimeError, match="prepared_committed"):
+                project.register_global_detection(**options)
+    else:
+        assert run_job(root, global_job) == ExitCode.COMPLETED
+    with closing(Project.open(root)) as project:
+        (result,) = project.snapshot()["results"]
+    assert result["job_id"] == str(job.id)
+    assert result["provenance"]["algorithm_version"] == "1.5.0"
+    assert result["provenance"]["output"]["feature_count"] >= 2

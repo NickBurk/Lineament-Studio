@@ -605,6 +605,37 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
         controller.export_selected(output)
         _until(lambda: not window._busy)
         assert output.read_bytes().count(b"LineString") == 2
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_global"))
+        with pytest.raises(ValueError, match="2.2"):
+            controller.run_selected()
+        window.actions["upgrade"].trigger()
+        _until(lambda: not window._busy)
+        assert controller.snapshot["format_version"] == "2.2"
+        controller.run_selected()
+        _until(lambda: not window._busy)
+        global_result = next(
+            result
+            for result in controller.snapshot["results"]
+            if result["provenance"]["algorithm_version"] == "1.5.0"
+        )
+        index = next(
+            i
+            for i in range(window.layers.topLevelItemCount())
+            if window.layers.topLevelItem(i).text(0) == window.text["canny_global"]
+        )
+        _until(lambda: not controller.map._items[index].path().isEmpty())
+        window.layers.setCurrentItem(window.layers.topLevelItem(index))
+        global_export = tmp_path / "вся-цмр.geojson"
+        controller.export_selected(global_export)
+        _until(lambda: not window._busy)
+        import json
+
+        contents = json.loads(global_export.read_bytes())
+        assert len(contents["features"]) >= 2
+        for line in contents["features"]:
+            assert all(
+                14 < x < 16 and 49 < y < 51 for x, y in line["geometry"]["coordinates"]
+            )
     finally:
         _close(window, controller)
     reopened = ProjectWindow("en")
@@ -612,8 +643,10 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
     try:
         second.open_project(root)
         _until(lambda: not reopened._busy)
-        assert second.snapshot["results"] == [saved]
-        assert reopened.layers.topLevelItem(1).text(0) == reopened.text["canny_guarded"]
+        assert {result["id"]: result for result in second.snapshot["results"]} == {
+            saved["id"]: saved,
+            global_result["id"]: global_result,
+        }
     finally:
         _close(reopened, second)
     assert app is QApplication.instance()

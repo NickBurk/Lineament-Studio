@@ -27,6 +27,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     EXCHANGES,
     GUARDED_DETECTION_EXPORT,
     GLOBAL_DETECTION_EXPORT,
+    GLOBAL_DETECTION_RESULT,
     OSM_CONTEXT,
     OSM_GEOPACKAGE,
     OSM_IMPORTS,
@@ -239,6 +240,11 @@ class ProjectController(QObject):
                 == (MASKED_DESCRIPTOR.algorithm.id, MASKED_DESCRIPTOR.algorithm.version)
                 else provenance["algorithm"]
             )
+            if (provenance["algorithm"], provenance["algorithm_version"]) == (
+                GLOBAL_DETECTION_RESULT.algorithm.id,
+                GLOBAL_DETECTION_RESULT.algorithm.version,
+            ):
+                label = "canny_global"
             layers.append(self._display(self.window.text[label], info))
             rasters.append(
                 RasterLayer(
@@ -983,6 +989,17 @@ class ProjectController(QObject):
 
     def _configured_job(self, source_id: str, *, detached=False) -> Job:
         algorithm = self.window.algorithm.currentData()
+        if algorithm == "canny_global":
+            if self.snapshot["schema_version"] != GLOBAL_SCHEMA:
+                raise ValueError(self.window.text["global_project_required"])
+            return Job(
+                uuid4(),
+                ProjectRef(UUID(self.snapshot["project_id"])),
+                GLOBAL_DETECTION_RESULT.algorithm,
+                {"source": SourceAssetRef(UUID(source_id))},
+                self._global_parameters(source_id),
+                "standard",
+            )
         guarded = algorithm == "canny_guarded"
         if guarded:
             if not detached and self.snapshot["schema_version"] not in (
@@ -1308,6 +1325,15 @@ class ProjectController(QObject):
     def export_global_detection(self, destination):
         self._require_idle_project()
         source_id = self.window.dem.currentData()
+        self._run_exchange(
+            GLOBAL_DETECTION_EXPORT.algorithm,
+            self._global_parameters(source_id),
+            destination,
+            None,
+            inputs={"source": SourceAssetRef(UUID(source_id))},
+        )
+
+    def _global_parameters(self, source_id):
         asset = next(
             (
                 entry
@@ -1327,27 +1353,21 @@ class ProjectController(QObject):
         if not 0 < max_step < math.inf:
             raise ValueError(self.window.text["global_projected_required"])
         length = self.window.hough_length.value() or 20.0
-        self._run_exchange(
-            GLOBAL_DETECTION_EXPORT.algorithm,
-            {
-                "canny": {"sigma": 1.0, "low": 20.0, "high": 80.0},
-                "hough": {
-                    "angle_count": 180,
-                    "rho_step": 1.0,
-                    "min_votes": 20,
-                    "max_peaks": 256,
-                    "max_votes": 2_000_000_000,
-                    "max_support_work": 200_000_000,
-                    "max_segments": 4096,
-                    "max_step_m": max_step,
-                    "min_length_m": length,
-                    "duplicate_tolerance_m": max_step / 2,
-                },
+        return {
+            "canny": {"sigma": 1.0, "low": 20.0, "high": 80.0},
+            "hough": {
+                "angle_count": 180,
+                "rho_step": 1.0,
+                "min_votes": 20,
+                "max_peaks": 256,
+                "max_votes": 2_000_000_000,
+                "max_support_work": 200_000_000,
+                "max_segments": 4096,
+                "max_step_m": max_step,
+                "min_length_m": length,
+                "duplicate_tolerance_m": max_step / 2,
             },
-            destination,
-            None,
-            inputs={"source": SourceAssetRef(UUID(source_id))},
-        )
+        }
 
     def _upgrade_dialog(self):
         path = QFileDialog.getExistingDirectory(
