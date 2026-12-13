@@ -61,6 +61,42 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+TUNING_PREVIEW = AlgorithmDescriptor(
+    AlgorithmRef("dem_tuning_preview", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"tuning_preview"}),
+    {"band": Parameter(ParameterType.INTEGER, default=1)},
+    supports_progress=True,
+    supports_cancellation=True,
+)
+REVIEW_ADVICE = AlgorithmDescriptor(
+    AlgorithmRef("review_candidate_advice", "1.0.0"),
+    frozenset(),
+    frozenset({"review_advice"}),
+    {
+        "result_id": Parameter(ParameterType.STRING),
+        "distance_m": Parameter(ParameterType.NUMBER),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
+SCIENTIFIC_REPORT = AlgorithmDescriptor(
+    AlgorithmRef("export_scientific_report", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"scientific_report"}),
+    {"language": Parameter(ParameterType.STRING, default="ru")},
+    supports_progress=True,
+    supports_cancellation=True,
+)
+SCIENTIFIC_REPORT_PDF = AlgorithmDescriptor(
+    AlgorithmRef("export_scientific_report_pdf", "1.0.0"),
+    SCIENTIFIC_REPORT.input_names,
+    SCIENTIFIC_REPORT.output_kinds,
+    SCIENTIFIC_REPORT.parameters,
+    supports_progress=True,
+    supports_cancellation=True,
+)
+SCIENTIFIC_REPORTS = (SCIENTIFIC_REPORT, SCIENTIFIC_REPORT_PDF)
 STANDARD_ENSEMBLE = AlgorithmDescriptor(
     AlgorithmRef("standard_ensemble_export", "1.0.0"),
     frozenset({"source"}),
@@ -169,6 +205,9 @@ EXCHANGES = {
     **{key: descriptor for key, (descriptor, _) in CLASSICAL_MODELS.items()},
     STANDARD_ENSEMBLE.algorithm.id: STANDARD_ENSEMBLE,
     **{entry.algorithm.id: entry for entry in CONSENSUS},
+    **{entry.algorithm.id: entry for entry in SCIENTIFIC_REPORTS},
     **{entry.algorithm.id: entry for entry in OSM_IMPORTS},
     OSM_ONLINE.algorithm.id: OSM_ONLINE,
+    TUNING_PREVIEW.algorithm.id: TUNING_PREVIEW,
+    REVIEW_ADVICE.algorithm.id: REVIEW_ADVICE,
 }
