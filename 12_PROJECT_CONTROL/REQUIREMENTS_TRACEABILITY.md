@@ -27,7 +27,7 @@ Implementation/test evidence заполняются только по факти
 | PRE-001 | DEM_PROCESSING | preprocessing | P0 | analytic surface fixtures |
 | PRE-002 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
 | PRE-003 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
-| DET-001 | DETECTION_ENGINE | detection.canny/log | P0 | synthetic edge/step/impulse |
+| DET-001 | DETECTION_ENGINE | detection.canny/log | P0 | bounded Desktop window on a large DEM through Worker and project reopen; inter-window equivalence and regional acceptance pending |
 | DET-002 | DETECTION_ENGINE | detection.canny/log | P0 | synthetic edge/step/impulse |
 | DET-003 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures |
 | DET-004 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures |
