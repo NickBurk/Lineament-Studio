@@ -5,7 +5,7 @@ from .ranking import VERSION as RANK_VERSION
 from .ranking import geometric_ranks
 from .structure import VERSION as STRUCTURE_VERSION
 from .structure import axial_rose, metrics
-from .user_ranking import apply_profile, load_profile
+from .user_ranking import apply_profile, load_profile, profile_record
 
 
 def export_project_statistics(root, source_id, destination, *, user_profile=None):
@@ -93,7 +93,7 @@ def export_project_statistics(root, source_id, destination, *, user_profile=None
         "rose": asdict(rose),
     }
     if profile is not None:
-        snapshot = {**asdict(profile), "id": str(profile.id), "schema_version": 1}
+        snapshot = profile_record(profile)
         report["user_rank_profile"] = snapshot
         report["user_rank_profile_checksum"] = (
             "sha256:" + sha256(encode(snapshot)).hexdigest()
