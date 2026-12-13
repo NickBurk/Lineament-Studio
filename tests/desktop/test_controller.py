@@ -514,3 +514,182 @@ def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome):
         }
     finally:
         project.close()
+
+
+@pytest.mark.parametrize("factor", [1, 2])
+def test_desktop_subset_detection_on_a_dem_larger_than_worker_window(
+    tmp_path, monkeypatch, factor
+):
+    from PySide6.QtWidgets import QDialog, QSpinBox
+
+    from lineament_core.infrastructure.gis.vector import read_candidate_lines
+
+    app = QApplication.instance() or QApplication([])
+    dem = tmp_path / "большой рельеф.tif"
+    width, height = 1200, 900
+    transform = Affine(2, 0, 500000, 0, -2, 5500000)
+    with rasterio.open(
+        dem,
+        "w",
+        driver="GTiff",
+        width=width,
+        height=height,
+        count=1,
+        dtype="uint8",
+        crs="EPSG:32633",
+        transform=transform,
+    ) as layer:
+        pixels = np.zeros((height, width), dtype="uint8")
+        pixels[:, 680:] = 200
+        layer.write(pixels, 1)
+        layer.set_band_unit(1, "m")
+    root = tmp_path / "project"
+    view = ProjectWindow("en")
+    controller = ProjectController(view)
+    expected = [value // factor for value in (640, 200, 80, 64)]
+    try:
+        controller.new_project(root)
+        _until(lambda: not view._busy)
+        controller.import_dem(dem, "copy")
+        _until(lambda: not view._busy)
+        assert not view.actions["detection_window"].isEnabled()
+        view.algorithm.setCurrentIndex(view.algorithm.findData("canny_hough"))
+        assert view.actions["detection_window"].isEnabled()
+        if factor == 1:
+            with pytest.raises(ValueError, match="one million pixels"):
+                controller.run_selected()
+        else:
+            view.scale_factor.setValue(factor)
+        with pytest.raises(ValueError, match="in-bounds"):
+            controller.run_selected(window=[width // factor - 1, 200, 80, 64])
+
+        def pick(dialog):
+            keys = ("column", "row", "width", "height")
+            fields = [dialog.findChild(QSpinBox, f"detection_{key}") for key in keys]
+            for field, value in zip(fields, expected, strict=True):
+                field.setValue(value)
+            assert [field.value() for field in fields] == expected
+            return QDialog.DialogCode.Accepted
+
+        monkeypatch.setattr(QDialog, "exec", pick)
+        view.actions["detection_window"].trigger()
+        _until(lambda: not view._busy)
+        (result,) = controller.snapshot["results"]
+        assert result["provenance"]["parameters"]["window"] == expected
+        crs, segments = read_candidate_lines(root / result["path"])
+        assert rasterio.crs.CRS.from_wkt(crs).to_epsg() == 32633
+        assert segments
+        for line, _, _ in segments:
+            for x, y in line:
+                col, row = (~transform) @ (x, y)
+                assert 640 <= col < 720 and 200 <= row < 264
+        controller.open_project(root)
+        _until(lambda: not view._busy)
+        assert controller.snapshot["results"][0]["id"] == result["id"]
+    finally:
+        _close(view, controller)
+    assert app
+
+
+def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    app = QApplication.instance() or QApplication([])
+    source = tmp_path / "смешанная-маска.tif"
+    image = np.zeros((96, 64), dtype=np.int16)
+    image[:, 32:] = 100
+    image[43:53, 24:40] = -9999
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=64,
+        height=96,
+        count=1,
+        dtype=image.dtype,
+        nodata=-9999,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dataset:
+        dataset.write(image, 1)
+    root = tmp_path / "проект"
+    window = ProjectWindow("en")
+    controller = ProjectController(window)
+    try:
+        controller.new_project(root)
+        _until(lambda: not window._busy)
+        controller.import_dem(source, "copy")
+        _until(lambda: not window._busy)
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_hough"))
+        window.scale_factor.setValue(2)
+        window.hough_length.setValue(40)
+        window.refine_lines.setChecked(True)
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_guarded"))
+        assert (
+            not window.scale_factor.isEnabled() and not window.hough_length.isEnabled()
+        )
+        assert not window.refine_lines.isEnabled()
+        assert not window.actions["detection_window"].isEnabled()
+        with pytest.raises(ValueError, match="Upgrade"):
+            controller.run_selected()
+        before = (root / "project.lspx").read_bytes()
+        detached = tmp_path / "отдельный.geojson"
+        assert window.actions["export_guarded"].isEnabled()
+        controller.export_guarded_detection(detached)
+        _until(lambda: not window._busy)
+        assert detached.read_bytes().count(b"LineString") == 2
+        assert b'"algorithm_version": "1.4.0"' in detached.read_bytes()
+        assert (root / "project.lspx").read_bytes() == before
+        assert controller.snapshot["results"] == []
+        from lineament_core.infrastructure.gis.vector import read_candidate_lines
+
+        assert window.actions["export_global"].isEnabled()
+        native = tmp_path / "вся-цмр.gpkg"
+        controller.export_global_detection(native)
+        _until(lambda: not window._busy)
+        crs, segments = read_candidate_lines(native)
+        assert rasterio.crs.CRS.from_wkt(crs).to_epsg() == 32633
+        assert {geometry[0][0] for geometry, _, _ in segments} == {500063}
+        assert len(segments) >= 2
+        assert (root / "project.lspx").read_bytes() == before
+        assert controller.snapshot["results"] == []
+        monkeypatch.setattr(
+            QFileDialog, "getExistingDirectory", lambda *args: str(root)
+        )
+        monkeypatch.setattr(
+            QMessageBox, "question", lambda *args: QMessageBox.StandardButton.No
+        )
+        window.actions["upgrade"].trigger()
+        assert not window._busy and (root / "project.lspx").read_bytes() == before
+        monkeypatch.setattr(
+            QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes
+        )
+        window.actions["upgrade"].trigger()
+        _until(lambda: not window._busy)
+        assert controller.snapshot["format_version"] == "2.1"
+        assert "Backup saved" in window.statusBar().currentMessage()
+        (backup,) = (root / "cache").glob("migration-*")
+        assert (backup / "project.lspx").read_bytes() == before
+        controller.run_selected()
+        _until(lambda: not window._busy)
+        (saved,) = controller.snapshot["results"]
+        assert saved["provenance"]["algorithm_version"] == "1.4.0"
+        assert saved["provenance"]["output"]["feature_count"] == 2
+        assert window.layers.topLevelItem(1).text(0) == window.text["canny_guarded"]
+        window.layers.setCurrentItem(window.layers.topLevelItem(1))
+        output = tmp_path / "вектор.geojson"
+        controller.export_selected(output)
+        _until(lambda: not window._busy)
+        assert output.read_bytes().count(b"LineString") == 2
+    finally:
+        _close(window, controller)
+    reopened = ProjectWindow("en")
+    second = ProjectController(reopened)
+    try:
+        second.open_project(root)
+        _until(lambda: not reopened._busy)
+        assert second.snapshot["results"] == [saved]
+        assert reopened.layers.topLevelItem(1).text(0) == reopened.text["canny_guarded"]
+    finally:
+        _close(reopened, second)
+    assert app is QApplication.instance()

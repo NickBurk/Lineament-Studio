@@ -9,6 +9,7 @@ from lineament_core.science.detection import (
     DETECTORS,
     DIRECT_METHODS,
     METRIC_HOUGH_DESCRIPTORS,
+    MASKED_DESCRIPTOR,
     POST_DESCRIPTOR,
     SCALE_DESCRIPTOR,
 )
@@ -48,9 +49,18 @@ PARAMETERS = frozenset(("azimuth", "altitude", "z_factor", "vertical_metres_per_
 HISTORICAL_HILLSHADE_VERSIONS = frozenset(("2.0.0", "2.0.1"))
 
 
+def is_masked_detection(record):
+    return (
+        record["algorithm"] == MASKED_DESCRIPTOR.algorithm.id
+        and record["algorithm_version"] == MASKED_DESCRIPTOR.algorithm.version
+    )
+
+
 def is_vector_result(record):
     if type(record["algorithm"]) is not str:
         return False
+    if is_masked_detection(record):
+        return True
     if record["algorithm_version"] == POST_DESCRIPTOR.algorithm.version:
         return record["algorithm"] == POST_DESCRIPTOR.algorithm.id
     if record["algorithm_version"] == SCALE_DESCRIPTOR.algorithm.version:
@@ -164,6 +174,9 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             )
             if has_scale:
                 post_keys.add("scale")
+            has_mask = is_masked_detection(record)
+            if has_mask:
+                post_keys.add("mask")
             detector_key = {
                 "log_hough": "log",
                 **{key: key for key in DIRECT_METHODS},
@@ -283,7 +296,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             validate_scale_version(
                 options.get("scale_factor"), record["algorithm_version"]
             )
-            validate_options(**options)
+            validate_options(**options, mixed_validity=has_mask)
             if detector_key == "log":
                 from lineament_core.science.log import method_evidence
 
@@ -301,6 +314,33 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                 != 0
             ):
                 raise ValueError("Invalid detection window or timestamp")
+            pixel_limit = width * height
+            if has_mask:
+                from lineament_core.science.canny import MASK_POLICY
+
+                mask = params["mask"]
+                radius = math.ceil(3 * params["canny"]["sigma"])
+                guard = radius + params["canny"].get("aperture", 3) // 2
+                keys = {
+                    "valid_sample_count",
+                    "usable_gradient_count",
+                    "gaussian_radius",
+                    "guard_radius",
+                }
+                if (
+                    type(mask) is not dict
+                    or mask.keys() != keys | {"policy"}
+                    or any(type(mask[key]) is not int for key in keys)
+                    or not 1 <= mask["valid_sample_count"] <= pixel_limit
+                    or not 0
+                    <= mask["usable_gradient_count"]
+                    <= mask["valid_sample_count"]
+                    or (mask["gaussian_radius"], mask["guard_radius"])
+                    != (radius, guard)
+                    or mask["policy"] != MASK_POLICY
+                ):
+                    raise ValueError("Invalid detection mask evidence")
+                pixel_limit = mask["usable_gradient_count"]
             evidence = params["thresholds"]
             if params["percentile"]:
                 if (
@@ -318,7 +358,7 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
                     != (params["canny"]["low"], params["canny"]["high"])
                     or not 0 <= evidence["low_threshold"] <= evidence["high_threshold"]
                     or type(evidence["positive_gradient_count"]) is not int
-                    or not 0 <= evidence["positive_gradient_count"] <= width * height
+                    or not 0 <= evidence["positive_gradient_count"] <= pixel_limit
                     or (
                         evidence["low_threshold"] <= 0
                         if evidence["positive_gradient_count"]

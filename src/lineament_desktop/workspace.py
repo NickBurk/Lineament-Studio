@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 
 from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle, JobState
+from lineament_core.science.detection import DETECTORS
 
 _TEXT = {
     "en": {
@@ -55,6 +56,50 @@ _TEXT = {
         "rank_fixed": "Fixed",
         "rank_middle_threshold": "Middle class threshold",
         "rank_high_threshold": "High class threshold",
+        "geology_raster": "Import geological map",
+        "geology_requires_dem": "Open a project with a DEM to align the geological map.",
+        "geology_layer": "Geological map: {name}",
+        "geology_faults": "Reading geological faults",
+        "geology_fault_layer": "Geological faults: {name}",
+        "relink": "Locate / relink DEM",
+        "relink_confirm": "The replacement differs from the original DEM. Create a new source version? Prior results keep their original provenance.\n{path}\n{digest}",
+        "source_missing": "{name} · Missing",
+        "source_unavailable": "{name} · Unavailable",
+        "source_changed": "{name} · Changed checksum",
+        "source_unsupported_sidecars": "{name} · External sidecar",
+        "scientific_report": "Export scientific report",
+        "canny_guarded": "Canny/Hough with NoData mask",
+        "upgrade": "Upgrade project format",
+        "export_guarded": "Export masked Canny/Hough to GeoJSON",
+        "export_global": "Export whole-DEM lineaments",
+        "global_projected_required": "Select a projected DEM for whole-raster detection.",
+        "upgrade_confirm": "Upgrade this project by one format version? A verified catalog and manifest backup will be created before the upgrade.",
+        "guarded_project_required": "Upgrade the project to format 2.1 to save masked Canny/Hough results.",
+        "upgrade_backup": "Project upgraded. Backup saved to {path}",
+        "osm_import": "Import local OSM",
+        "osm_open": "Open OSM context",
+        "osm_online": "Query OSM online",
+        "osm_bounds": "WGS84 bounds: south west north east",
+        "osm_bounds_hint": "Four numbers separated by spaces",
+        "osm_online_consent": "Send the selected bounds and categories to overpass-api.de?",
+        "osm_online_invalid": "Enter four WGS84 bounds spanning up to 0.2° per axis and select categories.",
+        "osm_source": "Original data source",
+        "osm_layer": "GeoPackage layer name",
+        "osm_layer_hint": "Required when the file has multiple spatial layers",
+        "osm_date": "Acquisition date",
+        "osm_roads": "Roads",
+        "osm_railways": "Railways",
+        "osm_waterways": "Waterways",
+        "osm_power": "Power",
+        "osm_buildings": "Buildings",
+        "osm_required": "Enter the source and choose categories.",
+        "forest_train": "Train classical model",
+        "forest_method": "Model",
+        "train_review_forest": "Random Forest",
+        "train_review_extra_trees": "Extra Trees",
+        "train_review_gradient_boost": "Gradient Boosting",
+        "forest_dataset": "Select verified training dataset",
+        "forest_seed": "Random seed",
         "standard_ensemble": "Run standard Ensemble",
         "standard_distance_required": "Enter a positive matching tolerance in metres.",
         "standard_estimate": "24 runs: 8 azimuths and scales 1×/2×/4× at 45°. Source window {width}×{height}. Working budget: {memory} MiB RAM and up to {disk} MiB temporary disk. Duration estimate unavailable.",
@@ -152,7 +197,13 @@ _TEXT = {
         "log_hough": "LoG/Hough candidate lines",
         "lsd": "LSD candidate lines",
         "edlines": "EDLines candidate lines",
-        "detection_limit": "Detection preview requires a DEM of at most one million pixels.",
+        "detection_limit": "Select an in-bounds detection window of at most one million pixels.",
+        "detection_window": "Run detection window",
+        "detection_coordinates": "Pixel coordinates are zero-based at scale {factor}×.",
+        "detection_column": "Starting column",
+        "detection_row": "Starting row",
+        "detection_width": "Width (pixels)",
+        "detection_height": "Height (pixels)",
         "multidirectional_hillshade": "Multidirectional Hillshade",
         "method": "Method",
         "azimuth": "Azimuth",
@@ -194,6 +245,50 @@ _TEXT = {
         "rank_fixed": "Фиксированная",
         "rank_middle_threshold": "Порог среднего класса",
         "rank_high_threshold": "Порог высокого класса",
+        "geology_raster": "Импорт геологической карты",
+        "geology_requires_dem": "Откройте проект с DEM для совмещения геологической карты.",
+        "geology_layer": "Геологическая карта: {name}",
+        "geology_faults": "Чтение геологических разломов",
+        "geology_fault_layer": "Геологические разломы: {name}",
+        "relink": "Найти / перепривязать DEM",
+        "relink_confirm": "Файл отличается от исходного DEM. Создать новую версию источника? Прежние результаты сохранят исходный provenance.\n{path}\n{digest}",
+        "source_missing": "{name} · Файл отсутствует",
+        "source_unavailable": "{name} · Файл недоступен",
+        "source_changed": "{name} · Checksum изменился",
+        "source_unsupported_sidecars": "{name} · Внешний sidecar",
+        "scientific_report": "Экспорт научного отчёта",
+        "canny_guarded": "Canny/Hough с маской NoData",
+        "upgrade": "Обновить формат проекта",
+        "export_guarded": "Экспорт Canny/Hough с маской в GeoJSON",
+        "export_global": "Экспорт линеаментов всей ЦМР",
+        "global_projected_required": "Для полнорастровой детекции выберите ЦМР в проекционной системе координат.",
+        "upgrade_confirm": "Обновить формат этого проекта на одну версию? Перед обновлением будет создана проверенная резервная копия каталога и манифеста.",
+        "guarded_project_required": "Обновите проект до формата 2.1, чтобы сохранять результаты Canny/Hough с маской.",
+        "upgrade_backup": "Формат проекта обновлён. Резервная копия в {path}",
+        "osm_import": "Импорт локальных данных OSM",
+        "osm_open": "Открыть слой OSM",
+        "osm_online": "Запросить OSM онлайн",
+        "osm_bounds": "Границы WGS84: юг запад север восток",
+        "osm_bounds_hint": "Четыре числа через пробел",
+        "osm_online_consent": "Отправить выбранные границы и категории на overpass-api.de?",
+        "osm_online_invalid": "Укажите четыре границы WGS84 с размером до 0,2° по каждой оси и выберите категории.",
+        "osm_source": "Источник исходных данных",
+        "osm_layer": "Имя слоя GeoPackage",
+        "osm_layer_hint": "Обязательно для файла с несколькими пространственными слоями",
+        "osm_date": "Дата получения",
+        "osm_roads": "Дороги",
+        "osm_railways": "Железные дороги",
+        "osm_waterways": "Водотоки",
+        "osm_power": "Электросети",
+        "osm_buildings": "Здания",
+        "osm_required": "Укажите источник и выберите категории.",
+        "forest_train": "Обучить классическую модель",
+        "forest_method": "Модель",
+        "train_review_forest": "Случайный лес",
+        "train_review_extra_trees": "Extra Trees",
+        "train_review_gradient_boost": "Градиентный бустинг",
+        "forest_dataset": "Выберите проверенный обучающий архив",
+        "forest_seed": "Начальное число генератора",
         "standard_ensemble": "Запустить стандартный Ensemble",
         "standard_distance_required": "Укажите положительный допуск сопоставления в метрах.",
         "standard_estimate": "24 прогона: 8 азимутов и масштабы 1×/2×/4× при 45°. Окно {width}×{height}. Рабочий бюджет: {memory} МиБ памяти и до {disk} МиБ временного диска. Оценка времени пока недоступна.",
@@ -291,7 +386,13 @@ _TEXT = {
         "support_full": "Включить направленную и морфометрическую поддержку",
         "support_required": "Укажите положительные сигму и отсечку поддержки в метрах.",
         "ensemble_distance": "Дистанция сопоставления ансамбля (м)",
-        "detection_limit": "Для выделения линий нужна ЦМР размером до миллиона пикселей.",
+        "detection_limit": "Выберите окно до миллиона пикселей внутри растра.",
+        "detection_window": "Детекция в окне",
+        "detection_coordinates": "Координаты пикселей с нуля на масштабе {factor}×.",
+        "detection_column": "Начальный столбец",
+        "detection_row": "Начальная строка",
+        "detection_width": "Ширина (пиксели)",
+        "detection_height": "Высота (пиксели)",
         "multidirectional_hillshade": "Многонаправленная отмывка",
         "method": "Метод",
         "azimuth": "Азимут",
@@ -331,9 +432,15 @@ class ProjectWindow(QMainWindow):
 
     new_requested = Signal()
     open_requested = Signal()
+    upgrade_requested = Signal()
+    export_guarded_requested = Signal()
+    export_global_requested = Signal()
     import_requested = Signal()
+    geology_raster_requested = Signal()
+    relink_requested = Signal()
     cancel_requested = Signal()
     run_requested = Signal()
+    detection_window_requested = Signal()
     batch_requested = Signal()
     export_requested = Signal()
     ensemble_requested = Signal()
@@ -346,13 +453,21 @@ class ProjectWindow(QMainWindow):
     rank_profile_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    report_requested = Signal()
+    osm_import_requested = Signal()
+    osm_open_requested = Signal()
+    osm_online_requested = Signal()
+    forest_requested = Signal()
     consensus_requested = Signal()
 
     def __init__(self, language: str = "ru") -> None:
         super().__init__()
+        self.language = language
         self.text = _TEXT[language]
         self.project: ProjectRef | None = None
         self._controller_ready = False
+        self.relink_available = False
+        self.source_available = True
         self._busy = False
         self.vector_selected = False
         self.ensemble_available = False
@@ -367,7 +482,13 @@ class ProjectWindow(QMainWindow):
         for key, signal in (
             ("new", self.new_requested),
             ("open", self.open_requested),
+            ("upgrade", self.upgrade_requested),
             ("import", self.import_requested),
+            ("detection_window", self.detection_window_requested),
+            ("geology_raster", self.geology_raster_requested),
+            ("relink", self.relink_requested),
+            ("export_guarded", self.export_guarded_requested),
+            ("export_global", self.export_global_requested),
             ("export", self.export_requested),
             ("ensemble", self.ensemble_requested),
             ("standard_ensemble", self.standard_ensemble_requested),
@@ -379,6 +500,11 @@ class ProjectWindow(QMainWindow):
             ("rank_profile_editor", self.rank_profile_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("scientific_report", self.report_requested),
+            ("osm_import", self.osm_import_requested),
+            ("osm_open", self.osm_open_requested),
+            ("osm_online", self.osm_online_requested),
+            ("forest_train", self.forest_requested),
             ("consensus_preview", self.consensus_requested),
         ):
             action = QAction(self.text[key], self)
@@ -411,6 +537,7 @@ class ProjectWindow(QMainWindow):
         self.algorithm.addItem(self.text["tpi"], "tpi")
         self.algorithm.addItem(self.text["local_relief"], "local_relief")
         self.algorithm.addItem(self.text["canny_hough"], "canny_hough")
+        self.algorithm.addItem(self.text["canny_guarded"], "canny_guarded")
         self.algorithm.addItem(self.text["log_hough"], "log_hough")
         self.algorithm.addItem(self.text["lsd"], "lsd")
         self.algorithm.addItem(self.text["edlines"], "edlines")
@@ -541,23 +668,23 @@ class ProjectWindow(QMainWindow):
             control.setEnabled(not derivative)
         self.azimuth.setEnabled(self.algorithm.currentData() == "hillshade")
         self.vertical_unit.setEnabled(derivative)
-        detection = self.algorithm.currentData() in {
-            "canny_hough",
-            "log_hough",
-            "lsd",
-            "edlines",
-        }
+        detection = (
+            self.algorithm.currentData() in DETECTORS
+            or self.algorithm.currentData() == "canny_guarded"
+        )
         self.hough_length.setEnabled(
             self.algorithm.currentData() in {"canny_hough", "log_hough"}
         )
         self.tile.setEnabled(not detection)
         self.vertical_factor.setEnabled(not detection)
+        self._update_actions()
         if detection:
             self.altitude.setEnabled(False)
             self.z_factor.setEnabled(False)
         use_tpi = self.algorithm.currentData() in {"tpi", "local_relief"}
         self.tpi_radius.setEnabled(use_tpi)
         self.tile.setValue(256 if use_tpi else 1024 if derivative else 512)
+        self._update_actions()
 
     def _job_message(self, message, batch):
         if batch is not None:
@@ -650,8 +777,22 @@ class ProjectWindow(QMainWindow):
         ready = self._controller_ready and not self._busy
         self.actions["new"].setEnabled(ready)
         self.actions["open"].setEnabled(ready)
+        self.actions["upgrade"].setEnabled(ready)
         self.actions["import"].setEnabled(ready and self.project is not None)
+        self.actions["geology_raster"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
+        self.actions["relink"].setEnabled(ready and self.relink_available)
         self.actions["export"].setEnabled(ready and self.vector_selected)
+        self.actions["export_global"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
+        self.actions["export_guarded"].setEnabled(
+            ready
+            and self.project is not None
+            and self.dem.count() > 0
+            and self.algorithm.currentData() == "canny_guarded"
+        )
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
         self.actions["support"].setEnabled(ready and self.ensemble_available)
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
@@ -664,6 +805,12 @@ class ProjectWindow(QMainWindow):
         self.actions["rank_profile_editor"].setEnabled(ready)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["scientific_report"].setEnabled(ready and self.ensemble_available)
+        for action in ("osm_import", "osm_open", "osm_online"):
+            self.actions[action].setEnabled(
+                ready and self.project is not None and self.dem.count() > 0
+            )
+        self.actions["forest_train"].setEnabled(ready and self.project is not None)
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
@@ -674,8 +821,18 @@ class ProjectWindow(QMainWindow):
         self.actions["standard_ensemble"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
         )
+        self.actions["detection_window"].setEnabled(
+            ready
+            and self.project is not None
+            and self.dem.count() > 0
+            and self.source_available
+            and self.algorithm.currentData() in DETECTORS
+        )
         self.actions["run"].setEnabled(
-            ready and self.project is not None and self.dem.count() > 0
+            ready
+            and self.project is not None
+            and self.dem.count() > 0
+            and self.source_available
         )
         self.actions["batch"].setEnabled(
             ready and self.project is not None and self.dem.count() > 1
