@@ -34,7 +34,8 @@ jobs:
           $msi = Join-Path $env:RUNNER_TEMP 'qgis-ltr.msi'
           $url = 'https://qgis.org/downloads/QGIS-OSGeo4W-3.44.15-2.msi'
           $expected = '81F7933BDA110FA683A5F8F8129BC9B2AD2B814E65E99916C0D657AF9518399C'
-          Invoke-WebRequest $url -OutFile $msi -TimeoutSec 300
+          curl.exe --fail --location --retry 2 --retry-all-errors --retry-max-time 420 --max-time 240 --output $msi $url
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne $expected) {
             throw 'QGIS installer checksum differed from the pinned WinGet manifest'
           }
