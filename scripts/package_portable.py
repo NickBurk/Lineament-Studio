@@ -9,6 +9,7 @@ import stat
 import struct
 from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory
+from urllib.parse import quote
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 _BUILD_DIR = "LineamentStudio"
@@ -96,7 +97,15 @@ def _json(value):
     )
 
 
-def _bom(inventory, commit, version):
+def _native_file(relative):
+    path = PureWindowsPath(relative)
+    return (
+        path.suffix.casefold() in {".dll", ".exe", ".pyd"}
+        or path.name.casefold() == "proj.db"
+    )
+
+
+def _bom(inventory, commit, version, native_digests, native_versions):
     components = []
     seen = set()
     for item in inventory:
@@ -123,6 +132,25 @@ def _bom(inventory, commit, version):
         components.append(component)
     if not _REQUIRED <= seen:
         raise ValueError("Runtime inventory lacks required distributions")
+    if native_versions is not None and (
+        not isinstance(native_versions, dict)
+        or set(native_versions) != set(native_digests)
+        or any(type(value) is not str for value in native_versions.values())
+    ):
+        raise ValueError(
+            "Windows version inventory does not match packaged native files"
+        )
+    for relative, digest in sorted(native_digests.items()):
+        component = {
+            "type": "file",
+            "name": relative,
+            "bom-ref": f"bundle-file:{quote(relative)}",
+            "hashes": [{"alg": "SHA-256", "content": digest}],
+        }
+        file_version = (native_versions or {}).get(relative, "").strip()
+        if file_version:
+            component["version"] = file_version
+        components.append(component)
     return {
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",
@@ -136,14 +164,19 @@ def _bom(inventory, commit, version):
             },
             "properties": [
                 {"name": "lineament:commit", "value": commit},
-                {"name": "lineament:scope", "value": "declared-python-distributions"},
+                {
+                    "name": "lineament:scope",
+                    "value": "declared-python-distributions-and-packaged-native-files",
+                },
             ],
         },
         "components": sorted(components, key=lambda row: row["name"]),
     }
 
 
-def create_portable(bundle, destination, *, inventory, lockfile, commit, version):
+def create_portable(
+    bundle, destination, *, inventory, lockfile, commit, version, native_versions=None
+):
     if not re.fullmatch(r"[a-f0-9]{40}", commit) or not re.fullmatch(
         r"[0-9]+\.[0-9]+\.[0-9]+", version
     ):
@@ -164,7 +197,6 @@ def create_portable(bundle, destination, *, inventory, lockfile, commit, version
     executable = bundle / "LineamentStudio.exe"
     if executable not in paths or not _windows_x64(executable):
         raise ValueError("Portable build requires a Windows x64 LineamentStudio.exe")
-    bom = _bom(inventory, commit, version)
     with Path(lockfile).open("rb") as stream:
         lock_digest = hashlib.file_digest(stream, "sha256").hexdigest()
     name = f"LineamentStudio-Windows-x64-development-{commit[:12]}.zip"
@@ -185,6 +217,17 @@ def create_portable(bundle, destination, *, inventory, lockfile, commit, version
                         entry.write(part)
                         digest.update(part)
                 sums[relative] = digest.hexdigest()
+            bom = _bom(
+                inventory,
+                commit,
+                version,
+                {
+                    relative: digest
+                    for relative, digest in sums.items()
+                    if _native_file(relative)
+                },
+                native_versions,
+            )
             metadata = {
                 "BUILD.json": _json(
                     {
@@ -241,8 +284,14 @@ def main():
     parser.add_argument("--lockfile", type=Path, required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--version", required=True)
+    parser.add_argument("--native-versions", type=Path)
     args = parser.parse_args()
     inventory = json.loads(args.licenses.read_text(encoding="utf-8-sig"))
+    native_versions = (
+        json.loads(args.native_versions.read_text(encoding="utf-8-sig"))
+        if args.native_versions is not None
+        else None
+    )
     print(
         create_portable(
             args.bundle,
@@ -251,6 +300,7 @@ def main():
             lockfile=args.lockfile,
             commit=args.commit,
             version=args.version,
+            native_versions=native_versions,
         )
     )
 

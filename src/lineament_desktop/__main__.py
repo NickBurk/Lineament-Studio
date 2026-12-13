@@ -10,12 +10,19 @@ def main(argv=None):
     if arguments and arguments[0] == "--worker":
         from lineament_core.worker import main as worker_main
 
+        from .report_pdf import write_pdf
+
         previous = sys.argv
         try:
             sys.argv = [previous[0], *arguments[1:]]
-            return int(worker_main())
+            return int(worker_main(pdf_writer=write_pdf))
         finally:
             sys.argv = previous
+
+    if arguments and arguments[0] == "--qgis-process":
+        from lineament_core.qgis_bridge import main as qgis_main
+
+        return int(qgis_main(arguments[1:]))
 
     if arguments and arguments[0] == "--smoke-desktop":
         from ._smoke import main as smoke_main
@@ -38,7 +45,7 @@ def main(argv=None):
     worker_command = (
         (sys.executable, "--worker")
         if getattr(sys, "frozen", False)
-        else (sys.executable, "-m", "lineament_core.worker")
+        else (sys.executable, "-m", "lineament_desktop", "--worker")
     )
     controller = ProjectController(window, worker_command=worker_command)
     if options.project is not None:

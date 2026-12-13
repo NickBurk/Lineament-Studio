@@ -12,7 +12,7 @@ _FIELDS = ("length_m", "grid_bearing_deg")
 _LINE = struct.Struct("<BII4d")
 
 
-def write_candidate_lines(destination, crs_wkt, segments):
+def write_candidate_lines(destination, crs_wkt, segments, *, dataset_metadata=None):
     """Create a standalone GeoPackage without replacing an existing file."""
     import numpy as np
     from pyogrio.raw import write
@@ -51,6 +51,7 @@ def write_candidate_lines(destination, crs_wkt, segments):
             driver="GPKG",
             geometry_type="LineString",
             crs=crs_wkt,
+            dataset_metadata=dataset_metadata,
         )
         os.link(staged, destination)
 

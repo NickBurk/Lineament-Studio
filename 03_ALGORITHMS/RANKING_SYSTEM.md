@@ -69,6 +69,12 @@ No rule automatically creates a Geological Order. Check equal values,
 singletons, version and schema errors, score thresholds and fixed
 normalization across cohorts.
 
+The Desktop **Edit ranking profile** action creates a new UUID at revision 1
+or loads an existing profile and saves a new revision with the same UUID.
+The editor exposes all supported geometry features, direction, weight,
+normalization and the two class thresholds. Save each revision to a new
+file. Existing files are preserved.
+
 Choose **Export with ranking profile** in Desktop and open a UTF-8 JSON
 document such as the following. Duplicate and unknown fields are rejected.
 For cohort midranks, set `normalization` to `cohort` and omit `bounds`.

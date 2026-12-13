@@ -1,9 +1,11 @@
 """Versioned user ranking profiles over measured geometry."""
 
 import json
-from dataclasses import dataclass
+import os
+from dataclasses import asdict, dataclass
 from fractions import Fraction
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import UUID
 
 from lineament_core.domain import require_id, require_label
@@ -118,6 +120,25 @@ def load_profile(path: Path) -> UserRankProfile:
         return UserRankProfile(**data)
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
         raise ValueError("Invalid user-defined ranking profile") from error
+
+
+def profile_record(profile: UserRankProfile) -> dict:
+    return {**asdict(profile), "id": str(profile.id), "schema_version": 1}
+
+
+def save_profile(path: Path, profile: UserRankProfile) -> None:
+    """Write a new immutable profile revision in the existing JSON format."""
+    raw = json.dumps(profile_record(profile), ensure_ascii=False, allow_nan=False)
+    if len(raw.encode("utf-8")) > _MAX_PROFILE_BYTES:
+        raise ValueError("Ranking profile exceeds 16 KiB")
+    destination = Path(path)
+    with TemporaryDirectory(dir=destination.parent) as temp:
+        prepared = Path(temp) / "rank.json"
+        with prepared.open("x", encoding="utf-8") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(prepared, destination)
 
 
 def apply_profile(lines, profile):

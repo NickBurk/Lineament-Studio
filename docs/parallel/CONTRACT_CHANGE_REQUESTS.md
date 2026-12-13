@@ -69,3 +69,130 @@ Comparison reports status agreement separately from geometry; consensus
 requires explicit confirmed decisions and a separate derived set. Geological
 Order and class dictionary choices remain under their existing requirements
 and OQ-35. Detached exports do not authorize a new Project format.
+
+## CCR-010 — guarded Canny/Hough and project compatibility
+
+Status: AUTHORIZED by CHAT01, 2026-12-11. Requirements: DET-001, PROJ-002,
+PROJ-007. This decision covers bounded mixed-NoData Canny/Hough 1.4.0.
+Independent contract review, historical reader evidence and implementation
+gates remain required.
+
+A predecessor with Core source identical to
+`8b4a86d63e5307444b9c512109c32e980211d21d` accepted `Project.open` on a
+committed Manifest 2.0 / SQLite 3 project with a synthetic 1.4.0 result.
+Its snapshot rejected the result, but the same reader successfully changed
+`default_profiles` through `Project.save`. The unmodified storage version
+therefore fails the gate before semantic writes. A PREPARED fixture at the
+same version was rejected during recovery. Use Manifest 2.1 / SQLite 4;
+the catalog layout can stay the same because 4 is also a reader gate.
+
+- Read existing 1.1/2 and 2.0/3 projects without migration. Keep their
+  historical algorithms, result metadata, recovery and writes. Existing
+  create defaults to 2.0/3. Upgrade by explicit confirmation. Keep the
+  existing 1.1/2 to 2.0/3 step, then use a second explicitly confirmed
+  2.0/3 to 2.1/4 step when needed. This retains the supported legacy
+  migration path and keeps the new compatibility gate opt-in.
+- Reuse the CCR-006 lock, catalog integrity and backup checksum, prepared
+  migration intent, schema-first commit and atomic manifest replacement.
+  The backup holds the exact original manifest and SQLite catalog.
+  Check referenced artifact integrity before upgrading; leave input and
+  output assets in place. Resume explicit migration from the same
+  immutable backup. Allow explicit abort only before the catalog gate.
+- 1.4.0 publication, readback and recovery require the exact 2.1/4 pair.
+  Earlier algorithms remain available there. Reject unknown or mixed
+  pairs and new provenance in older formats. Prove real historical
+  readers reject before publication recovery and semantic writes after
+  the new gate, including catalog-first interruption. Check backup,
+  manifest, catalog, pending state and result hashes. Opening alone
+  never migrates. No downgrade or implicit result omission.
+- Register `canny_hough` 1.4.0 with the existing job fields in Wire 1.0.
+  Infer the mask profile from the algorithm version. Use native-pixel
+  Hough and absolute or percentile thresholds. Existing 1.1.0 metric
+  length, 1.2.0 postprocessing and 1.3.0 scaling stay separate. Reject
+  combined options in 1.4.0 until separately validated.
+- Keep vector provenance schema 2. Require the exact 1.4.0
+  `parameters.mask` keys `valid_sample_count`, `usable_gradient_count`,
+  `gaussian_radius`, `guard_radius` and `policy` (`square-guard-supercover`).
+  Require integer counts, at least one valid cell, the usable count no
+  larger than the valid count and the valid count within the window.
+  Recompute radii from job parameters and bound the positive percentile
+  count by the usable count. Preserve existing source, dependency and
+  output checks. Earlier versions reject the new field.
+- Desktop exposes the profile and a separate explicit upgrade with a
+  backup path. Detached export may use the same guarded kernel against
+  a verified source snapshot without changing the project's format or
+  catalog. Keep native projected geometry and reproject only for RFC
+  7946 export. QGIS activation uses its existing external-project
+  adapter and the same compatibility gate when it publishes a result.
+
+Ubuntu/Windows acceptance covers old-format open and historical results,
+migration faults and resume, tampered backup, 1.4.0 job and recovery,
+invalid combinations, NoData payload invariance, no false mask edges,
+cancellation before commit, and Desktop reopen and export. Verify old
+executable source/SHA independently and retain the Windows frozen evidence.
+
+Linux historical-reader experiment used unmodified source from
+`7f926ffe4cdb2292fb80d7ce79418f1f5c6e5dff` and
+`8b4a86d63e5307444b9c512109c32e980211d21d`. Both refused ordinary open
+and semantic writes in committed 2.1/4, after catalog-first interruption,
+and with a PREPARED 1.4.0 publication. The 2.0/3 reader also refused
+its explicit resume and abort commands. All eight file hashes in each
+fixture were unchanged after every attempt. The current reader resumed the
+catalog-first state and recovered the PREPARED result. Historical frozen
+Windows executables remain separate evidence.
+
+The separate `guarded_canny_geojson` 1.0.0 exchange uses the same input fields,
+source version binding, and 1.4.0 calculation. The Worker publishes one
+`detection_geojson` to an external new destination under the existing
+commit/cancel lifecycle. The GeoJSON records the source asset/version and
+checksum. An existing project can run this exchange without migration or
+adding a result to its catalog. Select the source under the project lock
+from a clean read-only catalog. Reject pending publication, migration intent,
+inconsistent versions and live SQLite sidecars before any recovery or write.
+Recheck the bound asset/version/checksum before copying the source.
+
+## CCR-011 — detached full-raster vector extraction
+
+Status: PROPOSED for independent review. Requirements: DET-001, DATA-007,
+PROJ-008. The first production entry point delegates the independently
+reviewed full-raster algorithm to the existing Worker exchange path.
+`global_canny_geopackage` 1.0.0 is a versioned application operation on
+the existing protocol. The output is a detached GeoPackage.
+
+- Existing JSONL 1.0 Job uses one source asset, band and explicit Canny
+  and Hough parameters. Only the approved metrics, grid votes and budget
+  parameters are accepted. Default core tile is 512 with 512 MiB internal
+  budget. Validate types, domains and limits before invoking the detector.
+- Select the source asset ID, source version and checksum under the project
+  lock using the existing immutable detached read introduced for CCR-010.
+  Before reading the DEM, refuse pending publication, migration intent,
+  live SQLite companions and inconsistent manifest/catalog versions. No
+  recovery, migration, checkpoint or writes in this path. Recheck the
+  bound source under the lock before taking the private DEM snapshot.
+  Tests verify manifest, catalog, pending state and artifact hashes are
+  unchanged for admitted clean projects and refused incomplete states.
+- Use the selected source's checksum and version to bind the verified
+  snapshot. Emit progress and cooperative cancellation, then one
+  `global_detection_geopackage` artifact at the existing commit boundary.
+  Select a new external .gpkg destination. Persist native projected
+  geometry and existing scientific provenance plus the source asset ID
+  and source version ID in the GeoPackage metadata.
+- Desktop exposes the exchange as whole-DEM vector export. Keep the
+  bounded 1.0–1.4 profiles and their actions intact. All supported project
+  formats can export without upgrades, project writes or catalog entries.
+  An older Worker safely rejects the unknown operation; previous Jobs use
+  their existing semantics. Persisting a global result as a project
+  artifact is outside this change and requires separate compatibility
+  evidence before activation.
+- Acceptance covers real mixed DEM transform and native geometry, alias
+  and depth limits for options, missing and changed sources, cancellation
+  and no partial output, whole-project bytes unchanged, native output
+  reopen, and Ubuntu/Windows/frozen evidence.
+
+The Desktop command uses absolute Canny thresholds 20/80 and a one-degree
+normal step. The default 20 m minimum length is overridden by the existing
+visible length setting. The maximum link step is two source-cell diagonals
+in physical units, computed from the affine and source CRS. Use a new
+GeoPackage in a writable external directory with room for temporary grids.
+The operation returns an explicit resource error if the documented
+budgets are exceeded.
