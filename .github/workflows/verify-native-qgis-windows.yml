@@ -1,0 +1,70 @@
+name: Native Windows QGIS LTR acceptance
+
+on:
+  push:
+    branches: ['feature/verify-native-qgis-windows']
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      UV_PYTHON: '3.11.18'
+      UV_MANAGED_PYTHON: 'true'
+      PYTHONPATH: src
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49130297497
+          name: LineamentStudio-Windows-x64-development-a0b2b2609dad015038c675c85497d5773a439a2d
+          path: ${{ runner.temp }}/lineament-runtime
+      - name: Install exact QGIS LTR from published MSI
+        shell: pwsh
+        run: |
+          $msi = Join-Path $env:RUNNER_TEMP 'qgis-ltr.msi'
+          $url = 'https://qgis.org/downloads/QGIS-OSGeo4W-3.44.15-2.msi'
+          $expected = '81F7933BDA110FA683A5F8F8129BC9B2AD2B814E65E99916C0D657AF9518399C'
+          Invoke-WebRequest $url -OutFile $msi -TimeoutSec 300
+          if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne $expected) {
+            throw 'QGIS installer checksum differed from the pinned WinGet manifest'
+          }
+          $log = Join-Path $env:RUNNER_TEMP 'qgis-install.log'
+          $proc = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$log`"" -Wait -PassThru
+          if ($proc.ExitCode -notin @(0, 3010)) { throw "QGIS installer exit $($proc.ExitCode)" }
+      - name: Exercise packaged provider in native Windows QGIS
+        shell: pwsh
+        run: |
+          $install = @(Get-ChildItem $env:ProgramFiles -Directory -Filter 'QGIS 3.44.15*')
+          if ($install.Count -ne 1) { throw 'Expected one pinned QGIS installation' }
+          $bin = Join-Path $install[0].FullName 'bin'
+          $process = @(Get-ChildItem $bin -File -Filter 'qgis_process*.bat')
+          $python = @(Get-ChildItem $bin -File -Filter 'python-qgis*.bat')
+          $prefix = @(Get-ChildItem (Join-Path $install[0].FullName 'apps') -Directory -Filter 'qgis*')
+          $standalone = @(Get-ChildItem "$env:RUNNER_TEMP/lineament-runtime" -Filter LineamentStudio.exe -Recurse)
+          if ($process.Count -ne 1 -or $python.Count -ne 1 -or $prefix.Count -ne 1 -or $standalone.Count -ne 1) {
+            throw 'Could not identify unique native QGIS launchers and standalone runtime'
+          }
+          python -m pip install uv==0.13.9
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv sync --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run --locked python scripts/smoke_qgis_adapter.py --runtime $standalone[0].FullName --qgis-process $process[0].FullName --qgis-python $python[0].FullName --qgis-prefix $prefix[0].FullName 2>&1 |
+            Tee-Object -FilePath native-qgis-windows.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-qgis-windows-evidence
+          path: |
+            native-qgis-windows.txt
+            ${{ runner.temp }}/qgis-install.log
