@@ -481,3 +481,23 @@ def test_cataloged_global_result_requires_explicit_upgrade_and_reopens(
     assert result["job_id"] == str(job.id)
     assert result["provenance"]["algorithm_version"] == "1.5.0"
     assert result["provenance"]["output"]["feature_count"] >= 2
+    if not prepared_interruption:
+        record = result["provenance"]
+        mutations = (
+            lambda item: item["parameters"]["edge_grid"].pop("thresholds"),
+            lambda item: item["parameters"].update(edge_count=-1),
+            lambda item: item["dependencies"].update(opencv="invented"),
+            lambda item: item["parameters"]["contributors"][0].update(identity=None),
+            lambda item: item["parameters"]["contributors"][0].update(
+                duplicates=[item["parameters"]["contributors"][0]["identity"]]
+            ),
+        )
+        for alter in mutations:
+            forged = deepcopy(record)
+            alter(forged)
+            with pytest.raises(ProjectError, match="global"):
+                validate_provenance(
+                    forged,
+                    source_id=options["source_id"],
+                    output_checksum=result["checksum"],
+                )
