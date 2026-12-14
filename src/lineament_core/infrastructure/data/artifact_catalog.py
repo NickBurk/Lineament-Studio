@@ -3,7 +3,6 @@
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
-from stat import S_ISREG
 from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4
 
@@ -306,15 +305,23 @@ def select_review_revision(project, artifact_id, revision):
 
 def register_model(project, source, dataset, *, cancelled=lambda: False):
     """Register a validated archive without deserializing its model payload."""
-    from .ml_dataset import MAX_ARCHIVE_BYTES
+    from .ml_dataset import validate_registered_dataset
 
     source, dataset = _source(source), _source(dataset)
     report = validate_model_archive(source, cancelled=cancelled)
-    info = dataset.stat()
-    if not S_ISREG(info.st_mode) or info.st_size > MAX_ARCHIVE_BYTES:
-        raise ProjectError("Invalid training dataset archive size")
-    if digest_file(dataset, cancelled) != report["dataset_checksum"]:
-        raise ProjectError("Training dataset differs from the model provenance")
+    try:
+        review, review_checksum = select_review_revision(
+            project, report["annotation_set_id"], report["annotation_set_revision"]
+        )
+    except ProjectError as error:
+        raise ProjectError(
+            "Model archive requires cataloged training inputs"
+        ) from error
+    if review_checksum != report["annotation_snapshot_checksum"]:
+        raise ProjectError("Model archive differs from cataloged training inputs")
+    validate_registered_dataset(
+        project, dataset, review, review_checksum, report["dataset_checksum"], cancelled
+    )
     digest = digest_file(source, cancelled)
     artifact_id = str(uuid4())
     with project._access() as (db, before, state):

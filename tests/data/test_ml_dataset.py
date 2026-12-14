@@ -206,6 +206,23 @@ def test_ccr007_model_registry_binds_history_and_recovers(training_project, tmp_
     with pytest.raises(ValueError, match="differs from the model provenance"):
         register_model(project, archive, wrong)
 
+    from hashlib import sha256
+    from lineament_core.infrastructure.data.manifest import encode
+
+    invented = tmp_path / "fake-dataset.zip"
+    with ZipFile(invented, "w") as package:
+        package.writestr("manifest.json", b"{}")
+    forged = tmp_path / "forged-model.zip"
+    with ZipFile(archive) as original, ZipFile(forged, "w") as package:
+        metadata = json.loads(original.read("metadata.json"))
+        metadata["dataset_checksum"] = (
+            "sha256:" + sha256(invented.read_bytes()).hexdigest()
+        )
+        package.writestr("metadata.json", encode(metadata))
+        package.writestr("forest.yml", original.read("forest.yml"))
+    with pytest.raises(ValueError, match="dataset archive|manifest"):
+        register_model(project, forged, invented)
+
     def cut(phase):
         if phase == "prepared_committed":
             raise RuntimeError("interrupted")
