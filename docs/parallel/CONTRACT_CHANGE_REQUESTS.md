@@ -158,6 +158,18 @@ Loading, GIS regression tests and final DLL inventory remain required.
 [Resolution evidence](https://github.com/NickBurk/Lineament-Studio/actions/runs/49184770069/artifacts/16705543187) ·
 [Experimental wheel build](https://github.com/NickBurk/Lineament-Studio/actions/runs/49185088667)
 
+
+Both repaired experimental wheels built successfully and each contained
+an OpenSSL 3.5.10 DLL pair. Loading them together, GIS regression tests
+and frozen Windows smoke are in progress. The combined development
+bundle used CPython OpenSSL 3.5.9. OpenSSL also published security
+fixes in 3.5.10, so the exact December standalone build of CPython 3.11.18
+is checked separately before selecting a toolchain for the candidate.
+[Wheel inventory](https://github.com/NickBurk/Lineament-Studio/actions/runs/49185088667) ·
+[Compatibility run](https://github.com/NickBurk/Lineament-Studio/actions/runs/49203292163) ·
+[OpenSSL security release](https://github.com/openssl/openssl/releases/tag/openssl-3.5.10) ·
+[Pinned Windows CPython probe](https://github.com/NickBurk/Lineament-Studio/actions/runs/49203466751)
+
 ## CCR-012 — full-raster DET-001 project publication
 
 Status: PROPOSED. Requirements: DET-001, PROJ-002, PROJ-007, PROJ-008.
