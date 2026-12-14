@@ -141,7 +141,7 @@ def main():
         print("QGIS Processing SINGLE, Hillshade and Ensemble passed.")
 
         if args.qgis_python:
-            subprocess.run(
+            with subprocess.Popen(
                 [
                     str(args.qgis_python),
                     str(checkout / "scripts" / "smoke_qgis_model_batch.py"),
@@ -155,9 +155,21 @@ def main():
                     str(scratch),
                 ],
                 env=env,
-                check=True,
-                timeout=60,
-            )
+            ) as native:
+                try:
+                    code = native.wait(timeout=90)
+                except subprocess.TimeoutExpired:
+                    if os.name == "nt":
+                        subprocess.run(
+                            ["taskkill", "/PID", str(native.pid), "/T", "/F"],
+                            check=False,
+                            timeout=10,
+                        )
+                    if native.poll() is None:
+                        native.kill()
+                    raise
+                if code:
+                    raise subprocess.CalledProcessError(code, native.args)
 
 
 if __name__ == "__main__":

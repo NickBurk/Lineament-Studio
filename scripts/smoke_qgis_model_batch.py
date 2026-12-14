@@ -24,6 +24,7 @@ def main():
         QgsProcessingModelChildAlgorithm,
         QgsProcessingModelChildParameterSource,
         QgsProcessingModelOutput,
+        QgsProject,
         QgsRasterLayer,
     )
     from lineament_studio.provider import Provider
@@ -65,7 +66,7 @@ def main():
         catchExceptions=False,
     )
     assert ok and (scratch / "shaded.tif").is_file(), result
-    print("QGIS saved Modeler Hillshade ran and produced GeoTIFF.")
+    print("QGIS saved Modeler Hillshade ran and produced GeoTIFF.", flush=True)
 
     from qgis.PyQt.QtCore import QEventLoop, QTimer
     from processing.gui.BatchAlgorithmDialog import BatchAlgorithmDialog
@@ -78,8 +79,15 @@ def main():
         def handleAlgorithmResults(self, algorithm, context, feedback, parameters):
             super().handleAlgorithmResults(algorithm, context, feedback, parameters)
             completed.append(parameters["OUTPUT"])
+            print(f"QGIS Batch callback: {parameters['OUTPUT']}", flush=True)
+
+        def createSummaryTable(self, algorithm_results, errors):
+            super().createSummaryTable(algorithm_results, errors)
+            summary.append((len(algorithm_results), len(errors)))
+            print(f"QGIS Batch summary: {summary[-1]}", flush=True)
 
     completed = []
+    summary = []
     dialog = ObservedBatchDialog(algorithm)
     dialog_closed = False
 
@@ -104,7 +112,8 @@ def main():
 
     def check_batch():
         if (
-            set(completed) == expected
+            summary == [(len(outputs), 0)]
+            and set(completed) == expected
             and all(path.is_file() for path in outputs)
             and (dialog_closed or not dialog.cancelButton().isEnabled())
         ):
@@ -112,16 +121,24 @@ def main():
 
     monitor.timeout.connect(check_batch)
     monitor.start(100)
-    deadline.start(20000)
+    deadline.start(45000)
     loop.exec()
     monitor.stop()
-    assert deadline.isActive(), (completed, dialog_closed)
+    assert deadline.isActive(), (completed, summary, dialog_closed)
     deadline.stop()
     assert set(completed) == expected and len(completed) == len(outputs), completed
     for output in outputs:
         raster = QgsRasterLayer(str(output), output.stem, "gdal")
         assert raster.isValid() and raster.bandCount() == 1, output
-    print("QGIS Batch Processing generated two independent Hillshade GeoTIFFs.")
+        del raster
+    print(
+        "QGIS Batch Processing generated two independent Hillshade GeoTIFFs.",
+        flush=True,
+    )
+    QgsProject.instance().clear()
+    if not dialog_closed:
+        dialog.close()
+    print("QGIS Batch fixture cleanup completed.", flush=True)
 
 
 if __name__ == "__main__":
