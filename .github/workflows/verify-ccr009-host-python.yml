@@ -1,0 +1,34 @@
+name: CCR-009 pinned Windows CPython TLS probe
+
+on:
+  push:
+    branches: ['feature/verify-ccr009-resolution']
+    paths: ['.github/workflows/verify-ccr009-host-python.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify the exact standalone CPython build
+        shell: pwsh
+        run: |
+          $uri = 'https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.11.18%2B20261211-x86_64-pc-windows-msvc-install_only.tar.gz'
+          $digest = '8b5c2975a210b47741382af0ed9d9308e7bb019600132b9eb6486d261f3fdd13'
+          $archive = Join-Path $env:RUNNER_TEMP 'cpython-standalone.tar.gz'
+          curl.exe --fail --location --retry 2 --max-time 120 --output $archive $uri
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $digest) { throw 'CPython archive checksum mismatch' }
+          tar.exe -xf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $python = Join-Path $env:RUNNER_TEMP 'python/python.exe'
+          & $python -c "import json,platform,sqlite3,ssl; print(json.dumps(dict(python=platform.python_version(),openssl=ssl.OPENSSL_VERSION,sqlite=sqlite3.sqlite_version,arch=platform.machine()))); assert platform.python_version()=='3.11.18'; assert ssl.OPENSSL_VERSION_INFO[:3]>=(3,5,10); assert platform.machine().lower() in {'amd64','x86_64'}" | Tee-Object -FilePath ccr009-cpython.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ccr009-cpython-tls-evidence
+          path: ccr009-cpython.json
+          if-no-files-found: error
