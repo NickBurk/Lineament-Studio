@@ -3,6 +3,7 @@ import sys
 
 import numpy as np
 import rasterio
+from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 from rasterio.transform import Affine
@@ -115,3 +116,6 @@ raise SystemExit(main())
         assert "OpenStreetMap contributors" in window.layers.topLevelItem(1).text(0)
     finally:
         controller.shutdown()
+        window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
