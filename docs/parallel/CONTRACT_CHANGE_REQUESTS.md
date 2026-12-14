@@ -150,6 +150,14 @@ does not satisfy clean Windows or release acceptance.
 [Frozen run](https://github.com/NickBurk/Lineament-Studio/actions/runs/49130297497) ·
 [Package verification and SBOM](https://github.com/NickBurk/Lineament-Studio/actions/runs/49183733626/artifacts/16705766231)
 
+
+Both original GDAL dependency plans resolved with OpenSSL 3.5.10
+(Rasterio/GDAL 3.10.3 and Pyogrio/GDAL 3.12.4). The experimental wheel
+build uses the same pinned recipes and the verified OpenSSL overlay.
+Loading, GIS regression tests and final DLL inventory remain required.
+[Resolution evidence](https://github.com/NickBurk/Lineament-Studio/actions/runs/49184770069/artifacts/16705543187) ·
+[Experimental wheel build](https://github.com/NickBurk/Lineament-Studio/actions/runs/49185088667)
+
 ## CCR-012 — full-raster DET-001 project publication
 
 Status: PROPOSED. Requirements: DET-001, PROJ-002, PROJ-007, PROJ-008.
