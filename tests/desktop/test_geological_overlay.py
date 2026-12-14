@@ -117,7 +117,7 @@ def test_geology_requires_georeferencing_and_self_contained_file(tmp_path):
         inspect_geological_raster(source)
 
 
-def _write_fault_package(path, coordinates, *, crs="EPSG:3857", layer="faults"):
+def _write_native_faults(path, coordinates, *, crs="EPSG:3857", layer="faults"):
     flat = [value for point in coordinates for value in point]
     line = struct.pack(f"<BII{len(flat)}d", 1, 2, len(coordinates), *flat)
     geometry = np.array([struct.pack("<BII", 1, 5, 1) + line], dtype=object)
@@ -126,14 +126,14 @@ def _write_fault_package(path, coordinates, *, crs="EPSG:3857", layer="faults"):
         geometry,
         [],
         [],
-        driver="GPKG",
-        layer=layer,
+        driver="ESRI Shapefile" if path.suffix == ".shp" else "GPKG",
+        layer=layer if path.suffix == ".gpkg" else None,
         geometry_type="MultiLineString",
         crs=crs,
     )
 
 
-@pytest.mark.parametrize("fault_extension", ("geojson", "gpkg"))
+@pytest.mark.parametrize("fault_extension", ("geojson", "gpkg", "shp"))
 def test_desktop_attaches_external_map_without_changing_project(
     tmp_path, monkeypatch, fault_extension
 ):
@@ -175,9 +175,9 @@ def test_desktop_attaches_external_map_without_changing_project(
         ]
         x, y = zip(*coordinates, strict=True)
         lon, lat = transform("EPSG:32633", "EPSG:4326", x, y)
-        if fault_extension == "gpkg":
+        if fault_extension != "geojson":
             east, north = transform("EPSG:32633", "EPSG:3857", x, y)
-            _write_fault_package(faults, tuple(zip(east, north, strict=True)))
+            _write_native_faults(faults, tuple(zip(east, north, strict=True)))
             _, declared_crs, traces = read_fault_traces(faults)
             assert declared_crs.to_epsg() == 3857
             np.testing.assert_array_equal(traces[0][0], (east[0], north[0]))
@@ -189,7 +189,12 @@ def test_desktop_attaches_external_map_without_changing_project(
                     "coordinates": [list(zip(lon, lat, strict=True))],
                 },
             )
-        source_bytes = faults.read_bytes()
+        component_paths = [faults]
+        if fault_extension == "shp":
+            component_paths += [
+                faults.with_suffix(ext) for ext in (".shx", ".dbf", ".prj", ".cpg")
+            ]
+        source_bytes = {p: p.read_bytes() for p in component_paths}
         monkeypatch.setattr(
             QFileDialog, "getOpenFileName", lambda *_, **__: (str(faults), "")
         )
@@ -211,7 +216,7 @@ def test_desktop_attaches_external_map_without_changing_project(
             for i in range(rendered.elementCount())
         ]
         np.testing.assert_allclose(ends, [(2, 2), (4, 3), (4, 3), (6, 5)], atol=1e-6)
-        assert faults.read_bytes() == source_bytes
+        assert {p: p.read_bytes() for p in component_paths} == source_bytes
         window.layers.topLevelItem(2).setCheckState(0, Qt.CheckState.Unchecked)
         assert not controller.map._items[2].isVisible()
         osm_source = tmp_path / "roads.geojson"
@@ -434,7 +439,7 @@ def test_geological_geopackage_requires_one_standalone_georeferenced_layer(
         path.write_bytes(b"not-a-geopackage")
         message = "SQLite file header"
     else:
-        _write_fault_package(
+        _write_native_faults(
             path, points, crs=None if invalid == "crs" else "EPSG:3857"
         )
         message = "declared CRS"
@@ -442,7 +447,21 @@ def test_geological_geopackage_requires_one_standalone_georeferenced_layer(
             path.with_name(path.name + "-wal").touch()
             message = "sidecars"
         elif invalid == "layers":
-            _write_fault_package(path, points, layer="another")
+            _write_native_faults(path, points, layer="another")
             message = "one spatial layer"
     with pytest.raises(ValueError, match=message):
+        read_fault_traces(path)
+
+
+def test_geological_shapefile_requires_sidecars_and_header(tmp_path):
+    path = tmp_path / "разломы.shp"
+    _write_native_faults(path, ((0, 0), (1, 1)))
+    projection = path.with_suffix(".prj")
+    saved = projection.read_bytes()
+    projection.unlink()
+    with pytest.raises(ValueError, match=r"requires .shp, .shx, .dbf and .prj"):
+        read_fault_traces(path)
+    projection.write_bytes(saved)
+    path.with_suffix(".shx").write_bytes(b"not-a-shapefile-index")
+    with pytest.raises(ValueError, match="ESRI Shapefile header"):
         read_fault_traces(path)

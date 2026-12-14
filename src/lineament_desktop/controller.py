@@ -1803,10 +1803,10 @@ class ProjectController(QObject):
             self.window,
             self.window.text["geology_raster"],
             "",
-            "GeoTIFF / GeoJSON / GeoPackage (*.tif *.tiff *.geojson *.gpkg)",
+            "GeoTIFF / GeoJSON / GeoPackage / Shapefile (*.tif *.tiff *.geojson *.gpkg *.shp)",
         )
         if path:
-            if Path(path).suffix.lower() in {".geojson", ".gpkg"}:
+            if Path(path).suffix.lower() in {".geojson", ".gpkg", ".shp"}:
                 self.open_geological_faults(path)
             else:
                 self.open_geological_raster(path)

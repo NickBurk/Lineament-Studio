@@ -77,11 +77,7 @@ def _feature_collection(data, *, geojson):
     return document["features"]
 
 
-def _geopackage(path):
-    from pyogrio import list_layers, read_info
-    from pyogrio.errors import DataSourceError, DataLayerError, GeometryError
-    from pyogrio.raw import read, write
-
+def _copy_geopackage(path, private):
     sidecars = [
         path.with_name(path.name + suffix) for suffix in ("-wal", "-shm", "-journal")
     ]
@@ -98,26 +94,75 @@ def _geopackage(path):
         b"GP11",
     }:
         raise ValueError("Expected a GeoPackage SQLite file header")
+    private.write_bytes(data)
+
+
+def _identity(path):
+    info = path.stat(follow_symlinks=False)
+    if not S_ISREG(info.st_mode):
+        raise ValueError("Geological Shapefile components must be regular files")
+    return (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _copy_shapefile(path, private):
+    components = {
+        suffix: path.with_suffix(suffix) for suffix in (".shx", ".dbf", ".prj")
+    }
+    components[".shp"] = path
+    if not all(p.is_file() for p in components.values()):
+        raise ValueError(
+            "Geological Shapefile requires .shp, .shx, .dbf and .prj files"
+        )
+    encoding = path.with_suffix(".cpg")
+    if encoding.exists() or encoding.is_symlink():
+        components[".cpg"] = encoding
+    before = {suffix: _identity(p) for suffix, p in components.items()}
+    if sum(info[1] for info in before.values()) > MAX_BYTES:
+        raise ValueError("Geological Shapefile exceeds the 16 MiB profile")
+    remaining = MAX_BYTES
+    for suffix, source in components.items():
+        data = _bounded_read(source)
+        remaining -= len(data)
+        if remaining < 0:
+            raise ValueError("Geological Shapefile exceeds the 16 MiB profile")
+        if suffix in {".shp", ".shx"} and data[:4] != b"\x00\x00\x27\x0a":
+            raise ValueError("Expected an ESRI Shapefile header")
+        private.with_suffix(suffix).write_bytes(data)
+    if before != {suffix: _identity(p) for suffix, p in components.items()} or (
+        ".cpg" not in components and (encoding.exists() or encoding.is_symlink())
+    ):
+        raise ValueError("Geological Shapefile changed during reading")
+
+
+def _native_faults(path, suffix):
+    from pyogrio import list_layers, read_info
+    from pyogrio.errors import DataSourceError, DataLayerError, GeometryError
+    from pyogrio.raw import read, write
+
+    driver, copy = {
+        ".gpkg": ("GPKG", _copy_geopackage),
+        ".shp": ("ESRI Shapefile", _copy_shapefile),
+    }[suffix]
     try:
         with TemporaryDirectory(prefix="lineament-faults-") as folder:
-            private = Path(folder) / "source.gpkg"
-            private.write_bytes(data)
+            private = Path(folder) / f"source{suffix}"
+            copy(path, private)
             layers = [name for name, kind in list_layers(private) if kind is not None]
             if len(layers) != 1:
                 raise ValueError(
-                    "Select a geological GeoPackage with one spatial layer"
+                    "Select a geological vector file with one spatial layer"
                 )
             (layer,) = layers
             info = read_info(private, layer=layer)
-            if info["driver"] != "GPKG" or not info["crs"]:
-                raise ValueError("Geological GeoPackage requires a declared CRS")
+            if info["driver"] != driver or not info["crs"]:
+                raise ValueError("Geological vector layer requires a declared CRS")
             crs = CRS.from_user_input(info["crs"])
             if not (crs.is_projected or crs == CRS.from_epsg(4326)):
                 raise ValueError(
-                    "Geological GeoPackage requires a projected CRS or WGS84"
+                    "Geological vector layer requires a projected CRS or WGS84"
                 )
             if info["geometry_type"] not in {"LineString", "MultiLineString"}:
-                raise ValueError("Geological GeoPackage requires a 2D line layer")
+                raise ValueError("Geological vector input requires a 2D line layer")
             _, _, geometry, _ = read(
                 private, layer=layer, columns=[], max_features=MAX_FEATURES + 1
             )
@@ -128,7 +173,7 @@ def _geopackage(path):
                 or sum(map(len, geometry)) > MAX_BYTES
             ):
                 raise ValueError(
-                    "Geological GeoPackage has empty or oversized geometry"
+                    "Geological vector layer has empty or oversized geometry"
                 )
             normalized = Path(folder) / "traces.geojson"
             write(
@@ -143,19 +188,22 @@ def _geopackage(path):
             )
             features = _feature_collection(_bounded_read(normalized), geojson=False)
     except (DataSourceError, DataLayerError, GeometryError) as error:
-        raise ValueError("Invalid geological GeoPackage layer") from error
+        raise ValueError("Invalid geological vector layer") from error
     return crs, features
 
 
 def read_fault_traces(path):
     path = external(str(Path(path).absolute()))
-    if path.suffix.lower() == ".gpkg":
-        crs, features = _geopackage(path)
-    elif path.suffix.lower() == ".geojson":
+    suffix = path.suffix.lower()
+    if suffix in {".gpkg", ".shp"}:
+        crs, features = _native_faults(path, suffix)
+    elif suffix == ".geojson":
         crs = CRS.from_epsg(4326)
         features = _feature_collection(_bounded_read(path), geojson=True)
     else:
-        raise ValueError("Select a local geological fault GeoJSON or GeoPackage")
+        raise ValueError(
+            "Select a local geological fault GeoJSON, GeoPackage or Shapefile"
+        )
     geographic = crs.is_geographic
     segments = []
     vertex_count = 0
