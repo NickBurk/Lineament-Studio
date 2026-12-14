@@ -135,9 +135,10 @@ def test_native_versions_are_bound_to_actual_archive_members(candidate, tmp_path
     assert not (tmp_path / "missing-file").exists()
 
 
-COLLECT = run_path(
+LICENSES = run_path(
     str(Path(__file__).resolve().parents[1] / "scripts" / "collect_runtime_licenses.py")
-)["collect_notices"]
+)
+COLLECT = LICENSES["collect_notices"]
 
 
 def _wheel(tmp_path, name, evidence):
@@ -196,3 +197,23 @@ def test_runtime_notices_reject_binary_payload(tmp_path):
             tmp_path / "notices",
             python_license=tmp_path / "missing",
         )
+
+
+def test_runtime_inventory_canonicalizes_and_requires_qt_distributions(tmp_path):
+    required = LICENSES["REQUIRED"]
+    names = {
+        "pyside6-addons": "PySide6_Addons",
+        "pyside6-essentials": "PySide6_Essentials",
+    }
+    installed = {
+        name: _wheel(tmp_path, names.get(name, name), b"license fixture")
+        for name in sorted(required)
+    }
+    runtime = LICENSES["_runtime_distributions"]
+    assert runtime(installed.values()) == installed
+    del installed["pyside6-essentials"]
+    with pytest.raises(ValueError, match="pyside6-essentials"):
+        runtime(installed.values())
+    duplicate = _wheel(tmp_path, "PySide6-Addons", b"duplicate fixture")
+    with pytest.raises(ValueError, match="Duplicate.*pyside6-addons"):
+        runtime([*installed.values(), duplicate])

@@ -17,6 +17,9 @@ _REQUIRED = {
     "numpy",
     "rasterio",
     "pyside6",
+    "pyside6-addons",
+    "pyside6-essentials",
+    "shiboken6",
     "opencv-contrib-python-headless",
     "pyogrio",
 }

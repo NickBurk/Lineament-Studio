@@ -15,6 +15,9 @@ REQUIRED = {
     "numpy",
     "rasterio",
     "pyside6",
+    "pyside6-addons",
+    "pyside6-essentials",
+    "shiboken6",
     "opencv-contrib-python-headless",
     "pyogrio",
 } | ML_RUNTIME
@@ -26,10 +29,6 @@ NAMES = {
     "opencv-contrib-python-headless",
     "pyogrio",
     "packaging",
-    "pyside6",
-    "pyside6-addons",
-    "pyside6-essentials",
-    "shiboken6",
     "affine",
     "attrs",
     "certifi",
@@ -146,14 +145,10 @@ def collect_notices(runtime, destination, *, python_license, openssl_license=Non
     )
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--notices", type=Path)
-    parser.add_argument("--openssl-license", type=Path)
-    options = parser.parse_args()
+def _runtime_distributions(installed):
     runtime = {}
-    for item in distributions():
-        name = item.metadata.get("Name", "").lower()
+    for item in installed:
+        name = re.sub(r"[-_.]+", "-", item.metadata.get("Name", "")).lower()
         if name in NAMES:
             if name in runtime:
                 raise ValueError(f"Duplicate installed distribution for {name}")
@@ -162,6 +157,15 @@ def main():
         raise ValueError(
             f"Missing runtime license metadata for: {', '.join(sorted(missing))}"
         )
+    return runtime
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--notices", type=Path)
+    parser.add_argument("--openssl-license", type=Path)
+    options = parser.parse_args()
+    runtime = _runtime_distributions(distributions())
     if options.notices is not None:
         collect_notices(
             runtime,
