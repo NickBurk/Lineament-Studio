@@ -567,3 +567,61 @@ def test_finishing_a_preview_during_shutdown_does_not_open_a_dialog(
         view.close()
         view.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_ccr007_desktop_catalog_registers_and_exports_selected_revision(
+    training_project, tmp_path, monkeypatch
+):
+    from time import monotonic, sleep
+
+    from PySide6.QtWidgets import QFileDialog, QInputDialog
+
+    def wait_for_catalog(view):
+        deadline = monotonic() + 30
+        while view._busy and monotonic() < deadline:
+            QCoreApplication.processEvents()
+            sleep(0.01)
+        assert not view._busy, view.statusBar().currentMessage()
+
+    project, _, _, review, snapshot, _ = training_project
+    while project.snapshot()["format_version"] != "2.3":
+        project.migrate(confirmed=True)
+    view = ProjectWindow("en")
+    controller = ProjectController(view)
+    try:
+        controller.open_project(project.root)
+        wait_for_catalog(view)
+        action = view.actions["artifact_catalog"]
+        assert action.isEnabled()
+        choices = iter(
+            (
+                view.text["catalog_add_review"],
+                view.text["catalog_dataset"],
+                f"{review.id} · 1",
+            )
+        )
+        monkeypatch.setattr(
+            QInputDialog, "getItem", lambda *args: (next(choices), True)
+        )
+        monkeypatch.setattr(
+            QFileDialog, "getOpenFileName", lambda *args: (str(snapshot), "")
+        )
+        action.trigger()
+        wait_for_catalog(view)
+        assert view.statusBar().currentMessage() == view.text["artifact_saved"]
+        output = tmp_path / "historical-desktop.zip"
+        monkeypatch.setattr(presentation, "chip_settings", lambda *args: (8, 8))
+        monkeypatch.setattr(
+            QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(output), "")
+        )
+        action.trigger()
+        wait_for_catalog(view)
+        with ZipFile(output) as archive:
+            saved = json.loads(archive.read("manifest.json"))
+        assert saved["annotation_set_id"] == str(review.id)
+        assert saved["annotation_set_revision"] == 1
+    finally:
+        controller.shutdown()
+        view.close()
+        view.deleteLater()
+        QCoreApplication.sendPostedEvents(view, QEvent.Type.DeferredDelete)

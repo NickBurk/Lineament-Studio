@@ -139,3 +139,32 @@ procedure. The saved GeoPackage retains projected geometry. The catalog
 binds it to the input asset version, its checksum and the scientific run
 evidence. Desktop GeoJSON export transforms the coordinates to WGS84.
 Detached GeoPackage export remains available with a compatible older project.
+
+## CCR-007 — Catalog of expert revisions and model archives
+
+Manifest 2.3 / SQLite 6 adds the immutable artifact catalog. An existing
+2.2/5 project advances through explicit confirmation, a verified backup and
+the existing resumable migration. Earlier pairs remain readable. A 2.2 reader
+must refuse 2.3 and must refuse an interrupted upgrade before publication
+recovery. New projects continue to start at the compatible 2.0 format.
+
+Expert snapshots keep their canonical v1/v2 format and stable reviewer,
+candidate result and source checksum. Each admitted successor appends one
+decision and must match the preceding revision checksum under the project
+lock. Detached snapshots remain usable, including explicit export of a
+selected historical catalog revision to Dataset Builder.
+
+Model registry entries preserve archive UUID, SHA-256, exact method,
+version, runtime, seed, split metrics and feature schema. Registration
+checks the training dataset checksum and the exact cataloged expert
+revision. Model state is kept in its original ZIP and is never loaded by
+the registry. Reading metadata verifies the archive and catalog record.
+
+The same Project staging, PREPARED intent, receipt and recovery transaction
+publish both artifact kinds. Historical catalog files are immutable and
+remain readable after a newer revision is saved. The filesystem paths are
+relative to the project. Wire 1.0 and the detached exchange operations stay
+unchanged. Desktop exposes registration, historical dataset selection and model
+metadata in the project artifact catalog. Registering an existing detached
+history publishes each validated prefix in order. A retry resumes from the
+last matching committed revision.

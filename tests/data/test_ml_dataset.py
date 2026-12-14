@@ -168,3 +168,60 @@ def test_bound_project_dataset_forest_archive_and_forged_annotation(
     with pytest.raises(ValueError, match="model profile"):
         export_trained_forest(project, dataset, snapshot, tmp_path / "blocked.zip")
     assert not (tmp_path / "blocked.zip").exists()
+
+
+def test_ccr007_model_registry_binds_history_and_recovers(training_project, tmp_path):
+    from contextlib import closing
+    from dataclasses import replace
+
+    from lineament_core.infrastructure.data.artifact_catalog import (
+        catalog_entries,
+        model_provenance,
+        register_model,
+        register_review_revision,
+    )
+    from lineament_core.infrastructure.data.project import Project
+    from lineament_core.infrastructure.data.review_snapshot import (
+        export_review_snapshot,
+    )
+
+    project, _, result, review, snapshot, dataset = training_project
+    archive = tmp_path / "trained.zip"
+    export_trained_forest(project, dataset, snapshot, archive)
+    while project.snapshot()["format_version"] != "2.3":
+        project.migrate(confirmed=True)
+    with pytest.raises(ValueError, match="cataloged training inputs"):
+        register_model(project, archive, dataset)
+    previous = None
+    for revision in range(1, len(review.decisions) + 1):
+        document = tmp_path / f"review-{revision}.json"
+        export_review_snapshot(
+            project, replace(review, decisions=review.decisions[:revision]), document
+        )
+        previous = register_review_revision(
+            project, document, previous_checksum=previous
+        )
+    wrong = tmp_path / "unrelated.zip"
+    wrong.write_bytes(b"not the dataset")
+    with pytest.raises(ValueError, match="differs from the model provenance"):
+        register_model(project, archive, wrong)
+
+    def cut(phase):
+        if phase == "prepared_committed":
+            raise RuntimeError("interrupted")
+
+    project.checkpoint = cut
+    with pytest.raises(RuntimeError, match="interrupted"):
+        register_model(project, archive, dataset)
+    with closing(Project.open(project.root)) as reopened:
+        ((model_id, revision, result_id, _),) = catalog_entries(reopened, "model")
+        assert revision == 1 and result_id == result
+        data = model_provenance(reopened, model_id)
+        assert data["annotation_snapshot_checksum"] == previous
+        assert data["annotation_set_revision"] == len(review.decisions)
+        assert data["method"] == "opencv-random-forest"
+        published = reopened.root / f"experiments/{model_id}.zip"
+        assert published.read_bytes() == archive.read_bytes()
+        published.write_bytes(b"tampered")
+        with pytest.raises(ValueError, match="missing or damaged"):
+            model_provenance(reopened, model_id)

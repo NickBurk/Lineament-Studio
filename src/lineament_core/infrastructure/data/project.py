@@ -28,8 +28,9 @@ from .provenance import (
 from .manifest import (
     DIRECTORIES,
     FORMAT,
-    GLOBAL_SCHEMA,
-    GUARDED_SCHEMA,
+    CATALOG_SCHEMA,
+    GLOBAL_SCHEMAS,
+    GUARDED_SCHEMAS,
     MIGRATION_TARGETS,
     LIMIT,
     SCHEMA,
@@ -103,14 +104,10 @@ CREATE TABLE migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
 
 def _supports_result(schema, provenance):
     if is_global_detection(provenance):
-        return schema == GLOBAL_SCHEMA
+        return schema in GLOBAL_SCHEMAS
     if is_masked_detection(provenance):
-        return schema in (GUARDED_SCHEMA, GLOBAL_SCHEMA)
-    return not is_vector_result(provenance) or schema in (
-        SCHEMA,
-        GUARDED_SCHEMA,
-        GLOBAL_SCHEMA,
-    )
+        return schema in GUARDED_SCHEMAS
+    return not is_vector_result(provenance) or schema in (SCHEMA, *GUARDED_SCHEMAS)
 
 
 def _validate_result_file(path, provenance):
@@ -314,7 +311,7 @@ class Project:
                 if target is None:
                     raise ProjectError("Project is already at the latest format")
                 format_version, schema_version = target
-                if schema_version in (GUARDED_SCHEMA, GLOBAL_SCHEMA):
+                if schema_version in GUARDED_SCHEMAS:
                     self._read_results(db, project)
                 backup = internal(self.root, f"cache/migration-{uuid4()}")
                 backup.mkdir()
@@ -409,10 +406,14 @@ class Project:
             ) as saved:
                 if any(a != b for a, b in zip_longest(saved.iterdump(), db.iterdump())):
                     raise ProjectError("Legacy project changed after migration backup")
-            if new["schema_version"] in (GUARDED_SCHEMA, GLOBAL_SCHEMA):
+            if new["schema_version"] in GUARDED_SCHEMAS:
                 self._read_results(db, old)
             with db:
                 db.execute("UPDATE project SET manifest=?", (after,))
+                if new["schema_version"] == CATALOG_SCHEMA:
+                    from .artifact_catalog import DDL as ARTIFACT_DDL
+
+                    db.execute(ARTIFACT_DDL)
                 db.execute(
                     "INSERT INTO migrations VALUES (?, ?)", (target_schema, now())
                 )
@@ -465,14 +466,22 @@ class Project:
                 output_checksum=item["file"][1],
                 bound_asset=asset,
             )
+        artifact = item.get("catalog_artifact")
+        if artifact is not None and (
+            new["schema_version"] != CATALOG_SCHEMA
+            or result is not None
+            or item.get("relink") is not None
+            or not item.get("file")
+        ):
+            raise ProjectError("Inconsistent catalog artifact intent")
         if item.get("file"):
             uri, digest = item["file"]
-            if not uri.startswith(("inputs/dem/", "results/")):
+            if artifact is None and not uri.startswith(("inputs/dem/", "results/")):
                 raise ProjectError("Unsafe publication destination")
             final = internal(self.root, uri)
             stage = internal(self.root, f"cache/{operation}.stage")
             vector = result and is_vector_result(result["provenance"])
-            if not vector:
+            if artifact is None and not vector:
                 require_self_contained(final)
                 require_self_contained(stage)
             existing = final.exists()
@@ -485,6 +494,10 @@ class Project:
                 )
             if vector:
                 _validate_result_file(candidate, result["provenance"])
+            if artifact is not None:
+                from .artifact_catalog import validate_intent
+
+                validate_intent(self, db, new, artifact, candidate, uri, digest)
             if not existing:
                 os.link(stage, final)
             self.checkpoint("artifact_promoted")
@@ -525,6 +538,10 @@ class Project:
                     result["id"] if result else None,
                 ),
             )
+            if artifact is not None:
+                from .artifact_catalog import insert
+
+                insert(db, operation, artifact, uri, digest)
             db.execute("DELETE FROM pending")
             self.checkpoint("catalog_transaction")
         self.checkpoint("catalog_committed")
@@ -545,6 +562,7 @@ class Project:
         validator=None,
         result=None,
         relink=None,
+        catalog_artifact=None,
         expected=None,
         before_intent=None,
         cancelled=lambda: False,
@@ -555,6 +573,8 @@ class Project:
         operation = str(uuid4())
         stage = internal(self.root, f"cache/{operation}.stage")
         item = {"result": result, "relink": relink}
+        if catalog_artifact is not None:
+            item["catalog_artifact"] = catalog_artifact
         intent_state = "NOT_STARTED"
         try:
             if source is not None:
@@ -629,10 +649,13 @@ class Project:
             project["results"] = self._read_results(db, project)
             return project
 
-    def _read_results(self, db, project):
-        results = db.execute(
-            "SELECT id,source_id,job_id,path,checksum,provenance FROM results ORDER BY id"
-        )
+    def _read_results(self, db, project, *, result_id=None):
+        query = "SELECT id,source_id,job_id,path,checksum,provenance FROM results"
+        parameters = ()
+        if result_id is not None:
+            query += " WHERE id=?"
+            parameters = (result_id,)
+        results = db.execute(query + " ORDER BY id", parameters)
         validated = [
             dict(
                 id=i,
@@ -921,7 +944,7 @@ class Project:
         identity(source_id)
         identity(job_id)
         with self._access() as (_, _, project):
-            if project["schema_version"] != GLOBAL_SCHEMA:
+            if project["schema_version"] not in GLOBAL_SCHEMAS:
                 raise ProjectError(
                     "Full-raster results require explicit project migration"
                 )

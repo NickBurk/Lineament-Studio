@@ -1,4 +1,5 @@
 import json
+from contextlib import closing
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
@@ -669,3 +670,151 @@ def test_consensus_preserves_geological_attribution_without_selecting_conflict(
     assert document["comparison"]["rows"][0]["geological_order_status"] == "unresolved"
     assert "geological_order" not in document["decisions"][0]["decision"]
     assert [path.read_bytes() for path in paths] == originals
+
+
+def _migrate_to_catalog(project):
+    while project.snapshot()["format_version"] != "2.3":
+        project.migrate(confirmed=True)
+
+
+def test_catalog_preserves_exact_history_and_exports_older_revision(
+    publication, tmp_path
+):
+    from zipfile import ZipFile
+
+    from lineament_core.infrastructure.data.artifact_catalog import (
+        catalog_entries,
+        register_review_revision,
+        select_review_revision,
+    )
+    from lineament_core.infrastructure.data.dataset_export import export_dataset
+
+    project, initial, _ = publication
+    first = replace(
+        initial, decisions=(ReviewDecision(1, ReviewStatus.ACCEPTED, 1, 0, NOW),)
+    )
+    next_decision = ReviewDecision(1, ReviewStatus.REJECTED, 2, 0, NOW)
+    second = replace(first, decisions=(*first.decisions, next_decision))
+    paths = [tmp_path / name for name in ("first.json", "second.json")]
+    for item, path in zip((first, second), paths, strict=True):
+        export_review_snapshot(project, item, path)
+
+    with pytest.raises(ValueError, match="Explicit migration"):
+        register_review_revision(project, paths[0], previous_checksum=None)
+    _migrate_to_catalog(project)
+    history = project.snapshot()["results"]
+    prior = register_review_revision(project, paths[0], previous_checksum=None)
+    with pytest.raises(ValueError, match="Stale"):
+        register_review_revision(project, paths[1], previous_checksum=None)
+    divergent = replace(
+        second, decisions=(replace(first.decisions[0], notes="changed"), next_decision)
+    )
+    wrong = tmp_path / "divergent.json"
+    export_review_snapshot(project, divergent, wrong)
+    with pytest.raises(ValueError, match="immutable history"):
+        register_review_revision(project, wrong, previous_checksum=prior)
+    from concurrent.futures import ThreadPoolExecutor
+
+    def publish_successor():
+        with closing(Project.open(project.root)) as writer:
+            return register_review_revision(writer, paths[1], previous_checksum=prior)
+
+    with ThreadPoolExecutor(2) as pool:
+        published = [pool.submit(publish_successor) for _ in range(2)]
+        successes = [
+            future.result() for future in published if future.exception() is None
+        ]
+        failures = [
+            future.exception() for future in published if future.exception() is not None
+        ]
+    (newest,) = successes
+    (failure,) = failures
+    assert isinstance(failure, BlockingIOError) or "Stale" in str(failure)
+    with pytest.raises(ValueError, match="Stale"):
+        register_review_revision(project, paths[1], previous_checksum=prior)
+
+    with closing(Project.open(project.root)) as reopened:
+        assert reopened.snapshot()["results"] == history
+        assert select_review_revision(reopened, str(first.id), 1) == (first, prior)
+        assert select_review_revision(reopened, str(first.id), 2) == (second, newest)
+        assert len(catalog_entries(reopened, "review")) == 2
+        dataset = tmp_path / "historical.zip"
+        export_dataset(
+            reopened,
+            None,
+            dataset,
+            catalog_revision=(str(first.id), 1),
+            ratios=(50, 25, 25),
+            size=8,
+            stride=8,
+        )
+        with ZipFile(dataset) as archive:
+            metadata = json.loads(archive.read("manifest.json"))
+        assert metadata["annotation_snapshot_checksum"] == prior
+        assert metadata["annotation_set_revision"] == 1
+        (reopened.root / f"annotations/{first.id}-1.json").write_bytes(b"tampered")
+        with pytest.raises(ValueError, match="damaged"):
+            select_review_revision(reopened, str(first.id), 1)
+
+
+@pytest.mark.parametrize(
+    "cut",
+    ["migration_intent", "migration_catalog_committed", "migration_manifest_replaced"],
+)
+def test_ccr007_migration_resumes_with_verified_backup(publication, cut):
+    project, _, _ = publication
+    while project.snapshot()["format_version"] != "2.2":
+        project.migrate(confirmed=True)
+    before = project.snapshot()
+
+    def interrupt(phase):
+        if cut == phase:
+            raise RuntimeError("interrupted")
+
+    project.checkpoint = interrupt
+    with pytest.raises(RuntimeError, match="interrupted"):
+        project.migrate(confirmed=True)
+    with pytest.raises(ValueError, match="Explicit migration resume"):
+        Project.open(project.root)
+    with closing(Project(project.root)) as resumed:
+        backup = resumed.migrate(confirmed=True)
+        assert (backup / "project.sqlite").is_file()
+        assert resumed.snapshot()["format_version"] == "2.3"
+        assert resumed.snapshot()["results"] == before["results"]
+
+
+@pytest.mark.parametrize(
+    "cut",
+    [
+        "before_prepared_commit",
+        "prepared_committed",
+        "artifact_promoted",
+        "catalog_transaction",
+    ],
+)
+def test_ccr007_revision_recovers_exactly_once(publication, tmp_path, cut):
+    from lineament_core.infrastructure.data.artifact_catalog import (
+        catalog_entries,
+        register_review_revision,
+    )
+
+    project, initial, _ = publication
+    _migrate_to_catalog(project)
+    path = tmp_path / "initial.json"
+    export_review_snapshot(project, initial, path)
+
+    def interrupt(phase):
+        if cut == phase:
+            raise RuntimeError("interrupted")
+
+    project.checkpoint = interrupt
+    with pytest.raises(RuntimeError, match="interrupted"):
+        register_review_revision(project, path, previous_checksum=None)
+    with closing(Project.open(project.root)) as reopened:
+        rows = catalog_entries(reopened, "review")
+        if cut == "before_prepared_commit":
+            assert not rows
+            assert not (project.root / f"annotations/{initial.id}-0.json").exists()
+        else:
+            assert len(rows) == 1
+            assert rows[0][:2] == (str(initial.id), 0)

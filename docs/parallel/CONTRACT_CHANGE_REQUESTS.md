@@ -48,7 +48,9 @@ Independent review of this contract precedes implementation.
 
 ## CCR-007 — versioned expert annotation catalog
 
-Status: proposed. Requirements REV-001–006, RANK-003, DS-003; sources:
+Status: architect approved by CHAT01 in comment 7713085472 for proposal
+`8f7e446902cc489b340ecd12f9ad1476722bccd5`. Acceptance evidence is required.
+Requirements REV-001–006, RANK-003, DS-003; sources:
 Independent Annotation, Review Studio, Data Model, ADR-0003 and OQ-35.
 Manifest 2.0/catalog 3 currently lacks annotation sets and revision metadata.
 Do not store expert state in detection provenance or overwrite detector results.

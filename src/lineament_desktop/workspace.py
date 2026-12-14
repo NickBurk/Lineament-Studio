@@ -165,6 +165,14 @@ _TEXT = {
         "review_rejected": "Rejected",
         "review_uncertain": "Uncertain",
         "review_title_required": "Enter a title for the new review set.",
+        "artifact_catalog": "Project artifact catalog",
+        "catalog_add_review": "Register an expert snapshot",
+        "catalog_dataset": "Export dataset from a stored revision",
+        "catalog_add_model": "Register a trained model",
+        "catalog_models": "View registered model metadata",
+        "catalog_select": "Select an immutable artifact",
+        "catalog_empty": "The catalog contains no matching artifacts.",
+        "catalog_upgrade": "Upgrade this project to format 2.3 to use the catalog.",
         "dataset_export": "Export training dataset",
         "dataset_inspecting": "Verifying the selected review snapshot",
         "dataset_snapshot": "{title}\n{filename} · revision {revision}",
@@ -388,6 +396,14 @@ _TEXT = {
         "review_rejected": "Отклонён",
         "review_uncertain": "Неопределён",
         "review_title_required": "Введите название нового набора разметки.",
+        "artifact_catalog": "Каталог артефактов проекта",
+        "catalog_add_review": "Зарегистрировать экспертный снимок",
+        "catalog_dataset": "Экспортировать датасет из сохранённой ревизии",
+        "catalog_add_model": "Зарегистрировать обученную модель",
+        "catalog_models": "Просмотреть метаданные зарегистрированной модели",
+        "catalog_select": "Выберите неизменяемый артефакт",
+        "catalog_empty": "В каталоге нет подходящих артефактов.",
+        "catalog_upgrade": "Для каталога обновите проект до формата 2.3.",
         "dataset_export": "Экспорт обучающего набора",
         "dataset_inspecting": "Проверка выбранного снимка разметки",
         "dataset_snapshot": "{title}\n{filename} · ревизия {revision}",
@@ -524,6 +540,7 @@ class ProjectWindow(QMainWindow):
     rank_profile_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    catalog_requested = Signal()
     tuning_requested = Signal()
     review_advice_requested = Signal()
     report_requested = Signal()
@@ -574,6 +591,7 @@ class ProjectWindow(QMainWindow):
             ("rank_profile_editor", self.rank_profile_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("artifact_catalog", self.catalog_requested),
             ("tuning_preview", self.tuning_requested),
             ("review_advice", self.review_advice_requested),
             ("scientific_report", self.report_requested),
@@ -907,6 +925,7 @@ class ProjectWindow(QMainWindow):
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["review_advice"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["artifact_catalog"].setEnabled(ready and self.project is not None)
         self.actions["tuning_preview"].setEnabled(
             ready and self.project is not None and self.dem.count() > 0
         )
