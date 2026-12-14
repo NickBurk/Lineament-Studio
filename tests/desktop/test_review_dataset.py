@@ -2,6 +2,7 @@
 
 import base64
 import json
+from hashlib import sha256
 import struct
 from dataclasses import replace
 import re
@@ -181,6 +182,9 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             manifest = json.loads(bundle.read("manifest.json"))
             assert manifest["annotation_set_revision"] == 2
             assert manifest["annotation_schema_version"] == 2
+            assert manifest["annotation_snapshot_checksum"] == (
+                "sha256:" + sha256(verified_snapshot).hexdigest()
+            )
             assert {item["status"] for item in manifest["annotations"].values()} == {
                 "accepted"
             }
@@ -226,6 +230,10 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             assert paths == (updated, peer_path)
             assert displayed["rows"][0]["disputed"]
             assert displayed["schema_version"] == 2
+            assert [entry["checksum"] for entry in displayed["sources"]] == [
+                "sha256:" + sha256(content).hexdigest()
+                for content in (verified_snapshot, peer_path.read_bytes())
+            ]
             assert displayed["rows"][0]["geological_order_status"] == "unresolved"
             assert displayed["rows"][0]["alternatives"][0]["geological_order"][
                 "assigned_by"
