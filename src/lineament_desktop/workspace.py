@@ -35,6 +35,27 @@ from lineament_core.science.detection import DETECTORS
 
 _TEXT = {
     "en": {
+        "rank_profile_editor": "Edit ranking profile",
+        "rank_title": "Profile title",
+        "rank_load": "Open a prior revision",
+        "rank_new_revision": "New profile, revision 1",
+        "rank_edit_revision": "Profile {id}, new revision {revision}",
+        "rank_feature": "Feature",
+        "rank_direction": "Direction",
+        "rank_weight": "Weight",
+        "rank_normalization": "Normalization",
+        "rank_min": "Fixed lower bound",
+        "rank_max": "Fixed upper bound",
+        "rank_length_m": "Length (m)",
+        "rank_straightness": "Straightness",
+        "rank_deflection_deg": "Deflection (°)",
+        "rank_deflection_deg_per_m": "Deflection per metre",
+        "rank_benefit": "Benefit",
+        "rank_cost": "Cost",
+        "rank_cohort": "Cohort",
+        "rank_fixed": "Fixed",
+        "rank_middle_threshold": "Middle class threshold",
+        "rank_high_threshold": "High class threshold",
         "geology_raster": "Import geological map",
         "geology_requires_dem": "Open a project with a DEM to align the geological map.",
         "geology_layer": "Geological map: {name}",
@@ -203,6 +224,27 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "rank_profile_editor": "Редактор профиля ранжирования",
+        "rank_title": "Название профиля",
+        "rank_load": "Открыть предыдущую ревизию",
+        "rank_new_revision": "Новый профиль, ревизия 1",
+        "rank_edit_revision": "Профиль {id}, новая ревизия {revision}",
+        "rank_feature": "Признак",
+        "rank_direction": "Направление",
+        "rank_weight": "Вес",
+        "rank_normalization": "Нормализация",
+        "rank_min": "Нижняя граница",
+        "rank_max": "Верхняя граница",
+        "rank_length_m": "Длина (м)",
+        "rank_straightness": "Прямолинейность",
+        "rank_deflection_deg": "Отклонение (°)",
+        "rank_deflection_deg_per_m": "Отклонение на метр",
+        "rank_benefit": "Больше — лучше",
+        "rank_cost": "Меньше — лучше",
+        "rank_cohort": "По выборке",
+        "rank_fixed": "Фиксированная",
+        "rank_middle_threshold": "Порог среднего класса",
+        "rank_high_threshold": "Порог высокого класса",
         "geology_raster": "Импорт геологической карты",
         "geology_requires_dem": "Откройте проект с DEM для совмещения геологической карты.",
         "geology_layer": "Геологическая карта: {name}",
@@ -408,6 +450,7 @@ class ProjectWindow(QMainWindow):
     nodes_requested = Signal()
     density_requested = Signal()
     custom_rank_requested = Signal()
+    rank_profile_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
     report_requested = Signal()
@@ -454,6 +497,7 @@ class ProjectWindow(QMainWindow):
             ("nodes", self.nodes_requested),
             ("density", self.density_requested),
             ("custom_rank", self.custom_rank_requested),
+            ("rank_profile_editor", self.rank_profile_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
             ("scientific_report", self.report_requested),
@@ -758,6 +802,7 @@ class ProjectWindow(QMainWindow):
         self.actions["density"].setEnabled(ready and self.ensemble_available)
         self.density_radius.setEnabled(ready and self.ensemble_available)
         self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
+        self.actions["rank_profile_editor"].setEnabled(ready)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
         self.actions["scientific_report"].setEnabled(ready and self.ensemble_available)
