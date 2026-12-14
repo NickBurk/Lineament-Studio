@@ -20,6 +20,7 @@ from .infrastructure.data.exchange_jobs import (
     EXCHANGES,
     GUARDED_DETECTION_EXPORT,
     GLOBAL_DETECTION_EXPORT,
+    GLOBAL_DETECTION_RESULT,
     STANDARD_ENSEMBLE,
     REVIEW_ADVICE,
     TUNING_PREVIEW,
@@ -131,6 +132,18 @@ def _parameters(
 ) -> tuple[
     Illumination | MultidirectionalIllumination | SlopeParameters | dict, int, int
 ]:
+    if job.algorithm == GLOBAL_DETECTION_RESULT.algorithm:
+        from .science.global_hough import validate_profile
+
+        registry = AlgorithmRegistry()
+        registry.register(GLOBAL_DETECTION_RESULT)
+        values = dict(registry.validate(job))
+        try:
+            validate_profile(**values)
+        except (TypeError, ValueError, OverflowError):
+            raise ContractError(ErrorCode.INVALID_PARAMETERS) from None
+        band, tile = values.pop("band"), values.pop("tile")
+        return values, band, tile
     if job.algorithm.id in DETECTORS:
         registry = AlgorithmRegistry()
         registry.register(DETECTORS[job.algorithm.id])
@@ -397,7 +410,19 @@ def serve(
     reader = Thread(target=commands, daemon=True)
     reader.start()
     try:
-        if exchange is None:
+        if job.algorithm == GLOBAL_DETECTION_RESULT.algorithm:
+            result = project.register_global_detection(
+                source_id=str(job.inputs["source"].id),
+                job_id=str(job.id),
+                band=band,
+                tile=tile,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+                **parameters,
+            )
+            artifact = ArtifactRef(UUID(result), "vector")
+        elif exchange is None:
             result_id = project.register_result(
                 source_id=str(job.inputs["source"].id),
                 job_id=str(job.id),

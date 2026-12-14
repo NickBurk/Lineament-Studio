@@ -16,6 +16,8 @@ from uuid import uuid4
 
 from ..gis.raster import SidecarError, inspect_dem, require_self_contained
 from .provenance import (
+    GLOBAL_DETECTION_VERSION,
+    is_global_detection,
     is_masked_detection,
     is_vector_result,
     raster_metadata,
@@ -26,6 +28,7 @@ from .provenance import (
 from .manifest import (
     DIRECTORIES,
     FORMAT,
+    GLOBAL_SCHEMA,
     GUARDED_SCHEMA,
     MIGRATION_TARGETS,
     LIMIT,
@@ -99,9 +102,15 @@ CREATE TABLE migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
 
 
 def _supports_result(schema, provenance):
+    if is_global_detection(provenance):
+        return schema == GLOBAL_SCHEMA
     if is_masked_detection(provenance):
-        return schema == GUARDED_SCHEMA
-    return not is_vector_result(provenance) or schema in (SCHEMA, GUARDED_SCHEMA)
+        return schema in (GUARDED_SCHEMA, GLOBAL_SCHEMA)
+    return not is_vector_result(provenance) or schema in (
+        SCHEMA,
+        GUARDED_SCHEMA,
+        GLOBAL_SCHEMA,
+    )
 
 
 def _validate_result_file(path, provenance):
@@ -119,6 +128,16 @@ def _validate_result_file(path, provenance):
         or len(segments) != metadata["feature_count"]
     ):
         raise ProjectError("Published vector differs from provenance")
+    if is_global_detection(provenance):
+        from pyogrio import read_info
+
+        metadata = read_info(path)["dataset_metadata"] or {}
+        try:
+            embedded = json.loads(metadata["LINEAMENT_GLOBAL_DETECTION"])
+        except (KeyError, ValueError, TypeError) as exc:
+            raise ProjectError("Missing or invalid global detection metadata") from exc
+        if embedded != provenance["parameters"]:
+            raise ProjectError("Global detection metadata differs from provenance")
 
 
 class RelinkConfirmationRequired(ProjectError):
@@ -295,7 +314,7 @@ class Project:
                 if target is None:
                     raise ProjectError("Project is already at the latest format")
                 format_version, schema_version = target
-                if schema_version == GUARDED_SCHEMA:
+                if schema_version in (GUARDED_SCHEMA, GLOBAL_SCHEMA):
                     self._read_results(db, project)
                 backup = internal(self.root, f"cache/migration-{uuid4()}")
                 backup.mkdir()
@@ -390,7 +409,7 @@ class Project:
             ) as saved:
                 if any(a != b for a, b in zip_longest(saved.iterdump(), db.iterdump())):
                     raise ProjectError("Legacy project changed after migration backup")
-            if new["schema_version"] == GUARDED_SCHEMA:
+            if new["schema_version"] in (GUARDED_SCHEMA, GLOBAL_SCHEMA):
                 self._read_results(db, old)
             with db:
                 db.execute("UPDATE project SET manifest=?", (after,))
@@ -884,6 +903,87 @@ class Project:
             },
         )
 
+    def register_global_detection(
+        self,
+        *,
+        source_id,
+        job_id,
+        band,
+        tile,
+        canny,
+        hough,
+        cancelled=lambda: False,
+        progress=lambda fraction: None,
+        on_commit_started=lambda: None,
+    ):
+        from lineament_core.science.global_hough import write_global_lineaments
+
+        identity(source_id)
+        identity(job_id)
+        with self._access() as (_, _, project):
+            if project["schema_version"] != GLOBAL_SCHEMA:
+                raise ProjectError(
+                    "Full-raster results require explicit project migration"
+                )
+            asset = self._find_asset(project, source_id)
+            original = self._asset_path(asset)
+        source = {}
+
+        def inspect_snapshot(path):
+            source.update(
+                raster_metadata(inspect_dem(path, band=band, cancelled=cancelled))
+            )
+
+        with tempfile.TemporaryDirectory(prefix="lineament-global-") as tmp:
+            output = Path(tmp) / "lines.gpkg"
+            evidence = write_global_lineaments(
+                original,
+                output,
+                source_checksum=asset["checksum"],
+                band=band,
+                tile=tile,
+                canny=canny,
+                hough=hough,
+                cancelled=cancelled,
+                progress=lambda fraction: notify(progress, 0.9 * fraction),
+                inspect_snapshot=inspect_snapshot,
+                project_source={
+                    "asset_id": source_id,
+                    "source_version_id": asset["source_version_id"],
+                    "checksum": asset["checksum"],
+                },
+            )
+            evidence = json.loads(json.dumps(evidence, allow_nan=False))
+            provenance = dict(
+                schema_version="2",
+                source_asset_id=source_id,
+                source_checksum=asset["checksum"],
+                source_version_id=asset["source_version_id"],
+                source=source,
+                band=band,
+                created_at=now(),
+                algorithm="canny_hough",
+                algorithm_version=GLOBAL_DETECTION_VERSION,
+                parameters=evidence,
+                output=dict(
+                    crs=evidence["coordinate_reference"],
+                    feature_count=evidence["feature_count"],
+                ),
+                output_checksum=digest_file(output, cancelled),
+                dependencies={
+                    **{
+                        key: evidence["edge_grid"][key]
+                        for key in ("rasterio", "gdal", "proj", "numpy", "opencv")
+                    },
+                    "pyogrio": evidence["pyogrio"],
+                },
+            )
+            key = self._publish_computed_result(
+                output, provenance, source_id, job_id, cancelled, on_commit_started
+            )
+        notify(progress, 1.0)
+        return key
+
     def register_result(
         self,
         *,
@@ -911,7 +1011,6 @@ class Project:
             MULTIDIRECTIONAL_ID,
             MULTIDIRECTIONAL_VERSION,
             VERSION,
-            Cancelled,
             Illumination,
             MultidirectionalIllumination,
             run,
@@ -1148,42 +1247,55 @@ class Project:
                     **extra_dependencies,
                 ),
             )
-            with self._access() as (db, before, project):
-                current = self._find_asset(project, source_id)
-                validate_provenance(
-                    provenance,
-                    source_id=source_id,
-                    output_checksum=digest,
-                    bound_asset=current,
-                )
-
-                def check_before_intent():
-                    if cancelled():
-                        raise Cancelled()
-                    self._verify_source(current, cancelled=cancelled)
-                    self.checkpoint("before_commit_boundary")
-                    check_cancelled(cancelled)
-                    on_commit_started()
-
-                key = str(uuid4())
-                self._publish(
-                    db,
-                    before,
-                    project,
-                    source=output,
-                    uri=f"results/{key}{result_suffix(provenance)}",
-                    expected=digest,
-                    validator=lambda path: _validate_result_file(path, provenance),
-                    before_intent=check_before_intent,
-                    cancelled=cancelled,
-                    result=dict(
-                        id=key,
-                        source_id=source_id,
-                        job_id=job_id,
-                        provenance=provenance,
-                    ),
-                )
+            key = self._publish_computed_result(
+                output, provenance, source_id, job_id, cancelled, on_commit_started
+            )
         notify(progress, 1.0)
+        return key
+
+    def _publish_computed_result(
+        self, output, provenance, source_id, job_id, cancelled, on_commit_started
+    ):
+        from lineament_core.science.hillshade import Cancelled
+
+        digest = provenance["output_checksum"]
+        with self._access() as (db, before, project):
+            if not _supports_result(project["schema_version"], provenance):
+                raise ProjectError("Vector results require explicit project migration")
+            current = self._find_asset(project, source_id)
+            validate_provenance(
+                provenance,
+                source_id=source_id,
+                output_checksum=digest,
+                bound_asset=current,
+            )
+
+            def check_before_intent():
+                if cancelled():
+                    raise Cancelled()
+                self._verify_source(current, cancelled=cancelled)
+                self.checkpoint("before_commit_boundary")
+                check_cancelled(cancelled)
+                on_commit_started()
+
+            key = str(uuid4())
+            self._publish(
+                db,
+                before,
+                project,
+                source=output,
+                uri=f"results/{key}{result_suffix(provenance)}",
+                expected=digest,
+                validator=lambda path: _validate_result_file(path, provenance),
+                before_intent=check_before_intent,
+                cancelled=cancelled,
+                result=dict(
+                    id=key,
+                    source_id=source_id,
+                    job_id=job_id,
+                    provenance=provenance,
+                ),
+            )
         return key
 
     @staticmethod

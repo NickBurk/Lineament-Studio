@@ -488,40 +488,14 @@ def export_window_geojson(
     on_commit_started=lambda: None,
 ):
     """Export candidate segments as RFC 7946 lines in longitude/latitude."""
-    import json
-    import os
-    import tempfile
     from dataclasses import asdict
-    from pathlib import Path
 
-    from rasterio import Env
-    from rasterio.warp import transform
-
-    features = []
-    for index, (geometry, length, bearing) in enumerate(result.segments, 1):
-        check_cancelled(cancelled)
-        x, y = zip(*geometry, strict=True)
-        with Env(PROJ_NETWORK="OFF"):
-            longitude, latitude = transform(result.crs_wkt, "EPSG:4326", x, y)
-        features.append(
-            {
-                "type": "Feature",
-                "id": index,
-                "geometry": {
-                    "type": "LineString",
-                    "coordinates": list(zip(longitude, latitude, strict=True)),
-                },
-                "properties": {
-                    "length_m": length,
-                    "grid_bearing_deg": bearing,
-                    **(
-                        {"contributors": result.contributors[index - 1]}
-                        if result.postprocess is not None
-                        else {}
-                    ),
-                },
-            }
-        )
+    features = _geojson_features(
+        result.crs_wkt,
+        result.segments,
+        cancelled,
+        contributors=result.contributors if result.postprocess is not None else None,
+    )
     direct = result.direct_method()
     if direct is not None:
         key, options = direct
@@ -577,6 +551,47 @@ def export_window_geojson(
     }
     if source_evidence is not None:
         collection["lineament_detection"]["source"] = source_evidence
+    _write_geojson(collection, destination, cancelled, on_commit_started)
+
+
+def _geojson_features(crs, segments, cancelled, *, contributors=None):
+    from rasterio import Env
+    from rasterio.warp import transform
+
+    features = []
+    for index, (geometry, length, bearing) in enumerate(segments, 1):
+        check_cancelled(cancelled)
+        x, y = zip(*geometry, strict=True)
+        with Env(PROJ_NETWORK="OFF"):
+            longitude, latitude = transform(crs, "EPSG:4326", x, y)
+        features.append(
+            {
+                "type": "Feature",
+                "id": index,
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": list(zip(longitude, latitude, strict=True)),
+                },
+                "properties": {
+                    "length_m": length,
+                    "grid_bearing_deg": bearing,
+                    **(
+                        {"contributors": contributors[index - 1]}
+                        if contributors is not None
+                        else {}
+                    ),
+                },
+            }
+        )
+    return features
+
+
+def _write_geojson(collection, destination, cancelled, on_commit_started):
+    import json
+    import os
+    import tempfile
+    from pathlib import Path
+
     destination = Path(destination)
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(destination)
@@ -593,6 +608,7 @@ def export_project_detection(root, result_id, destination):
     from pathlib import Path
 
     from lineament_core.infrastructure.data.project import Project
+    from lineament_core.infrastructure.data.provenance import is_global_detection
     from lineament_core.infrastructure.gis.vector import read_candidate_lines
 
     project = Project.open(root)
@@ -606,6 +622,18 @@ def export_project_detection(root, result_id, destination):
         provenance = item["provenance"]
         options = provenance["parameters"]
         crs, segments = read_candidate_lines(Path(root) / item["path"])
+        if is_global_detection(provenance):
+            _write_geojson(
+                {
+                    "type": "FeatureCollection",
+                    "features": _geojson_features(crs, segments, lambda: False),
+                    "lineament_detection": provenance,
+                },
+                destination,
+                lambda: False,
+                lambda: None,
+            )
+            return
         evidence = options["thresholds"]
         export_window_geojson(
             WindowDetection(

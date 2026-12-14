@@ -20,6 +20,7 @@ from lineament_core.domain import ProjectRef, SourceAssetRef
 from lineament_core.infrastructure.data.exchange_jobs import (
     CLASSICAL_MODELS,
     GLOBAL_DETECTION_EXPORT,
+    GLOBAL_DETECTION_RESULT,
     GUARDED_DETECTION_EXPORT,
     OSM_PBF,
 )
@@ -122,16 +123,8 @@ def _smoke_guarded_detection(bundled, directory):
             duplicate_tolerance_m=2,
         ),
     )
-    geojson, gpkg = directory / "отдельно.geojson", directory / "вся-цмр.gpkg"
-    for descriptor, options, output in (
-        (GUARDED_DETECTION_EXPORT, bounded, geojson),
-        (GLOBAL_DETECTION_EXPORT, global_options, gpkg),
-        (MASKED_DESCRIPTOR, bounded, None),
-    ):
-        if output is None:
-            with closing(Project.open(root)) as project:
-                assert project.snapshot() == before
-                project.migrate(confirmed=True)
+
+    def run_detection(descriptor, options, output=None):
         job = Job(uuid4(), ref, descriptor.algorithm, inputs, options, "standard")
         extra = () if output is None else ("--exchange-target", output)
         worker = bundled("--worker", root, *extra, request=encode_command(job))
@@ -143,6 +136,18 @@ def _smoke_guarded_detection(bundled, directory):
             lifecycle.accept_frame(frame)
         assert lifecycle.finish(worker.returncode) is JobState.COMPLETED
         assert lifecycle.result.artifacts[0].kind in descriptor.output_kinds
+
+    geojson, gpkg = directory / "отдельно.geojson", directory / "вся-цмр.gpkg"
+    for descriptor, options, output in (
+        (GUARDED_DETECTION_EXPORT, bounded, geojson),
+        (GLOBAL_DETECTION_EXPORT, global_options, gpkg),
+        (MASKED_DESCRIPTOR, bounded, None),
+    ):
+        if output is None:
+            with closing(Project.open(root)) as project:
+                assert project.snapshot() == before
+                project.migrate(confirmed=True)
+        run_detection(descriptor, options, output)
     detached = json.loads(geojson.read_bytes())
     assert len(detached["features"]) == 2
     assert detached["lineament_detection"]["source"]["asset_id"] == asset
@@ -158,10 +163,20 @@ def _smoke_guarded_detection(bundled, directory):
         == 64 * 96 - 160
     )
     assert read_candidate_lines(root / persisted["path"])[1] == segments
+    with closing(Project.open(root)) as project:
+        project.migrate(confirmed=True)
+    run_detection(GLOBAL_DETECTION_RESULT, global_options)
+    with closing(Project.open(root)) as project:
+        latest = project.snapshot()
+    assert latest["format_version"] == "2.2" and latest["schema_version"] == "5"
+    by_version = {r["provenance"]["algorithm_version"]: r for r in latest["results"]}
+    assert by_version["1.4.0"] == persisted
+    assert read_candidate_lines(root / by_version["1.5.0"]["path"])[1] == segments
     return {
         "guarded_detached": "passed",
         "global_detached": "passed",
         "guarded_reopen": "passed",
+        "global_catalog_reopen": "passed",
     }
 
 

@@ -6,6 +6,7 @@ from lineament_core.application import AlgorithmDescriptor, Parameter, Parameter
 from lineament_core.domain import AlgorithmRef
 from lineament_core.science.classical_ensembles import EXTRA_TREES, GRADIENT_BOOST
 from lineament_core.science.detection import MASKED_DESCRIPTOR
+from .provenance import GLOBAL_DETECTION_VERSION
 
 GUARDED_DETECTION_EXPORT = replace(
     MASKED_DESCRIPTOR,
@@ -26,6 +27,12 @@ GLOBAL_DETECTION_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
     scientific_spec="03_ALGORITHMS/DETECTION_ENGINE.md",
+)
+
+GLOBAL_DETECTION_RESULT = replace(
+    GLOBAL_DETECTION_EXPORT,
+    algorithm=AlgorithmRef("canny_hough", GLOBAL_DETECTION_VERSION),
+    output_kinds=frozenset({"vector"}),
 )
 
 REVIEW_EXPORT = AlgorithmDescriptor(

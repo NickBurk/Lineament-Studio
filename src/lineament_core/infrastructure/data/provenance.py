@@ -56,10 +56,219 @@ def is_masked_detection(record):
     )
 
 
+GLOBAL_DETECTION_VERSION = "1.5.0"
+
+
+def is_global_detection(record):
+    return (
+        record["algorithm"] == "canny_hough"
+        and record["algorithm_version"] == GLOBAL_DETECTION_VERSION
+    )
+
+
+def _validate_global_detection(record):
+    from rasterio.crs import CRS
+
+    from lineament_core.science.global_hough import validate_profile
+
+    source, output, evidence = (
+        record[key] for key in ("source", "output", "parameters")
+    )
+    _validate_raster_metadata(source)
+    if (
+        type(evidence) is not dict
+        or type(output) is not dict
+        or type(record["dependencies"]) is not dict
+        or evidence.keys()
+        != {
+            "method",
+            "coordinate_reference",
+            "source_band",
+            "fingerprints",
+            "canny",
+            "hough",
+            "edge_grid",
+            "angle_table_checksum",
+            "edge_count",
+            "peak_count",
+            "metres_per_unit",
+            "transform",
+            "memory_budget_bytes",
+            "pyogrio",
+            "feature_count",
+            "contributors",
+            "project_source",
+        }
+        or evidence["method"] != "global-standard-hough-candidate"
+        or output.keys() != {"crs", "feature_count"}
+        or CRS.from_wkt(output["crs"]) != CRS.from_wkt(source["crs"])
+        or not CRS.from_wkt(output["crs"]).is_projected
+        or evidence["coordinate_reference"] != output["crs"]
+        or evidence["transform"] != source["transform"][:6]
+        or evidence["metres_per_unit"] != source["horizontal_metres_per_unit"]
+        or type(record["band"]) is not int
+        or record["band"] != source["band"]
+        or record["band"] != evidence["source_band"]
+        or evidence["project_source"]
+        != {
+            "asset_id": record["source_asset_id"],
+            "source_version_id": record["source_version_id"],
+            "checksum": record["source_checksum"],
+        }
+        or type(evidence["fingerprints"]) is not dict
+        or type(evidence["edge_grid"]) is not dict
+        or type(evidence["contributors"]) is not list
+        or evidence["fingerprints"].keys() != {"source", "edges", "observed"}
+        or evidence["fingerprints"]["source"] != record["source_checksum"]
+        or evidence["edge_grid"]["source_checksum"] != record["source_checksum"]
+        or type(output["feature_count"]) is not int
+        or output["feature_count"] != evidence["feature_count"]
+        or output["feature_count"] != len(evidence["contributors"])
+        or type(evidence["memory_budget_bytes"]) is not int
+        or evidence["memory_budget_bytes"] != 512 * 1024**2
+        or record["dependencies"].keys() != DEPENDENCIES | {"opencv", "pyogrio"}
+        or any(type(v) is not str or not v for v in record["dependencies"].values())
+        or datetime.fromisoformat(record["created_at"]).utcoffset() is None
+    ):
+        raise ValueError("Invalid global detection provenance")
+    canny, hough, grid = (evidence[key] for key in ("canny", "hough", "edge_grid"))
+    if type(canny) is not dict or type(hough) is not dict:
+        raise ValueError("Invalid global detection options")
+    validate_profile(canny, hough, band=record["band"], tile=grid["tile"])
+    runtime = DEPENDENCIES | {"opencv"}
+    if (
+        grid.keys()
+        != runtime
+        | {
+            "source_checksum",
+            "valid_sample_count",
+            "usable_gradient_count",
+            "positive_gradient_count",
+            "elevation_min",
+            "elevation_max",
+            "thresholds",
+            "tile",
+            "halo",
+        }
+        or any(grid[k] != record["dependencies"][k] for k in runtime)
+        or evidence["pyogrio"] != record["dependencies"]["pyogrio"]
+        or type(grid["halo"]) is not int
+        or grid["halo"]
+        != math.ceil(3 * canny["sigma"]) + canny.get("aperture", 3) // 2 + 1
+        or record["band"] > source["bands"]
+    ):
+        raise ValueError("Invalid global detection grid evidence")
+    valid, usable, positive, edges, peaks = (
+        grid["valid_sample_count"],
+        grid["usable_gradient_count"],
+        grid["positive_gradient_count"],
+        evidence["edge_count"],
+        evidence["peak_count"],
+    )
+    if (
+        any(type(n) is not int for n in (valid, usable, positive, edges, peaks))
+        or not 0
+        <= edges
+        <= positive
+        <= usable
+        <= valid
+        <= source["width"] * source["height"]
+        or not 0 <= peaks <= hough["max_peaks"]
+        or not 0 <= output["feature_count"] <= hough["max_segments"]
+        or not all(valid_number(grid[k]) for k in ("elevation_min", "elevation_max"))
+        or grid["elevation_min"] > grid["elevation_max"]
+    ):
+        raise ValueError("Invalid global detection counts")
+    thresholds = grid["thresholds"]
+    if canny.get("percentile", False):
+        if (
+            type(thresholds) is not dict
+            or thresholds.keys()
+            != {
+                "low_percentile",
+                "high_percentile",
+                "low_threshold",
+                "high_threshold",
+                "positive_gradient_count",
+            }
+            or (thresholds["low_percentile"], thresholds["high_percentile"])
+            != (canny["low"], canny["high"])
+            or type(thresholds["positive_gradient_count"]) is not int
+            or thresholds["positive_gradient_count"] != positive
+            or not all(
+                valid_number(thresholds[k]) for k in ("low_threshold", "high_threshold")
+            )
+            or not (
+                0 < thresholds["low_threshold"] <= thresholds["high_threshold"]
+                if positive
+                else (thresholds["low_threshold"], thresholds["high_threshold"])
+                == (0, 0)
+            )
+        ):
+            raise ValueError("Invalid global percentile thresholds")
+    elif thresholds is not None:
+        raise ValueError("Absolute global detection has no percentile evidence")
+    for digest in (
+        *evidence["fingerprints"].values(),
+        evidence["angle_table_checksum"],
+    ):
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            raise ValueError("Invalid global detection fingerprint")
+    from lineament_core.science.global_hough import angle_table
+
+    if evidence["angle_table_checksum"] != angle_table(hough["angle_count"])[1]:
+        raise ValueError("Invalid global detection angle table")
+    identities = set()
+    for number, item in enumerate(evidence["contributors"], 1):
+        if (
+            type(item) is not dict
+            or item.keys()
+            != {"fid", "identity", "votes", "support_count", "duplicates"}
+            or type(item["fid"]) is not int
+            or item["fid"] != number
+            or any(type(item[k]) is not int for k in ("votes", "support_count"))
+            or not hough["min_votes"] <= item["votes"] <= edges
+            or not 2 <= item["support_count"] <= item["votes"]
+            or type(item["duplicates"]) is not list
+        ):
+            raise ValueError("Invalid global detection contributor")
+        for contributor in (item["identity"], *item["duplicates"]):
+            key = _global_segment_identity(contributor, source, hough["angle_count"])
+            if key in identities:
+                raise ValueError("Duplicate global detection identity")
+            identities.add(key)
+
+
+def _global_segment_identity(identity, source, angle_count):
+    if (
+        type(identity) is not list
+        or len(identity) != 3
+        or type(identity[0]) is not int
+        or not 0 <= identity[0] < angle_count
+        or type(identity[1]) is not int
+        or type(identity[2]) is not list
+        or len(identity[2]) != 2
+    ):
+        raise ValueError("Invalid global detection identity")
+    ends = identity[2]
+    for point in ends:
+        if (
+            type(point) is not list
+            or len(point) != 2
+            or any(type(value) is not int for value in point)
+            or not 0 <= point[0] < source["width"]
+            or not 0 <= point[1] < source["height"]
+        ):
+            raise ValueError("Invalid global detection endpoint")
+    if ends[0] >= ends[1]:
+        raise ValueError("Global detection endpoints must be sorted and distinct")
+    return identity[0], identity[1], tuple(map(tuple, ends))
+
+
 def is_vector_result(record):
     if type(record["algorithm"]) is not str:
         return False
-    if is_masked_detection(record):
+    if is_masked_detection(record) or is_global_detection(record):
         return True
     if record["algorithm_version"] == POST_DESCRIPTOR.algorithm.version:
         return record["algorithm"] == POST_DESCRIPTOR.algorithm.id
@@ -157,6 +366,9 @@ def validate_provenance(record, *, source_id, output_checksum, bound_asset=None)
             or record["source_checksum"] != bound_asset["checksum"]
         ):
             raise ValueError("Source snapshot differs from declared source version")
+        if is_global_detection(record):
+            _validate_global_detection(record)
+            return encode(record)
         if is_vector_result(record):
             from rasterio.crs import CRS
 

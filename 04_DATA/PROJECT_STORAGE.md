@@ -129,3 +129,13 @@ to resume. The application records the original manifest and SQLite
 backup in the reported `cache/migration-*` directory. Project input
 and result files stay in place. Readers without 2.1/4 support decline
 such projects before loading or writing results.
+
+### Whole-DEM result publication
+
+[CCR-012](../docs/parallel/CONTRACT_CHANGE_REQUESTS.md#ccr-012--full-raster-det-001-project-publication)
+requires Manifest 2.2 / SQLite schema 5 for stored Canny/Hough 1.5.0 results.
+Upgrade a 2.1/4 project using the same explicit confirmation and backup
+procedure. The saved GeoPackage retains projected geometry. The catalog
+binds it to the input asset version, its checksum and the scientific run
+evidence. Desktop GeoJSON export transforms the coordinates to WGS84.
+Detached GeoPackage export remains available with a compatible older project.

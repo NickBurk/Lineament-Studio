@@ -657,6 +657,7 @@ def write_global_lineaments(
     tile=512,
     memory_bytes=512 * 1024**2,
     project_source=None,
+    inspect_snapshot=None,
     cancelled=lambda: False,
     progress=lambda fraction: None,
     on_commit_started=lambda: None,
@@ -699,6 +700,8 @@ def write_global_lineaments(
         require_self_contained(source)
         if digest_file(snapshot, cancelled) != source_checksum:
             raise ValueError("Global Hough source checksum mismatch")
+        if inspect_snapshot is not None:
+            inspect_snapshot(snapshot)
         edge_evidence = write_tiled_canny_edges(
             snapshot,
             edge_grid,
@@ -749,7 +752,7 @@ def write_global_lineaments(
                 "identity": line.identity,
                 "votes": line.peak.votes,
                 "support_count": line.support_count,
-                "duplicates": line.duplicate_ids,
+                "duplicates": list(line.duplicate_ids),
             }
             for index, line in enumerate(result, 1)
         ]
