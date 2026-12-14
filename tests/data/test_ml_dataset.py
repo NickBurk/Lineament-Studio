@@ -19,6 +19,7 @@ from lineament_core.infrastructure.data.ml_dataset import (
     _surviving_labels,
     export_trained_forest,
 )
+from lineament_core.infrastructure.data.model_archive import validate_model_archive
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.wire import encode_command
 
@@ -100,6 +101,22 @@ def test_bound_project_dataset_forest_archive_and_forged_annotation(
         assert set(report["metrics"]) == {"train", "validation", "test"}
         assert all(len(value) == 2 for value in report["examples"].values())
         assert "forest.yml" in archive.namelist()
+        model = archive.read("forest.yml")
+    assert validate_model_archive(output) == report
+
+    incorrect = tmp_path / "incorrect-model.zip"
+    with ZipFile(incorrect, "x", ZIP_DEFLATED) as archive:
+        archive.writestr("metadata.json", encode(report))
+        archive.writestr("forest.yml", model + b"\nchanged")
+    with pytest.raises(ValueError, match="Model checksum differs"):
+        validate_model_archive(incorrect)
+
+    unsafe = tmp_path / "unsafe-model.zip"
+    with ZipFile(unsafe, "x", ZIP_DEFLATED) as archive:
+        archive.writestr("metadata.json", encode(report))
+        archive.writestr("../forest.yml", model)
+    with pytest.raises(ValueError, match="members differ"):
+        validate_model_archive(unsafe)
 
     forged = tmp_path / "forged.zip"
     with ZipFile(dataset) as original, ZipFile(forged, "w") as archive:
