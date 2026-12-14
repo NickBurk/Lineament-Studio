@@ -1,0 +1,55 @@
+name: CCR-009 native Windows dependency resolution experiment
+
+on:
+  push:
+    branches: ['feature/verify-ccr009-resolution']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: microsoft/vcpkg
+          ref: d07e37a8b507a250a09696253b41e1a82df0240e
+          fetch-depth: 0
+          path: vcpkg
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: rasterio/rasterio
+          ref: d8d81ce1d04ca28abe8b94016d35b4337294b658
+          path: rasterio
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: geopandas/pyogrio
+          ref: d5ce9ca03d15e4477b91fa4aee3732d256692f32
+          path: pyogrio
+      - name: Resolve both upstream manifests with a supported OpenSSL overlay
+        shell: pwsh
+        run: |
+          ./vcpkg/bootstrap-vcpkg.bat -disableMetrics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $root = (Get-Location).Path
+          $overlay = "$root/vcpkg/ports/openssl"
+          $env:VCPKG_ROOT = "$root/vcpkg"
+          foreach ($case in @(
+            @{name='rasterio'; triplet='x64-windows'; triplets="$root/vcpkg/triplets"},
+            @{name='pyogrio'; triplet='x64-windows-dynamic-release'; triplets="$root/pyogrio/ci/custom-triplets"}
+          )) {
+            $name = $case.name
+            $plan = "ccr009-$name-plan.txt"
+            ./vcpkg/vcpkg.exe install --dry-run --triplet=$($case.triplet) --x-manifest-root="$root/$name/ci" --x-install-root="$root/install-$name" --overlay-ports="$overlay" --overlay-triplets="$($case.triplets)" 2>&1 | Tee-Object -FilePath $plan
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if (-not (Select-String -Path $plan -Pattern 'openssl.*3\.5\.10')) {
+              throw "OpenSSL 3.5.10 was not selected for $name"
+            }
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ccr009-dependency-resolution
+          path: ccr009-*-plan.txt
