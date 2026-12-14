@@ -258,11 +258,13 @@ tests per OS). The full-raster kernel and detached GeoPackage path
 passed at #71 `edbe224` and #72 `7452c5b` (840 and 842 per OS).
 A 20,000 × 20,000 analytical mixed-NoData DEM exercised the detached
 path on hosted Windows. Project publication, map, export and reopen
-are implemented in [CCR-012 candidate #73](https://github.com/NickBurk/Lineament-Studio/pull/73).
-The candidate and regional scientific acceptance remain open.
+were integrated in #73 at `aa830b3cb537f242d60d9b307c26b13ce7b6b532`.
+Both exact-merge JUnit archives reported 916 tests, zero failures, errors
+and skips. Regional scientific acceptance remains open.
 [CI #70](https://github.com/NickBurk/Lineament-Studio/actions/runs/49011678275) ·
 [CI #71](https://github.com/NickBurk/Lineament-Studio/actions/runs/49013146852) ·
-[CI #72](https://github.com/NickBurk/Lineament-Studio/actions/runs/49046987277)
+[CI #72](https://github.com/NickBurk/Lineament-Studio/actions/runs/49046987277) ·
+[CI #73](https://github.com/NickBurk/Lineament-Studio/actions/runs/49278525124)
 
 DATA-005 local import supports GeoJSON, GeoPackage and PBF through
 #50, #58 and #59. OSM-001 Online integrated at `9b4de48` with
@@ -275,6 +277,17 @@ reported 866 tests with zero failures, errors or skips. This confirms
 the supported report profile. Keep REP-001 in progress until all
 mandatory formats and report content are accepted.
 [CI #49](https://github.com/NickBurk/Lineament-Studio/actions/runs/49066881489)
+
+### Detached Geological Order
+
+RANK-003 remains `IN_PROGRESS`. PR #45 integrated the versioned
+detached annotation workflow at `5bfe3b31a7f389402fac210abd564ee6d5287099`.
+Its candidate passed 921 tests on each OS and 62 frozen tests. The
+verified frozen tree matches that merge. Exact merge CI and the
+in-project annotation catalog remain open.
+[Candidate Core CI](https://github.com/NickBurk/Lineament-Studio/actions/runs/49275669839) ·
+[Candidate Windows](https://github.com/NickBurk/Lineament-Studio/actions/runs/49275669792) ·
+[Exact merge CI](https://github.com/NickBurk/Lineament-Studio/actions/runs/49380051653)
 
 ### Classical ML evidence
 
