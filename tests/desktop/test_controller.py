@@ -592,6 +592,9 @@ def test_desktop_subset_detection_on_a_dem_larger_than_worker_window(
 
 
 def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monkeypatch):
+    import json
+
+    from pyogrio import read_info
     from PySide6.QtWidgets import QFileDialog, QMessageBox
 
     app = QApplication.instance() or QApplication([])
@@ -643,16 +646,24 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
         assert controller.snapshot["results"] == []
         from lineament_core.infrastructure.gis.vector import read_candidate_lines
 
+        assert not window.global_min_votes.isEnabled()
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_global"))
+        assert window.global_min_votes.isEnabled()
+        assert window.global_min_votes.value() == 20
+        window.global_min_votes.setValue(21)
         assert window.actions["export_global"].isEnabled()
         native = tmp_path / "вся-цмр.gpkg"
         controller.export_global_detection(native)
         _until(lambda: not window._busy)
+        metadata = read_info(native)["dataset_metadata"]["LINEAMENT_GLOBAL_DETECTION"]
+        assert json.loads(metadata)["hough"]["min_votes"] == 21
         crs, segments = read_candidate_lines(native)
         assert rasterio.crs.CRS.from_wkt(crs).to_epsg() == 32633
         assert {geometry[0][0] for geometry, _, _ in segments} == {500063}
         assert len(segments) >= 2
         assert (root / "project.lspx").read_bytes() == before
         assert controller.snapshot["results"] == []
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_guarded"))
         monkeypatch.setattr(
             QFileDialog, "getExistingDirectory", lambda *args: str(root)
         )
@@ -682,6 +693,7 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
         _until(lambda: not window._busy)
         assert output.read_bytes().count(b"LineString") == 2
         window.algorithm.setCurrentIndex(window.algorithm.findData("canny_global"))
+        assert window.global_min_votes.value() == 21
         with pytest.raises(ValueError, match="2.2"):
             controller.run_selected()
         window.actions["upgrade"].trigger()
@@ -694,6 +706,7 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
             for result in controller.snapshot["results"]
             if result["provenance"]["algorithm_version"] == "1.5.0"
         )
+        assert global_result["provenance"]["parameters"]["hough"]["min_votes"] == 21
         index = next(
             i
             for i in range(window.layers.topLevelItemCount())
@@ -704,9 +717,8 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
         global_export = tmp_path / "вся-цмр.geojson"
         controller.export_selected(global_export)
         _until(lambda: not window._busy)
-        import json
-
         contents = json.loads(global_export.read_bytes())
+        assert contents["lineament_detection"]["parameters"]["hough"]["min_votes"] == 21
         assert len(contents["features"]) >= 2
         for line in contents["features"]:
             assert all(
