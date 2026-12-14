@@ -70,6 +70,42 @@ requires explicit confirmed decisions and a separate derived set. Geological
 Order and class dictionary choices remain under their existing requirements
 and OQ-35. Detached exports do not authorize a new Project format.
 
+
+### Revision catalog and Model Registry compatibility proposal
+
+Scope is REV-001–006, DS-003 and ML-002. The proposed next project pair
+is Manifest 2.3 / SQLite 6, reached from 2.2/5 through explicit
+confirmation and the existing verified backup. Keep all four historical
+pairs readable and preserve detached review and model export. An old
+reader must refuse the new pair and its migration intent before
+recovery or any semantic write.
+
+Each cataloged annotation set binds one permanent UUID and expert to
+one exact source result checksum. Each immutable revision stores the
+snapshot format, revision number, canonical checksum and prior revision
+checksum. Publication must match the current revision under the Project
+lock; stale or divergent revisions cannot replace it. A revision
+continues the exact prior history including status, geometry and
+geological attribution. Derived consensus retains source checksums and
+independent attribution. Dataset export resolves and records the
+selected immutable revision, including historical revisions.
+
+The Model Registry will record immutable model archive UUIDs and
+checksums, exact ML method/version, feature schema, training dataset and
+annotation revision/checksums, source binding, runtime, seed and split
+metrics. Registration validates bounded archives before publishing; it
+does not execute model payloads or activate a model. Keep the existing
+trainer and versioned model archive. Reuse the current Project stage,
+intent, lock, receipt and recovery model for both artifact kinds. Keep
+Wire 1.0 where additive operations preserve existing readers.
+
+Review before activation: stale concurrent publication, explicit
+migration and rollback, failure before/after PREPARED, predecessor
+refusal with unchanged bytes, detached import/export compatibility,
+model metadata tampering, Dataset export after reopen and cataloged
+revision history on both operating systems. Catalog schema and the
+release acceptance gates remain pending.
+
 ## CCR-008 — geological order in detached review snapshots
 
 The existing PR #45 trial proposes a separately versioned detached annotation
