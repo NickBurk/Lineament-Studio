@@ -68,7 +68,7 @@ def main():
     assert ok and (scratch / "shaded.tif").is_file(), result
     print("QGIS saved Modeler Hillshade ran and produced GeoTIFF.", flush=True)
 
-    from qgis.PyQt.QtCore import QEventLoop, QTimer
+    from qgis.PyQt.QtCore import QEventLoop, Qt, QTimer
     from processing.gui.BatchAlgorithmDialog import BatchAlgorithmDialog
 
     algorithm = app.processingRegistry().createAlgorithmById(
@@ -89,6 +89,9 @@ def main():
     completed = []
     summary = []
     dialog = ObservedBatchDialog(algorithm)
+    # Retain the native test dialog until the final summary callback.
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
+    dialog.show()
     dialog_closed = False
 
     def mark_closed():
@@ -138,6 +141,7 @@ def main():
     QgsProject.instance().clear()
     if not dialog_closed:
         dialog.close()
+    app.processEvents()
     print("QGIS Batch fixture cleanup completed.", flush=True)
 
 
