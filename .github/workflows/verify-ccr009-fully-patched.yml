@@ -114,6 +114,17 @@ jobs:
         shell: pwsh
         run: |
           $python = (Resolve-Path .venv/Scripts/python.exe).Path
+          # PyInstaller searches PATH for transitive Windows DLLs.
+          $patchedRoot = Split-Path $env:PATCHED_PYTHON
+          $env:PATH = "$patchedRoot/DLLs;$patchedRoot;$env:PATH"
+          $runtimeDll = @(where.exe libssl-3-x64.dll)
+          if ($LASTEXITCODE -ne 0 -or $runtimeDll.Count -lt 1) { throw 'No CPython TLS input found on PATH' }
+          $chosen = Get-Item -LiteralPath $runtimeDll[0]
+          if ($chosen.VersionInfo.FileVersion -notmatch '^3\.5\.10(\.|$)' -or
+              -not $chosen.FullName.StartsWith($patchedRoot, [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'The pinned patched CPython TLS input must come first'
+          }
+          Write-Host "First PyInstaller TLS search input: $($chosen.FullName)"
           & $python -m PyInstaller --noconfirm --clean --onedir --console --name LineamentStudio --collect-all rasterio --collect-all PySide6 --collect-all pyogrio packaging/launch.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $target = Join-Path $env:RUNNER_TEMP LineamentStudio
@@ -122,7 +133,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $tls = @(Get-ChildItem $target -Recurse -File | Where-Object { $_.Name -match '^lib(ssl|crypto)-.*\.dll$' })
           $tls | ForEach-Object {
-            @{name=$_.Name; version=$_.VersionInfo.FileVersion; sha256=(Get-FileHash $_.FullName).Hash}
+            @{name=$_.Name; path=[IO.Path]::GetRelativePath($target, $_.FullName); version=$_.VersionInfo.FileVersion; sha256=(Get-FileHash $_.FullName).Hash}
           } | ConvertTo-Json | Set-Content ccr009-frozen-tls.json
           if (@($tls | Where-Object { $_.VersionInfo.FileVersion -notmatch '^3\.5\.10(\.|$)' }).Count -ne 0) {
             throw 'Unexpected TLS branch in the frozen experiment'
