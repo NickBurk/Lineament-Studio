@@ -7,8 +7,6 @@ from pathlib import Path
 from stat import S_ISREG
 from tempfile import TemporaryDirectory
 
-from rasterio.crs import CRS
-
 from ..data.manifest import external
 
 
@@ -138,6 +136,7 @@ def _native_faults(path, suffix):
     from pyogrio import list_layers, read_info
     from pyogrio.errors import DataSourceError, DataLayerError, GeometryError
     from pyogrio.raw import read, write
+    from rasterio.crs import CRS
 
     driver, copy = {
         ".gpkg": ("GPKG", _copy_geopackage),
@@ -193,6 +192,8 @@ def _native_faults(path, suffix):
 
 
 def read_fault_traces(path):
+    from rasterio.crs import CRS
+
     path = external(str(Path(path).absolute()))
     suffix = path.suffix.lower()
     if suffix in {".gpkg", ".shp"}:
