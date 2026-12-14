@@ -1,7 +1,7 @@
 """Detached comparison and explicit immutable consensus publication."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4
 
 from lineament_core.domain import require_id, require_label
-from lineament_core.review import compare_reviews
+from lineament_core.review import GeologicalAssignment, compare_reviews
 
 from ..execution import check_cancelled
 from ..gis.vector import read_candidate_lines
@@ -43,6 +43,7 @@ class _Alternative:
     feature_type: str | None
     field_check: bool
     geometry: tuple[tuple[float, float], ...]
+    geological_order: GeologicalAssignment | None = None
 
     def substantive(self):
         return (
@@ -63,6 +64,16 @@ class _Alternative:
             "geometry": self.geometry,
         }
 
+    def geological_evidence(self):
+        order = self.geological_order
+        if order is None:
+            return None
+        return dict(
+            asdict(order),
+            assigned_by=str(order.assigned_by),
+            assigned_at=order.assigned_at.isoformat(),
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class ConsensusRow:
@@ -76,14 +87,38 @@ class ConsensusRow:
         first = self.alternatives[0].substantive()
         return any(entry.substantive() != first for entry in self.alternatives[1:])
 
-    def snapshot(self):
-        return {
+    def _geological_status(self):
+        orders = [
+            entry.geological_order if entry is not None else None
+            for entry in self.alternatives
+        ]
+        if all(order is None for order in orders):
+            return "unassigned"
+        if any(order is None for order in orders):
+            return "unresolved"
+        first = orders[0]
+        if all(
+            (order.scheme, order.order) == (first.scheme, first.order)
+            for order in orders
+        ):
+            return "agreement"
+        return "unresolved"
+
+    def snapshot(self, *, geological=False):
+        alternatives = []
+        for entry in self.alternatives:
+            item = entry.snapshot() if entry else None
+            if geological and item is not None:
+                item["geological_order"] = entry.geological_evidence()
+            alternatives.append(item)
+        row = {
             "candidate_id": self.candidate_id,
             "disputed": self.disputed,
-            "alternatives": [
-                entry.snapshot() if entry else None for entry in self.alternatives
-            ],
+            "alternatives": alternatives,
         }
+        if geological:
+            row["geological_order_status"] = self._geological_status()
+        return row
 
 
 def _digest(value):
@@ -99,11 +134,12 @@ class ConsensusPreview:
     projected_crs: str
     sources: tuple[tuple[UUID, UUID, int, str], ...]
     rows: tuple[ConsensusRow, ...]
+    annotation_schema_version: int = 1
 
     def snapshot(self):
         return {
-            "schema_version": 1,
-            "annotation_schema_version": 1,
+            "schema_version": self.annotation_schema_version,
+            "annotation_schema_version": self.annotation_schema_version,
             "project_id": str(self.project_id),
             "result_id": str(self.result_id),
             "result_checksum": self.result_checksum,
@@ -118,7 +154,10 @@ class ConsensusPreview:
                 }
                 for set_id, reviewer_id, revision, digest in self.sources
             ],
-            "rows": [row.snapshot() for row in self.rows],
+            "rows": [
+                row.snapshot(geological=self.annotation_schema_version == 2)
+                for row in self.rows
+            ],
         }
 
 
@@ -134,7 +173,7 @@ def preview_consensus(project, paths, *, cancelled=lambda: False):
         reviews.append(import_review_snapshot(project, path))
     if len({item.reviewer_id for item in reviews}) != len(reviews):
         raise ValueError("Consensus requires distinct reviewer attribution")
-    compared = compare_reviews(*reviews)
+    compared = compare_reviews(*reviews, allow_mixed_versions=True)
     if not 1 <= len(compared) <= MAX_CANDIDATES:
         raise ValueError(
             "Consensus requires a bounded nonempty set of reviewed candidates"
@@ -180,6 +219,7 @@ def preview_consensus(project, paths, *, cancelled=lambda: False):
                         alternative.feature_type,
                         alternative.needs_field_check,
                         points,
+                        alternative.geological_order,
                     )
                 )
         rows.append(ConsensusRow(candidate, tuple(entries)))
@@ -199,6 +239,7 @@ def preview_consensus(project, paths, *, cancelled=lambda: False):
             for item in reviews
         ),
         tuple(rows),
+        max(item.format_version for item in reviews),
     )
     if len(encode(preview.snapshot())) > MAX_OUTPUT_BYTES:
         raise ValueError("Consensus preview exceeds 16 MiB")

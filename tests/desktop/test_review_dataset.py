@@ -2,6 +2,7 @@
 
 import base64
 import json
+from hashlib import sha256
 import struct
 from dataclasses import replace
 import re
@@ -23,7 +24,7 @@ from lineament_core.infrastructure.data.review_snapshot import (
     export_review_snapshot,
     import_review_snapshot,
 )
-from lineament_core.review import ReviewStatus
+from lineament_core.review import GeologicalAction, ReviewStatus
 from lineament_desktop import controller as presentation
 from lineament_desktop.controller import ProjectController
 from lineament_desktop.review_dialog import ReviewEntry
@@ -108,7 +109,20 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
                 True,
                 None,
             ),
-            ReviewEntry(1, "", "", ReviewStatus.ACCEPTED, "checked", False, initial),
+            ReviewEntry(
+                1,
+                "",
+                "",
+                ReviewStatus.ACCEPTED,
+                "checked",
+                False,
+                initial,
+                GeologicalAction.ASSIGN,
+                "II",
+                "Field set",
+                "Field book B7",
+                4,
+            ),
         )
     )
     destinations = iter((initial, updated, archive))
@@ -147,6 +161,9 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
             review = import_review_snapshot(project, updated)
             assert str(review.source.result_id) == result
             assert review.reviewer_id == reviewer
+            assert review.format_version == 2
+            assert review.decisions[-1].geological_order.order.label == "II"
+            assert review.decisions[-1].geological_order.assigned_by == reviewer
             assert [item.status for item in review.decisions] == [
                 ReviewStatus.UNCERTAIN,
                 ReviewStatus.ACCEPTED,
@@ -164,6 +181,10 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         with ZipFile(archive) as bundle:
             manifest = json.loads(bundle.read("manifest.json"))
             assert manifest["annotation_set_revision"] == 2
+            assert manifest["annotation_schema_version"] == 2
+            assert manifest["annotation_snapshot_checksum"] == (
+                "sha256:" + sha256(verified_snapshot).hexdigest()
+            )
             assert {item["status"] for item in manifest["annotations"].values()} == {
                 "accepted"
             }
@@ -182,6 +203,7 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
                 id=uuid4(),
                 reviewer_id=uuid4(),
                 decisions=(replace(review.decisions[0], status=ReviewStatus.REJECTED),),
+                format_version=1,
             )
             export_review_snapshot(project, peer, peer_path)
         finally:
@@ -207,6 +229,15 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         def choose(_, displayed, paths):
             assert paths == (updated, peer_path)
             assert displayed["rows"][0]["disputed"]
+            assert displayed["schema_version"] == 2
+            assert [entry["checksum"] for entry in displayed["sources"]] == [
+                "sha256:" + sha256(content).hexdigest()
+                for content in (verified_snapshot, peer_path.read_bytes())
+            ]
+            assert displayed["rows"][0]["geological_order_status"] == "unresolved"
+            assert displayed["rows"][0]["alternatives"][0]["geological_order"][
+                "assigned_by"
+            ] == str(reviewer)
             return adjudicator, {1: Adjudication(peer.id, "Independent field evidence")}
 
         monkeypatch.setattr(presentation, "consensus_choices", choose)

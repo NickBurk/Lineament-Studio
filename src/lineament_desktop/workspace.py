@@ -38,6 +38,16 @@ from lineament_core.science.detection import DETECTORS
 
 _TEXT = {
     "en": {
+        "geology_order": "Geological order",
+        "geology_keep": "Keep current",
+        "geology_assign": "Assign explicitly",
+        "geology_clear": "Clear assignment",
+        "geology_label": "Order label",
+        "geology_scheme": "Classification scheme",
+        "geology_evidence": "Evidence source",
+        "geology_confidence": "Expert confidence",
+        "geology_notes": "Geological notes",
+        "geology_required": "Enter an order label, classification scheme and evidence source.",
         "review_advice": "Labeling and QA suggestions",
         "review_advice_use_snapshot": "Use a saved expert Annotation Set to identify pending candidates?",
         "review_advice_summary": "Pending: {pending}. Flagged: {flagged}. Showing {shown} rows. Save decisions in Review Studio.",
@@ -251,6 +261,16 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "geology_order": "Геологический порядок",
+        "geology_keep": "Сохранить текущий",
+        "geology_assign": "Назначить явно",
+        "geology_clear": "Снять назначение",
+        "geology_label": "Метка порядка",
+        "geology_scheme": "Схема классификации",
+        "geology_evidence": "Источник свидетельств",
+        "geology_confidence": "Уверенность эксперта",
+        "geology_notes": "Геологические заметки",
+        "geology_required": "Укажите метку порядка, схему классификации и источник свидетельств.",
         "review_advice": "Подсказки разметки и QA",
         "review_advice_use_snapshot": "Использовать сохранённый экспертный набор для отбора кандидатов на проверку?",
         "review_advice_summary": "Ожидают проверки: {pending}. С замечаниями: {flagged}. Показано строк: {shown}. Решения сохраняются в окне экспертной проверки.",

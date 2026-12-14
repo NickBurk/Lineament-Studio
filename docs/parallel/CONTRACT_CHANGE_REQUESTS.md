@@ -70,6 +70,37 @@ requires explicit confirmed decisions and a separate derived set. Geological
 Order and class dictionary choices remain under their existing requirements
 and OQ-35. Detached exports do not authorize a new Project format.
 
+## CCR-008 — geological order in detached review snapshots
+
+Status: implementation candidate under the final release directive; review and CI pending. Agent01 owns RANK-003, REV-001/006.
+Source: Ranking System §Geological Order and Independent Annotation.
+Consumers: detached review, Desktop, Dataset Builder provenance. The
+canonical version 1 review snapshot lacks a geological order field.
+Encoding it in notes or feature_type would prevent structural validation
+and confuse the classification with other expert evidence.
+
+Proposed detached version 2 extends each decision with a separate
+optional geological assignment. It records scheme, label, assigning
+reviewer UUID, evidence source, optional confidence 1–5, notes and UTC
+assignment time. Normal decision revisions carry the assignment without
+changing its attribution or timestamp. Assignment and explicit clearing
+are human actions. The original source result and geometric rank remain
+unchanged. No algorithm derives a Geological Order. Version 1 remains
+readable with exactly its original canonical encoding and digest.
+Version 2 is written only after an explicit assignment uses the new
+contract. Old readers reject the unknown snapshot version. Opening a
+project or v1 snapshot does not upgrade it, and there is no rewrite of a
+prior file. Dataset Builder accepts both and retains exact snapshot identity
+and digest. Keep Wire 1.0 and the existing project format.
+When any input is v2, the comparison includes separate Geological Order
+evidence. The status/geometry confirmation binds the full comparison and
+does not make a new geological assignment. A disagreement remains
+unresolved. Old v1-only comparison artifacts retain their encoding.
+Production catalog ownership stays under CCR-007 and OQ-35 remains open.
+Verify old/new checksum and round trips, attribution, immutable revision
+history, type/confidence/mode validation, explicit clear, mismatch
+rejection, non-overwrite, and Windows development bundle.
+
 ## CCR-010 — guarded Canny/Hough and project compatibility
 
 Status: AUTHORIZED by CHAT01, 2026-12-11. Requirements: DET-001, PROJ-002,
