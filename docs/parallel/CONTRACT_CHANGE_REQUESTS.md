@@ -133,6 +133,23 @@ The vcpkg registry at `d07e37a8b507a250a09696253b41e1a82df0240e` lists
 OpenSSL 3.5.10 as one candidate. Compatibility, driver preservation,
 Windows loading and advisory checks are pending. [Rasterio recipe](https://github.com/rasterio/rasterio/blob/1.4.4/.github/workflows/build-wheels.yaml) · [Pyogrio recipe](https://github.com/geopandas/pyogrio/blob/v0.13.0/.github/workflows/release.yml) · [OpenSSL port registry](https://github.com/microsoft/vcpkg/blob/d07e37a8b507a250a09696253b41e1a82df0240e/versions/o-/openssl.json)
 
+
+### Combined Windows development evidence
+
+The combined frozen tree `a0b2b2609dad015038c675c85497d5773a439a2d`
+passed Worker smoke for cataloged full-raster output. Repackaging
+verified Portable ZIP, Inno Setup installation/uninstallation and
+user-file preservation on a hosted Windows runner. Its CycloneDX
+inventory identifies three distinct OpenSSL copies: CPython 3.5.9,
+Rasterio 3.4.1 and Pyogrio 3.6.2. The two wheel-owned branches remain
+out of public support. The same candidate's 27 pinned Windows Python
+packages reported zero PyPI advisories and zero skips. That scan
+covers Python package advisories; the native runtime still requires
+supported builds and separate validation. The hosted development probe
+does not satisfy clean Windows or release acceptance.
+[Frozen run](https://github.com/NickBurk/Lineament-Studio/actions/runs/49130297497) ·
+[Package verification and SBOM](https://github.com/NickBurk/Lineament-Studio/actions/runs/49183733626/artifacts/16705766231)
+
 ## CCR-012 — full-raster DET-001 project publication
 
 Status: PROPOSED. Requirements: DET-001, PROJ-002, PROJ-007, PROJ-008.
