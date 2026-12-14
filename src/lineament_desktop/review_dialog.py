@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -10,6 +11,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
+    QLabel,
     QLineEdit,
     QPushButton,
     QSpinBox,
@@ -33,6 +35,15 @@ class ReviewEntry:
     geology_evidence: str = ""
     geology_confidence: int = 0
     geology_notes: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class DatasetSnapshot:
+    filename: str
+    title: str
+    revision: int
+    statuses: dict[ReviewStatus, int]
+    field_check_count: int
 
 
 def _buttons(dialog):
@@ -75,6 +86,8 @@ def review_entry(window):
     load.clicked.connect(choose_previous)
     fid = QSpinBox()
     fid.setRange(1, 100_000)
+    if window.review_candidate_fid is not None:
+        fid.setValue(window.review_candidate_fid)
     status = QComboBox()
     for item in ReviewStatus:
         status.addItem(text[f"review_{item.value}"], item.value)
@@ -140,11 +153,24 @@ def review_entry(window):
     return None
 
 
-def chip_settings(window):
+def chip_settings(window, summary: DatasetSnapshot):
     text = window.text
     dialog = QDialog(window)
     dialog.setWindowTitle(text["dataset_export"])
     form = QFormLayout(dialog)
+    identity = QLabel(
+        text["dataset_snapshot"].format(
+            title=summary.title, filename=summary.filename, revision=summary.revision
+        )
+    )
+    identity.setTextFormat(Qt.TextFormat.PlainText)
+    identity.setWordWrap(True)
+    form.addRow(identity)
+    for status in ReviewStatus:
+        form.addRow(
+            text[f"review_{status.value}"], QLabel(str(summary.statuses[status]))
+        )
+    form.addRow(text["review_field"], QLabel(str(summary.field_check_count)))
     size, stride = QSpinBox(), QSpinBox()
     size.setRange(1, 1024)
     stride.setRange(1, 256)

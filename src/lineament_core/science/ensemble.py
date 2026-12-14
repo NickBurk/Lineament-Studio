@@ -278,24 +278,11 @@ def read_detection_runs(root, source_id):
     return source, source_path, source_crs, runs, evidence, coverage, band
 
 
-def export_project_ensemble(root, source_id, destination, *, distance_m):
-    """Compare completed detections for one current DEM and export the comparison."""
-    import json
-    import os
-    import tempfile
-    from pathlib import Path
-
+def ensemble_features(matches, source_crs, *, include_projected=False):
+    """Render the common compatible GeoJSON ensemble fields."""
     import rasterio
     from rasterio.warp import transform
 
-    source, _, source_crs, runs, evidence, coverage, band = read_detection_runs(
-        root, source_id
-    )
-    matches = match_runs(
-        runs,
-        metres_per_unit=source_crs.linear_units_factor[1],
-        distance_m=distance_m,
-    )
     features = []
     with rasterio.Env(PROJ_NETWORK="OFF"):
         for feature_id, match in enumerate(matches, 1):
@@ -310,6 +297,11 @@ def export_project_ensemble(root, source_id, destination, *, distance_m):
                         "coordinates": list(zip(lon, lat, strict=True)),
                     },
                     "properties": {
+                        **(
+                            {"projected_representative": match.representative}
+                            if include_projected
+                            else {}
+                        ),
                         "members": match.members,
                         "stability": match.stability,
                         "detector_agreement": match.detector_agreement,
@@ -324,6 +316,25 @@ def export_project_ensemble(root, source_id, destination, *, distance_m):
                     },
                 }
             )
+    return features
+
+
+def export_project_ensemble(root, source_id, destination, *, distance_m):
+    """Compare completed detections for one current DEM and export the comparison."""
+    import json
+    import os
+    import tempfile
+    from pathlib import Path
+
+    source, _, source_crs, runs, evidence, coverage, band = read_detection_runs(
+        root, source_id
+    )
+    matches = match_runs(
+        runs,
+        metres_per_unit=source_crs.linear_units_factor[1],
+        distance_m=distance_m,
+    )
+    features = ensemble_features(matches, source_crs)
     destination = Path(destination)
     with tempfile.TemporaryDirectory(dir=destination.parent) as folder:
         staged = Path(folder) / "ensemble.geojson"

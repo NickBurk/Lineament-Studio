@@ -470,3 +470,202 @@ def test_geological_assignment_preserves_v1_then_replays_v2_and_explicit_clear(
     path.write_bytes(encode(tampered))
     with pytest.raises(ValueError, match="Invalid detached"):
         import_review_snapshot(project, path)
+
+
+def test_independent_consensus_requires_exact_confirmed_choices(publication, tmp_path):
+    from lineament_core.infrastructure.data.consensus import (
+        Adjudication,
+        confirmation_digest,
+        export_consensus,
+        preview_consensus,
+    )
+
+    project, initial, _ = publication
+    first = replace(
+        initial,
+        decisions=(
+            ReviewDecision(1, ReviewStatus.ACCEPTED, 1, 0, NOW, feature_type="ridge"),
+        ),
+    )
+    second = replace(
+        initial,
+        id=uuid4(),
+        reviewer_id=uuid4(),
+        decisions=(
+            ReviewDecision(1, ReviewStatus.ACCEPTED, 1, 0, NOW, feature_type="scarp"),
+        ),
+    )
+    one, two, consensus = (
+        tmp_path / name for name in ("first.json", "second.json", "consensus.json")
+    )
+    export_review_snapshot(project, first, one)
+    export_review_snapshot(project, second, two)
+    paths = (one, two)
+    originals = [path.read_bytes() for path in paths]
+    preview = preview_consensus(project, paths)
+    assert preview.rows[0].disputed
+    adjudicator = uuid4()
+    with pytest.raises(ValueError, match="requires an explicit"):
+        confirmation_digest(preview, adjudicator, {})
+    choices = {1: Adjudication(second.id, "Second trace includes independent context")}
+    confirmed = confirmation_digest(preview, adjudicator, choices)
+    with pytest.raises(ValueError, match="changed after confirmation"):
+        export_consensus(
+            project,
+            paths,
+            consensus,
+            adjudicator=adjudicator,
+            choices={1: Adjudication(first.id, "Changed decision")},
+            confirmed_digest=confirmed,
+        )
+    assert not consensus.exists()
+    export_consensus(
+        project,
+        paths,
+        consensus,
+        adjudicator=adjudicator,
+        choices=choices,
+        confirmed_digest=confirmed,
+    )
+    existing = consensus.read_bytes()
+    artifact = json.loads(existing)
+    assert artifact["decisions"][0]["decision"]["feature_type"] == "scarp"
+    assert artifact["confirmation"]["choices"][0]["reason"] == choices[1].reason
+    assert artifact["confirmation"]["adjudicator_id"] == str(adjudicator)
+    assert len(artifact["comparison"]["sources"]) == 2
+    with pytest.raises(FileExistsError):
+        export_consensus(
+            project,
+            paths,
+            consensus,
+            adjudicator=adjudicator,
+            choices=choices,
+            confirmed_digest=confirmed,
+        )
+    assert (
+        consensus.read_bytes() == existing
+        and [path.read_bytes() for path in paths] == originals
+    )
+
+
+def test_consensus_treats_absent_as_dispute_and_rejects_duplicate_reviewers(
+    publication, tmp_path
+):
+    from lineament_core.infrastructure.data.consensus import (
+        Adjudication,
+        confirmation_digest,
+        export_consensus,
+        preview_consensus,
+    )
+
+    project, initial, _ = publication
+    first = replace(
+        initial, decisions=(ReviewDecision(1, ReviewStatus.ACCEPTED, 1, 0, NOW),)
+    )
+    duplicate = replace(initial, id=uuid4())
+    other = replace(duplicate, reviewer_id=uuid4())
+    one, two, three, output = (
+        tmp_path / name
+        for name in (
+            "first.json",
+            "duplicate.json",
+            "absent.json",
+            "unresolved.json",
+        )
+    )
+    export_review_snapshot(project, first, one)
+    export_review_snapshot(project, duplicate, two)
+    export_review_snapshot(project, other, three)
+    with pytest.raises(ValueError, match="distinct reviewer"):
+        preview_consensus(project, (one, two))
+    preview = preview_consensus(project, (one, three))
+    assert preview.rows[0].disputed and preview.rows[0].alternatives[1] is None
+    reviewed_by = uuid4()
+    with pytest.raises(ValueError, match="missing candidate"):
+        confirmation_digest(
+            preview, reviewed_by, {1: Adjudication(other.id, "No review")}
+        )
+    decisions = {1: Adjudication(None, "Waiting on field review")}
+    digest = confirmation_digest(preview, reviewed_by, decisions)
+    with pytest.raises(ValueError, match="changed after confirmation"):
+        export_consensus(
+            project,
+            (three, one),
+            output,
+            adjudicator=reviewed_by,
+            choices=decisions,
+            confirmed_digest=digest,
+        )
+    export_consensus(
+        project,
+        (one, three),
+        output,
+        adjudicator=reviewed_by,
+        choices=decisions,
+        confirmed_digest=digest,
+    )
+    assert json.loads(output.read_bytes())["decisions"] == [
+        {"candidate_id": 1, "decision": None}
+    ]
+
+
+def test_consensus_preserves_geological_attribution_without_selecting_conflict(
+    publication, tmp_path
+):
+    from lineament_core.domain import GeologicalOrder
+    from lineament_core.infrastructure.data.consensus import (
+        confirmation_digest,
+        export_consensus,
+        preview_consensus,
+    )
+    from lineament_core.review import GeologicalAction, GeologicalAssignment
+
+    project, initial, _ = publication
+    paths = (tmp_path / "first.json", tmp_path / "second.json")
+    for path, label in zip(paths, ("II", "III"), strict=True):
+        reviewer = uuid4()
+        decision = ReviewDecision(
+            1,
+            ReviewStatus.ACCEPTED,
+            1,
+            0,
+            NOW,
+            geological_action=GeologicalAction.ASSIGN,
+            geological_order=GeologicalAssignment(
+                GeologicalOrder(label), "Regional map", reviewer, f"Survey {label}", NOW
+            ),
+        )
+        export_review_snapshot(
+            project,
+            replace(
+                initial,
+                id=uuid4(),
+                reviewer_id=reviewer,
+                decisions=(decision,),
+                format_version=2,
+            ),
+            path,
+        )
+    originals = [path.read_bytes() for path in paths]
+    preview = preview_consensus(project, paths)
+    (row,) = preview.snapshot()["rows"]
+    assert row["disputed"] is False
+    assert row["geological_order_status"] == "unresolved"
+    assert [a["geological_order"]["order"]["label"] for a in row["alternatives"]] == [
+        "II",
+        "III",
+    ]
+    destination = tmp_path / "consensus.json"
+    adjudicator = uuid4()
+    export_consensus(
+        project,
+        paths,
+        destination,
+        adjudicator=adjudicator,
+        choices={},
+        confirmed_digest=confirmation_digest(preview, adjudicator, {}),
+    )
+    document = json.loads(destination.read_bytes())
+    assert document["comparison"]["rows"][0]["geological_order_status"] == "unresolved"
+    assert "geological_order" not in document["decisions"][0]["decision"]
+    assert [path.read_bytes() for path in paths] == originals

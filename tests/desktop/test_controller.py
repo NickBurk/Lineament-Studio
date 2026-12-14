@@ -187,7 +187,7 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
     "algorithm",
     ["canny_hough", "log_hough", "lsd", "edlines", "canny_refined", "canny_scale"],
 )
-def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
+def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm, monkeypatch):
     import json
 
     from PySide6.QtCore import Qt
@@ -208,6 +208,7 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
         values = np.zeros((48, 64), dtype="uint8")
         values[:, 32:] = 200
         dataset.write(values, 1)
+        dataset.set_band_unit(1, "m")
     root = tmp_path / "project"
     window = ProjectWindow("en")
     controller = ProjectController(window)
@@ -317,4 +318,411 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm):
             assert report["count"] == 1
             assert report["rose"]["mean_bearing_deg"] == 0
             assert b"G2" in archive.read("line-geometry.csv")
+        assert reopened.actions["nodes"].isEnabled()
+        node_path = tmp_path / "nodes.geojson"
+        second.export_nodes(node_path)
+        _until(lambda: not reopened._busy)
+        data = json.loads(node_path.read_text(encoding="utf-8"))
+        assert data["features"] == []
+        assert (
+            data["lineament_geometric_nodes"]["geological_interpretation"]
+            == "not-assigned"
+        )
+        assert data["lineament_geometric_nodes"]["coverage_source_pixels"] == [
+            0,
+            0,
+            64,
+            48,
+        ]
+        from rasterio.io import MemoryFile
+
+        assert reopened.actions["density"].isEnabled()
+        reopened.density_radius.setValue(6)
+        profile = tmp_path / "line-density.zip"
+        second.export_density(profile)
+        _until(lambda: not reopened._busy)
+        with ZipFile(profile) as archive:
+            metadata = json.loads(archive.read("metadata.json"))
+            assert metadata["coverage_source_pixels"] == [0, 0, 64, 48]
+            assert metadata["radius_m"] == 6 and metadata["unobserved_disk"] == "masked"
+            assert metadata["resolution_m"] == [2, 2]
+            for name, unit in metadata["products"].items():
+                with MemoryFile(archive.read(name)) as wrapped, wrapped.open() as layer:
+                    assert layer.crs.to_epsg() == 32633 and layer.units == (unit,)
+                    data = layer.read(1, masked=True)
+                    assert data.shape == (48, 64)
+                    assert data[0].mask.all() and data[:, 0].mask.all()
+                    assert 0 == data.min() < data.max()
+        from csv import DictReader
+        from hashlib import sha256
+        from uuid import uuid4
+
+        from PySide6.QtWidgets import QFileDialog
+
+        from lineament_core.infrastructure.data.manifest import encode
+
+        profile = tmp_path / "rank.json"
+        rule = {
+            "schema_version": 1,
+            "id": str(uuid4()),
+            "revision": 3,
+            "title": "Field cohort",
+            "criteria": [
+                {
+                    "feature": "length_m",
+                    "normalization": "fixed",
+                    "direction": "benefit",
+                    "weight": 4,
+                    "bounds": [0, 100],
+                }
+            ],
+            "thresholds": [0.2, 0.6],
+        }
+        profile.write_text(json.dumps(rule), encoding="utf-8")
+        custom = tmp_path / "custom.zip"
+        monkeypatch.setattr(
+            QFileDialog, "getOpenFileName", lambda *args: (str(profile), "")
+        )
+        monkeypatch.setattr(
+            QFileDialog, "getSaveFileName", lambda *args: (str(custom), "")
+        )
+        assert reopened.actions["custom_rank"].isEnabled()
+        reopened.actions["custom_rank"].trigger()
+        _until(lambda: not reopened._busy)
+        with ZipFile(custom) as archive:
+            report = json.loads(archive.read("statistics.json"))
+            assert report["user_rank_profile"] == rule
+            assert (
+                report["user_rank_profile_checksum"]
+                == "sha256:" + sha256(encode(rule)).hexdigest()
+            )
+            (row,) = DictReader(archive.read("line-geometry.csv").decode().splitlines())
+            assert row["geometric_class"] == "G2" and row["user_rank"] == "high"
+            assert float(row["user_score"]) == pytest.approx(
+                float(row["length_m"]) / 100
+            )
+        from lineament_core.science.support_map import export_project_support
+
+        with pytest.raises(ValueError, match="two detector families and two scales"):
+            export_project_support(
+                root,
+                result["source_id"],
+                tmp_path / "insufficient.zip",
+                sigma_m=2,
+                cutoff_m=6,
+                full=True,
+            )
+        reopened.algorithm.setCurrentIndex(reopened.algorithm.findData("log_hough"))
+        second.run_selected()
+        _until(lambda: not reopened._busy and len(second.snapshot["results"]) == 2)
+        reopened.support_full.setChecked(True)
+        full_maps = tmp_path / "full-support.zip"
+        second.export_support(full_maps)
+        _until(lambda: not reopened._busy)
+
+        with ZipFile(full_maps) as archive:
+            metadata = json.loads(archive.read("metadata.json"))
+            assert metadata["version"] == "1.1.0"
+            assert metadata["weights"] == dict.fromkeys("IDSM", 0.25)
+            assert metadata["disabled_components"] == []
+            assert len(metadata["component_provenance"]["I"]["directions"]) == 8
+            for name in ("LSM_DEM.tif", "LSM_I.tif", "LSM_M.tif"):
+                with MemoryFile(archive.read(name)) as wrapped, wrapped.open() as layer:
+                    assert layer.crs.to_epsg() == 32633
+                    data = layer.read(1, masked=True)
+                    assert data.shape == (48, 64)
+                    assert data[0].mask.all() and data[:, 0].mask.all()
+                    assert data[1:-1, 1:-1].count() == 46 * 62
+                    assert 0 <= data.min() <= data.max() <= 100
     _close(reopened, second)
+
+
+@pytest.mark.parametrize("outcome", ("completed", "stopped", "failed"))
+def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome):
+    from lineament_core.lifecycle import JobState
+
+    app = QApplication.instance() or QApplication([])
+    assert app
+    window = ProjectWindow("en")
+    controller = ProjectController(window)
+    controller.new_project(tmp_path / "batch")
+    _until(lambda: not window._busy)
+    for index in range(3):
+        dem = tmp_path / f"dem-{index}.tif"
+        with rasterio.open(
+            dem,
+            "w",
+            driver="GTiff",
+            width=9,
+            height=9,
+            count=1,
+            dtype="int16",
+            crs="EPSG:32633",
+            transform=Affine(2, 0, 500000, 0, -2, 5500000),
+        ) as dst:
+            dst.write(np.arange(81, dtype="int16").reshape(9, 9) + index, 1)
+            dst.set_band_unit(1, "m")
+        controller.import_dem(dem, "reference" if index == 1 else "copy")
+        _until(lambda: not window._busy)
+    ids = {item["asset_id"] for item in controller.snapshot["assets"]}
+    started = []
+    real_start = controller._start_job
+
+    def observe_start(job):
+        assert controller._process is None
+        started.append(job)
+        real_start(job)
+
+    monkeypatch.setattr(controller, "_start_job", observe_start)
+    if outcome == "failed":
+        (tmp_path / "dem-1.tif").unlink()
+    if outcome == "stopped":
+        real_show = window.show_job
+
+        def stop_queue(lifecycle, **kwargs):
+            real_show(lifecycle, **kwargs)
+            if lifecycle.state is JobState.COMMITTING and not controller._batch_stop:
+                assert window.actions["cancel"].isEnabled()
+                window.actions["cancel"].trigger()
+
+        monkeypatch.setattr(window, "show_job", stop_queue)
+    window.algorithm.setCurrentIndex(window.algorithm.findData("slope"))
+    window.tile.setValue(3)
+    assert window.actions["batch"].isEnabled()
+    window.actions["batch"].trigger()
+    assert window._busy
+    with pytest.raises(RuntimeError, match="No idle project"):
+        controller.run_selected()
+    _until(lambda: not window._busy)
+    done = 3 if outcome == "completed" else 1
+    attempts = 2 if outcome == "failed" else done
+    assert len(started) == attempts
+    assert len(controller.snapshot["results"]) == done
+    assert len({job.id for job in started}) == attempts
+    assert window.statusBar().currentMessage() == f"Batch {outcome} ({done}/3)"
+    root = controller.root
+    _close(window, controller)
+    project = Project.open(root)
+    try:
+        results = project.snapshot()["results"]
+        assert {item["source_id"] for item in results} == (
+            ids if outcome == "completed" else {str(started[0].inputs["source"].id)}
+        )
+        assert {item["provenance"]["algorithm"] for item in results} == {"slope"}
+        assert {item["provenance"]["parameters"]["tile_size"] for item in results} == {
+            3
+        }
+    finally:
+        project.close()
+
+
+@pytest.mark.parametrize("factor", [1, 2])
+def test_desktop_subset_detection_on_a_dem_larger_than_worker_window(
+    tmp_path, monkeypatch, factor
+):
+    from PySide6.QtWidgets import QDialog, QSpinBox
+
+    from lineament_core.infrastructure.gis.vector import read_candidate_lines
+
+    app = QApplication.instance() or QApplication([])
+    dem = tmp_path / "большой рельеф.tif"
+    width, height = 1200, 900
+    transform = Affine(2, 0, 500000, 0, -2, 5500000)
+    with rasterio.open(
+        dem,
+        "w",
+        driver="GTiff",
+        width=width,
+        height=height,
+        count=1,
+        dtype="uint8",
+        crs="EPSG:32633",
+        transform=transform,
+    ) as layer:
+        pixels = np.zeros((height, width), dtype="uint8")
+        pixels[:, 680:] = 200
+        layer.write(pixels, 1)
+        layer.set_band_unit(1, "m")
+    root = tmp_path / "project"
+    view = ProjectWindow("en")
+    controller = ProjectController(view)
+    expected = [value // factor for value in (640, 200, 80, 64)]
+    try:
+        controller.new_project(root)
+        _until(lambda: not view._busy)
+        controller.import_dem(dem, "copy")
+        _until(lambda: not view._busy)
+        assert not view.actions["detection_window"].isEnabled()
+        view.algorithm.setCurrentIndex(view.algorithm.findData("canny_hough"))
+        assert view.actions["detection_window"].isEnabled()
+        if factor == 1:
+            with pytest.raises(ValueError, match="one million pixels"):
+                controller.run_selected()
+        else:
+            view.scale_factor.setValue(factor)
+        with pytest.raises(ValueError, match="in-bounds"):
+            controller.run_selected(window=[width // factor - 1, 200, 80, 64])
+
+        def pick(dialog):
+            keys = ("column", "row", "width", "height")
+            fields = [dialog.findChild(QSpinBox, f"detection_{key}") for key in keys]
+            for field, value in zip(fields, expected, strict=True):
+                field.setValue(value)
+            assert [field.value() for field in fields] == expected
+            return QDialog.DialogCode.Accepted
+
+        monkeypatch.setattr(QDialog, "exec", pick)
+        view.actions["detection_window"].trigger()
+        _until(lambda: not view._busy)
+        (result,) = controller.snapshot["results"]
+        assert result["provenance"]["parameters"]["window"] == expected
+        crs, segments = read_candidate_lines(root / result["path"])
+        assert rasterio.crs.CRS.from_wkt(crs).to_epsg() == 32633
+        assert segments
+        for line, _, _ in segments:
+            for x, y in line:
+                col, row = (~transform) @ (x, y)
+                assert 640 <= col < 720 and 200 <= row < 264
+        controller.open_project(root)
+        _until(lambda: not view._busy)
+        assert controller.snapshot["results"][0]["id"] == result["id"]
+    finally:
+        _close(view, controller)
+    assert app
+
+
+def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    app = QApplication.instance() or QApplication([])
+    source = tmp_path / "смешанная-маска.tif"
+    image = np.zeros((96, 64), dtype=np.int16)
+    image[:, 32:] = 100
+    image[43:53, 24:40] = -9999
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=64,
+        height=96,
+        count=1,
+        dtype=image.dtype,
+        nodata=-9999,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+    ) as dataset:
+        dataset.write(image, 1)
+    root = tmp_path / "проект"
+    window = ProjectWindow("en")
+    controller = ProjectController(window)
+    try:
+        controller.new_project(root)
+        _until(lambda: not window._busy)
+        controller.import_dem(source, "copy")
+        _until(lambda: not window._busy)
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_hough"))
+        window.scale_factor.setValue(2)
+        window.hough_length.setValue(40)
+        window.refine_lines.setChecked(True)
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_guarded"))
+        assert (
+            not window.scale_factor.isEnabled() and not window.hough_length.isEnabled()
+        )
+        assert not window.refine_lines.isEnabled()
+        assert not window.actions["detection_window"].isEnabled()
+        with pytest.raises(ValueError, match="Upgrade"):
+            controller.run_selected()
+        before = (root / "project.lspx").read_bytes()
+        detached = tmp_path / "отдельный.geojson"
+        assert window.actions["export_guarded"].isEnabled()
+        controller.export_guarded_detection(detached)
+        _until(lambda: not window._busy)
+        assert detached.read_bytes().count(b"LineString") == 2
+        assert b'"algorithm_version": "1.4.0"' in detached.read_bytes()
+        assert (root / "project.lspx").read_bytes() == before
+        assert controller.snapshot["results"] == []
+        from lineament_core.infrastructure.gis.vector import read_candidate_lines
+
+        assert window.actions["export_global"].isEnabled()
+        native = tmp_path / "вся-цмр.gpkg"
+        controller.export_global_detection(native)
+        _until(lambda: not window._busy)
+        crs, segments = read_candidate_lines(native)
+        assert rasterio.crs.CRS.from_wkt(crs).to_epsg() == 32633
+        assert {geometry[0][0] for geometry, _, _ in segments} == {500063}
+        assert len(segments) >= 2
+        assert (root / "project.lspx").read_bytes() == before
+        assert controller.snapshot["results"] == []
+        monkeypatch.setattr(
+            QFileDialog, "getExistingDirectory", lambda *args: str(root)
+        )
+        monkeypatch.setattr(
+            QMessageBox, "question", lambda *args: QMessageBox.StandardButton.No
+        )
+        window.actions["upgrade"].trigger()
+        assert not window._busy and (root / "project.lspx").read_bytes() == before
+        monkeypatch.setattr(
+            QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes
+        )
+        window.actions["upgrade"].trigger()
+        _until(lambda: not window._busy)
+        assert controller.snapshot["format_version"] == "2.1"
+        assert "Backup saved" in window.statusBar().currentMessage()
+        (backup,) = (root / "cache").glob("migration-*")
+        assert (backup / "project.lspx").read_bytes() == before
+        controller.run_selected()
+        _until(lambda: not window._busy)
+        (saved,) = controller.snapshot["results"]
+        assert saved["provenance"]["algorithm_version"] == "1.4.0"
+        assert saved["provenance"]["output"]["feature_count"] == 2
+        assert window.layers.topLevelItem(1).text(0) == window.text["canny_guarded"]
+        window.layers.setCurrentItem(window.layers.topLevelItem(1))
+        output = tmp_path / "вектор.geojson"
+        controller.export_selected(output)
+        _until(lambda: not window._busy)
+        assert output.read_bytes().count(b"LineString") == 2
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_global"))
+        with pytest.raises(ValueError, match="2.2"):
+            controller.run_selected()
+        window.actions["upgrade"].trigger()
+        _until(lambda: not window._busy)
+        assert controller.snapshot["format_version"] == "2.2"
+        controller.run_selected()
+        _until(lambda: not window._busy)
+        global_result = next(
+            result
+            for result in controller.snapshot["results"]
+            if result["provenance"]["algorithm_version"] == "1.5.0"
+        )
+        index = next(
+            i
+            for i in range(window.layers.topLevelItemCount())
+            if window.layers.topLevelItem(i).text(0) == window.text["canny_global"]
+        )
+        _until(lambda: not controller.map._items[index].path().isEmpty())
+        window.layers.setCurrentItem(window.layers.topLevelItem(index))
+        global_export = tmp_path / "вся-цмр.geojson"
+        controller.export_selected(global_export)
+        _until(lambda: not window._busy)
+        import json
+
+        contents = json.loads(global_export.read_bytes())
+        assert len(contents["features"]) >= 2
+        for line in contents["features"]:
+            assert all(
+                14 < x < 16 and 49 < y < 51 for x, y in line["geometry"]["coordinates"]
+            )
+    finally:
+        _close(window, controller)
+    reopened = ProjectWindow("en")
+    second = ProjectController(reopened)
+    try:
+        second.open_project(root)
+        _until(lambda: not reopened._busy)
+        assert {result["id"]: result for result in second.snapshot["results"]} == {
+            saved["id"]: saved,
+            global_result["id"]: global_result,
+        }
+    finally:
+        _close(reopened, second)
+    assert app is QApplication.instance()

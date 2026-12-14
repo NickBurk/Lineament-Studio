@@ -211,11 +211,15 @@ class ReviewSet:
         return uuid5(self.id, str(candidate_id))
 
 
-def compare_reviews(*sets: ReviewSet) -> dict[int, tuple[ReviewDecision | None, ...]]:
+def compare_reviews(
+    *sets: ReviewSet, allow_mixed_versions: bool = False
+) -> dict[int, tuple[ReviewDecision | None, ...]]:
     """Return each candidate's latest reviews in caller order, retaining absences."""
     if len(sets) < 2 or len({item.id for item in sets}) != len(sets):
         raise ValueError("Select distinct review sets")
-    if any(item.format_version != sets[0].format_version for item in sets):
+    if not allow_mixed_versions and any(
+        item.format_version != sets[0].format_version for item in sets
+    ):
         raise ValueError("Review sets have different annotation schemas")
     if any(item.source != sets[0].source for item in sets):
         raise ValueError("Review sets refer to different candidate publications")

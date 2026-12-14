@@ -18,6 +18,23 @@ VERSION = "2.0"
 SCHEMA = "3"
 LEGACY_VERSION = "1.1"
 LEGACY_SCHEMA = "2"
+GUARDED_VERSION = "2.1"
+GUARDED_SCHEMA = "4"
+GLOBAL_VERSION = "2.2"
+GLOBAL_SCHEMA = "5"
+SUPPORTED_PAIRS = frozenset(
+    {
+        (LEGACY_VERSION, LEGACY_SCHEMA),
+        (VERSION, SCHEMA),
+        (GUARDED_VERSION, GUARDED_SCHEMA),
+        (GLOBAL_VERSION, GLOBAL_SCHEMA),
+    }
+)
+MIGRATION_TARGETS = {
+    LEGACY_SCHEMA: (VERSION, SCHEMA),
+    SCHEMA: (GUARDED_VERSION, GUARDED_SCHEMA),
+    GUARDED_SCHEMA: (GLOBAL_VERSION, GLOBAL_SCHEMA),
+}
 DIRECTORIES = (
     "inputs/dem",
     "inputs/geology",
@@ -111,10 +128,14 @@ def decode(raw: bytes, root: Path) -> dict:
         value = json.loads(raw.decode("utf-8"), object_pairs_hook=_object)
         if type(value) is not dict or value.keys() != FIELDS:
             raise ProjectError("Unknown or missing manifest fields")
-        if value["format_id"] != FORMAT or (
-            value["format_version"],
-            value["schema_version"],
-        ) not in ((VERSION, SCHEMA), (LEGACY_VERSION, LEGACY_SCHEMA)):
+        if (
+            value["format_id"] != FORMAT
+            or (
+                value["format_version"],
+                value["schema_version"],
+            )
+            not in SUPPORTED_PAIRS
+        ):
             raise ProjectError("Unsupported project format or catalog schema")
         identity(value["project_id"])
         if (

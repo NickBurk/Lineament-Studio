@@ -1,7 +1,22 @@
 """Emit the locked Python runtime distributions and declared license metadata."""
 
+import argparse
+import hashlib
 import json
+import platform
+import re
+import sys
+from pathlib import Path, PureWindowsPath
 from importlib.metadata import distributions
+
+ML_RUNTIME = {"scikit-learn", "scipy", "threadpoolctl", "joblib", "cloudpickle"}
+REQUIRED = {
+    "numpy",
+    "rasterio",
+    "pyside6",
+    "opencv-contrib-python-headless",
+    "pyogrio",
+} | ML_RUNTIME
 
 NAMES = {
     "lineament-core",
@@ -21,33 +36,150 @@ NAMES = {
     "click-plugins",
     "cligj",
     "pyparsing",
-}
-rows = []
-for item in distributions():
-    name = item.metadata.get("Name", "").lower()
-    if name not in NAMES:
-        continue
-    rows.append(
-        dict(
-            name=name,
-            version=item.version,
-            license=item.metadata.get("License-Expression")
-            or item.metadata.get("License")
-            or "UNDECLARED",
-            classifiers=[
-                value
-                for value in item.metadata.get_all("Classifier", [])
-                if value.startswith("License ::")
-            ],
-        )
-    )
-assert {row["name"] for row in rows} >= {
-    "numpy",
-    "rasterio",
-    "pyside6",
-    "opencv-contrib-python-headless",
-    "pyogrio",
-}
-print(
-    json.dumps(sorted(rows, key=lambda row: row["name"]), ensure_ascii=False, indent=2)
+} | REQUIRED
+_NOTICE_NAME = re.compile(
+    r"^(?:LICENSE|LICENCE|COPYING|NOTICE|COPYRIGHT)(?:[-_.].*)?$", re.I
 )
+_MAX_NOTICE_BYTES = 2 * 1024**2
+_MAX_TOTAL_BYTES = 32 * 1024**2
+
+
+def _notice_entries(item):
+    declared = set(item.metadata.get_all("License-File", []))
+    root = Path(item.locate_file("")).resolve()
+    for entry in item.files or ():
+        parts = entry.parts
+        if not parts or ".." in parts or entry.is_absolute():
+            continue
+        as_declared = (
+            "/".join(parts[2:])
+            if len(parts) > 2
+            and parts[1] == "licenses"
+            and parts[0].endswith(".dist-info")
+            else ""
+        )
+        if not (as_declared and as_declared in declared) and not _NOTICE_NAME.fullmatch(
+            entry.name
+        ):
+            continue
+        if any(
+            PureWindowsPath(part).is_reserved()
+            or part.endswith((" ", "."))
+            or re.search(r'[<>:"\\|?*\x00-\x1f]', part)
+            for part in parts
+        ):
+            raise ValueError(f"Unsafe installed notice path: {entry}")
+        path = Path(item.locate_file(entry))
+        if (
+            path.is_symlink()
+            or not path.resolve().is_relative_to(root)
+            or not path.is_file()
+        ):
+            raise ValueError(
+                f"Installed notice escapes distribution or is missing: {entry}"
+            )
+        yield str(entry), path
+
+
+def collect_notices(runtime, destination, *, python_license):
+    """Copy exact license and notice documents shipped in the selected wheels."""
+    destination = Path(destination)
+    destination.mkdir()
+    entries = []
+    missing = []
+    total = 0
+    seen = set()
+
+    def copy(name, version, relative, original):
+        nonlocal total
+        archive_name = f"{name}/{relative}"
+        folded = archive_name.casefold()
+        if folded in seen:
+            raise ValueError(f"Windows notice filename collision: {archive_name}")
+        seen.add(folded)
+        with original.open("rb") as stream:
+            data = stream.read(_MAX_NOTICE_BYTES + 1)
+        total += len(data)
+        if (
+            not data
+            or b"\0" in data
+            or len(data) > _MAX_NOTICE_BYTES
+            or total > _MAX_TOTAL_BYTES
+        ):
+            raise ValueError(f"Invalid installed notice document: {archive_name}")
+        output = destination / archive_name
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with output.open("xb") as stream:
+            stream.write(data)
+        entries.append(
+            {
+                "component": name,
+                "version": version,
+                "path": archive_name,
+                "sha256": hashlib.sha256(data).hexdigest(),
+            }
+        )
+
+    for name, item in sorted(runtime.items()):
+        selected = sorted(_notice_entries(item))
+        if not selected:
+            missing.append(name)
+        for relative, original in selected:
+            copy(name, item.version, relative, original)
+    if python_license.is_file():
+        copy("cpython", platform.python_version(), "LICENSE.txt", python_license)
+    else:
+        missing.append("cpython")
+    index = {
+        "scope": "installed-wheel-and-cpython-notice-documents",
+        "packaged_files": entries,
+        "components_without_notice_documents": sorted(missing),
+    }
+    (destination / "NOTICE_INDEX.json").write_text(
+        json.dumps(index, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--notices", type=Path)
+    options = parser.parse_args()
+    runtime = {}
+    for item in distributions():
+        name = item.metadata.get("Name", "").lower()
+        if name in NAMES:
+            if name in runtime:
+                raise ValueError(f"Duplicate installed distribution for {name}")
+            runtime[name] = item
+    if missing := REQUIRED - runtime.keys():
+        raise ValueError(
+            f"Missing runtime license metadata for: {', '.join(sorted(missing))}"
+        )
+    if options.notices is not None:
+        collect_notices(
+            runtime,
+            options.notices,
+            python_license=Path(sys.base_prefix) / "LICENSE.txt",
+        )
+    rows = []
+    for name, item in sorted(runtime.items()):
+        rows.append(
+            {
+                "name": name,
+                "version": item.version,
+                "license": item.metadata.get("License-Expression")
+                or item.metadata.get("License")
+                or "UNDECLARED",
+                "classifiers": [
+                    value
+                    for value in (item.metadata.get_all("Classifier") or ())
+                    if value.startswith("License ::")
+                ],
+            }
+        )
+    print(json.dumps(rows, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -51,15 +51,56 @@ integrity of its history. A newer snapshot with the same set UUID
 represents a revision of that set. Reject duplicate set UUIDs when comparing
 independent decisions.
 
-### Proposed Geological Order exchange extension
+### Detached Geological Order exchange candidate
 
-CCR-008 evaluates detached schema 2. Each decision holds its explicit
+CCR-008 adds detached schema 2 in the development candidate. Each decision holds its explicit
 action `keep`, `assign` or `clear` and the resulting geological
 assignment. The assigning UUID must match the set's expert. Assignment
 time equals the decision time. Keep preserves the entire prior
 assignment. Clear requires a prior assignment and the snapshot stays at
 version 2 after clearing. A source change or author mismatch rejects the
 snapshot. Plain review snapshots and their canonical version 1 encoding
-remain supported. Compare snapshots of the same schema; the training
-archive fingerprints either schema without treating Geological Order as a
-label. This spike does not approve any in-project schema change.
+remain supported. Consensus can compare mixed v1 and v2 inputs for the
+same verified publication. It retains each source checksum, order,
+scheme, assigning reviewer, evidence and UTC time. Missing or divergent
+orders stay unresolved. Status and geometry adjudication cannot select a
+Geological Order. The derived decision contains no new geological
+assignment. The training archive fingerprints either schema without
+treating Geological Order as a label. Project formats are unchanged by
+this detached exchange.
+
+### Confirmed consensus development profile
+
+Candidate for independent review. Import two to eight distinct reviewer
+snapshots for the same project and exact candidate artifact. Reject
+duplicate set UUIDs and duplicate reviewer attribution. The comparison
+lists the latest explicit decision and effective geometry per candidate
+and per set. Keep missing entries visible as absence. Compare status,
+feature type, field-check and native geometry independently. Canonicalize
+whole line direction for equality only. Original geometry version zero
+resolves to the verified source geometry. Any mismatch in status, feature type, field-check flag, or line vertices
+requires adjudication. A unilateral decision or missing entry anywhere is
+a dispute and carries no negative vote. Names, confidence and notes are
+provenance and cannot cast a vote.
+
+Create a separate versioned consensus artifact only after the user
+confirms the exact preview and adjudication digest. The preview digest
+binds the publication, annotation schema, ordered exact source digests
+and revisions, and alternatives. For each disputed candidate require a
+chosen source set with an existing decision or an explicit unresolved
+choice, with reasons. Bind every choice and its reason to the confirmation
+digest. If the source changes, rebuild the preview and obtain new
+confirmation. Agreed candidates still require confirmation of the preview.
+Record the adjudicator UUID, UTC time, every source set/revision/digest,
+the alternatives and the adjudication rationale. Preserve source files
+and reject overwriting any destination. An agreement is an expert
+agreement within selected evidence and never a confirmed geological
+feature. Production catalog and cross-artifact geometry matching remain
+separate requirements.
+
+Open an existing project and choose **Compare expert snapshots**. Review
+the alternatives, enter a known adjudicator UUID and resolve each
+disputed row or explicitly leave it unresolved. The Desktop displays
+the draft and requests confirmation before the second Worker publishes
+the result. The preview and publication both use the established local
+Worker protocol and respect its 64 KiB command ceiling.
