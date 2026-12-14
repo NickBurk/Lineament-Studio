@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "architecture": "windows-x64",
+  "openssl_version": "3.5.10",
+  "python": {
+    "version": "3.11.18",
+    "artifact_url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.11.18%2B20261211-x86_64-pc-windows-msvc-install_only.tar.gz",
+    "sha256": "8b5c2975a210b47741382af0ed9d9308e7bb019600132b9eb6486d261f3fdd13"
+  },
+  "wheel_run_id": 49203292163,
+  "wheels": {
+    "rasterio-1.4.4-cp311-cp311-win_amd64.whl": "f470f6bae5f146f856050fa4a376b8ba0c77769729f5d9bc752b5daf44166cad",
+    "pyogrio-0.13.0-cp311-abi3-win_amd64.whl": "adb13cccc0ef340695922f18ce94206e16ef9e572aa5a7ae76ddcb49d866c587"
+  }
+}
