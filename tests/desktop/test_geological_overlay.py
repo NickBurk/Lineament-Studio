@@ -1,6 +1,7 @@
 """A geological map retains its colors and registration in the project view."""
 
 import json
+import struct
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +10,7 @@ import rasterio
 from PySide6.QtCore import QCoreApplication, QEvent, QRectF, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog
+from pyogrio.raw import write as write_vector
 from rasterio.enums import ColorInterp
 from rasterio.transform import Affine
 from rasterio.warp import transform
@@ -115,7 +117,26 @@ def test_geology_requires_georeferencing_and_self_contained_file(tmp_path):
         inspect_geological_raster(source)
 
 
-def test_desktop_attaches_external_map_without_changing_project(tmp_path, monkeypatch):
+def _write_fault_package(path, coordinates, *, crs="EPSG:3857", layer="faults"):
+    flat = [value for point in coordinates for value in point]
+    line = struct.pack(f"<BII{len(flat)}d", 1, 2, len(coordinates), *flat)
+    geometry = np.array([struct.pack("<BII", 1, 5, 1) + line], dtype=object)
+    write_vector(
+        path,
+        geometry,
+        [],
+        [],
+        driver="GPKG",
+        layer=layer,
+        geometry_type="MultiLineString",
+        crs=crs,
+    )
+
+
+@pytest.mark.parametrize("fault_extension", ("geojson", "gpkg"))
+def test_desktop_attaches_external_map_without_changing_project(
+    tmp_path, monkeypatch, fault_extension
+):
     app = QApplication.instance() or QApplication([])
     assert app
     source = tmp_path / "геология.tif"
@@ -146,7 +167,7 @@ def test_desktop_attaches_external_map_without_changing_project(tmp_path, monkey
         )
         assert controller.map._layers[1].kind == "geology_raster"
         assert controller.map._items[1].opacity() == 0.55
-        faults = tmp_path / "разломы.geojson"
+        faults = tmp_path / f"разломы.{fault_extension}"
         coordinates = [
             TRANSFORM @ (2, 2),
             TRANSFORM @ (4, 3),
@@ -154,13 +175,21 @@ def test_desktop_attaches_external_map_without_changing_project(tmp_path, monkey
         ]
         x, y = zip(*coordinates, strict=True)
         lon, lat = transform("EPSG:32633", "EPSG:4326", x, y)
-        _write_faults(
-            faults,
-            {
-                "type": "MultiLineString",
-                "coordinates": [list(zip(lon, lat, strict=True))],
-            },
-        )
+        if fault_extension == "gpkg":
+            east, north = transform("EPSG:32633", "EPSG:3857", x, y)
+            _write_fault_package(faults, tuple(zip(east, north, strict=True)))
+            _, declared_crs, traces = read_fault_traces(faults)
+            assert declared_crs.to_epsg() == 3857
+            np.testing.assert_array_equal(traces[0][0], (east[0], north[0]))
+        else:
+            _write_faults(
+                faults,
+                {
+                    "type": "MultiLineString",
+                    "coordinates": [list(zip(lon, lat, strict=True))],
+                },
+            )
+        source_bytes = faults.read_bytes()
         monkeypatch.setattr(
             QFileDialog, "getOpenFileName", lambda *_, **__: (str(faults), "")
         )
@@ -169,7 +198,7 @@ def test_desktop_attaches_external_map_without_changing_project(tmp_path, monkey
         assert window.layers.topLevelItemCount() == 3
         assert (
             window.layers.topLevelItem(2).text(0)
-            == "Геологические разломы: разломы.geojson"
+            == f"Геологические разломы: разломы.{fault_extension}"
         )
         assert controller.map._layers[2].kind == "geology_faults"
         for _ in range(250):
@@ -182,6 +211,7 @@ def test_desktop_attaches_external_map_without_changing_project(tmp_path, monkey
             for i in range(rendered.elementCount())
         ]
         np.testing.assert_allclose(ends, [(2, 2), (4, 3), (4, 3), (6, 5)], atol=1e-6)
+        assert faults.read_bytes() == source_bytes
         window.layers.topLevelItem(2).setCheckState(0, Qt.CheckState.Unchecked)
         assert not controller.map._items[2].isVisible()
         osm_source = tmp_path / "roads.geojson"
@@ -390,5 +420,29 @@ def test_fault_adapter_rejects_unsupported_geometry_or_crs(
 ):
     path = tmp_path / "faults.geojson"
     _write_faults(path, geometry, **members)
+    with pytest.raises(ValueError, match=message):
+        read_fault_traces(path)
+
+
+@pytest.mark.parametrize("invalid", ("crs", "sidecar", "layers", "header"))
+def test_geological_geopackage_requires_one_standalone_georeferenced_layer(
+    tmp_path, invalid
+):
+    path = tmp_path / "разломы.gpkg"
+    points = ((0, 0), (1, 1))
+    if invalid == "header":
+        path.write_bytes(b"not-a-geopackage")
+        message = "SQLite file header"
+    else:
+        _write_fault_package(
+            path, points, crs=None if invalid == "crs" else "EPSG:3857"
+        )
+        message = "declared CRS"
+        if invalid == "sidecar":
+            path.with_name(path.name + "-wal").touch()
+            message = "sidecars"
+        elif invalid == "layers":
+            _write_fault_package(path, points, layer="another")
+            message = "one spatial layer"
     with pytest.raises(ValueError, match=message):
         read_fault_traces(path)
