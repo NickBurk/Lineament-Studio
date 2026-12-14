@@ -69,6 +69,8 @@ def review_entry(window):
     load.clicked.connect(choose_previous)
     fid = QSpinBox()
     fid.setRange(1, 100_000)
+    if window.review_candidate_fid is not None:
+        fid.setValue(window.review_candidate_fid)
     status = QComboBox()
     for item in ReviewStatus:
         status.addItem(text[f"review_{item.value}"], item.value)
