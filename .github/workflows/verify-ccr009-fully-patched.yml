@@ -57,9 +57,54 @@ jobs:
           uv pip install --python $python --reinstall --no-deps $wheels.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PYTHONPATH = 'src'
-          & $python -c "import rasterio, pyogrio; assert rasterio.__gdal_version__ == '3.10.3'; assert pyogrio.__gdal_version__ == (3,12,4); print(rasterio.__gdal_version__,pyogrio.__gdal_version__)"
+          @'
+          import ctypes
+          import importlib
+          import json
+          import ssl
+          import sys
+          from ctypes import wintypes
+          from pathlib import Path
+
+          first, second = sys.argv[1:]
+          for name in (first, second):
+              importlib.import_module(name)
+          rasterio, pyogrio = (sys.modules[name] for name in ("rasterio", "pyogrio"))
+          assert rasterio.__gdal_version__ == "3.10.3"
+          assert pyogrio.__gdal_version__ == (3, 12, 4)
+          assert ssl.OPENSSL_VERSION.split()[1] == "3.5.10"
+          process = ctypes.windll.kernel32.GetCurrentProcess
+          process.restype = wintypes.HANDLE
+          psapi = ctypes.windll.psapi
+          enum = psapi.EnumProcessModules
+          enum.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.HMODULE),
+                           wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+          name_of = psapi.GetModuleFileNameExW
+          name_of.argtypes = [wintypes.HANDLE, wintypes.HMODULE, wintypes.LPWSTR, wintypes.DWORD]
+          name_of.restype = wintypes.DWORD
+          handle = process()
+          handles = (wintypes.HMODULE * 2048)()
+          size = wintypes.DWORD()
+          assert enum(handle, handles, ctypes.sizeof(handles), ctypes.byref(size))
+          assert size.value <= ctypes.sizeof(handles)
+          buffer = ctypes.create_unicode_buffer(32768)
+          loaded = []
+          for module in handles[:size.value // ctypes.sizeof(wintypes.HMODULE)]:
+              assert name_of(handle, module, buffer, len(buffer))
+              path = Path(buffer.value)
+              if path.name.lower().startswith(("libssl-", "libcrypto-")):
+                  loaded.append(path)
+          for package in ("rasterio.libs", "pyogrio.libs"):
+              assert any(path.parent.name.lower() == package for path in loaded), loaded
+          inventory = [
+              {"directory": path.parent.name, "name": path.name}
+              for path in sorted(loaded)
+          ]
+          print(json.dumps(inventory))
+          '@ | Set-Content -Encoding utf8 ccr009-loaded-probe.py
+          & $python ccr009-loaded-probe.py rasterio pyogrio | Tee-Object -FilePath ccr009-loaded-rasterio-first.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $python -c "import pyogrio, rasterio; assert pyogrio.__gdal_version__ == (3,12,4); assert rasterio.__gdal_version__ == '3.10.3'; print(pyogrio.__gdal_version__,rasterio.__gdal_version__)"
+          & $python ccr009-loaded-probe.py pyogrio rasterio | Tee-Object -FilePath ccr009-loaded-pyogrio-first.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $python -m pytest -q tests/gis tests/data/test_guarded_project.py --junitxml=ccr009-gis.xml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
