@@ -41,6 +41,8 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     OSM_ONLINE,
     OSM_PBF,
     REVIEW_EXPORT,
+    REVIEW_ADVICE,
+    TUNING_PREVIEW,
     SCIENTIFIC_REPORT,
     SCIENTIFIC_REPORT_PDF,
     TRAIN_FOREST,
@@ -83,6 +85,8 @@ from lineament_core.wire import Cancel, encode_command
 from .consensus_dialog import consensus_choices
 from .detection_window import detection_window
 from .map_canvas import MapCanvas, RasterLayer
+from .review_advice_dialog import show_review_advice
+from .tuning_dialog import show_tuning_preview
 from .ranking_dialog import edit_rank_profile
 from .osm_dialog import osm_settings
 from .review_dialog import DatasetSnapshot, ReviewEntry, chip_settings, review_entry
@@ -175,6 +179,8 @@ class ProjectController(QObject):
         self._source_status = {}
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="project-io")
         self._future = None
+        self._tuning_report = None
+        self._review_advice_report = None
         self._osm_layers = []
         self._osm_output = None
         self._consensus_preview = None
@@ -227,6 +233,8 @@ class ProjectController(QObject):
         window.rank_profile_requested.connect(self._rank_profile_dialog)
         window.review_requested.connect(self._review_dialog)
         window.dataset_requested.connect(self._dataset_dialog)
+        window.tuning_requested.connect(self._tuning_dialog)
+        window.review_advice_requested.connect(self._review_advice_dialog)
         window.report_requested.connect(self._report_dialog)
         window.osm_import_requested.connect(self._osm_import_dialog)
         window.osm_open_requested.connect(self._osm_open_dialog)
@@ -656,6 +664,91 @@ class ProjectController(QObject):
             destination,
             review,
         )
+
+    def export_tuning_preview(self, destination, *, show_result=False):
+        source = self.window.dem.currentData()
+        if (
+            self.root is None
+            or self.window._busy
+            or self._process is not None
+            or not source
+        ):
+            raise ValueError(self.window.text["tuning_preview"])
+        self._tuning_report = destination if show_result else None
+        self._run_exchange(
+            TUNING_PREVIEW.algorithm,
+            {},
+            destination,
+            None,
+            inputs={"source": SourceAssetRef(UUID(source))},
+        )
+
+    def _tuning_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            self.window.text["tuning_preview"],
+            "",
+            "JSON (*.json)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if path:
+            self.export_tuning_preview(
+                path if path.lower().endswith(".json") else path + ".json",
+                show_result=True,
+            )
+
+    def export_review_advice(self, destination, *, review=None, show_result=False):
+        result_id = self._selected_vector()
+        if result_id is None or self.window._busy or self._process is not None:
+            raise ValueError(self.window.text["review_advice"])
+        self._review_advice_report = (
+            Path(destination).absolute() if show_result else None
+        )
+        self._run_exchange(
+            REVIEW_ADVICE.algorithm,
+            {
+                "result_id": result_id,
+                "distance_m": self.window.ensemble_distance.value(),
+            },
+            destination,
+            review,
+        )
+
+    def _review_advice_dialog(self):
+        text = self.window.text
+        choice = QMessageBox.question(
+            self.window,
+            text["review_advice"],
+            text["review_advice_use_snapshot"],
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No
+            | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.No,
+        )
+        if choice == QMessageBox.StandardButton.Cancel:
+            return
+        review = None
+        if choice == QMessageBox.StandardButton.Yes:
+            review, _ = QFileDialog.getOpenFileName(
+                self.window, text["review_previous"], "", "JSON (*.json)"
+            )
+            if not review:
+                return
+        destination, _ = QFileDialog.getSaveFileName(
+            self.window,
+            text["review_advice"],
+            "",
+            "JSON (*.json)",
+            QFileDialog.Option.DontConfirmOverwrite,
+        )
+        if destination:
+            self.export_review_advice(
+                destination
+                if destination.lower().endswith(".json")
+                else destination + ".json",
+                review=review,
+                show_result=True,
+            )
 
     def export_scientific_report(self, destination):
         source = self.window.dem.currentData()
@@ -1467,6 +1560,8 @@ class ProjectController(QObject):
             self._discard_dataset_snapshot()
             self._process.deleteLater()
             self._process = None
+            self._tuning_report = None
+            self._review_advice_report = None
             self._osm_output = None
             self._discard_consensus_preview()
             message = self.window.text["worker_failed_start"]
@@ -1485,6 +1580,8 @@ class ProjectController(QObject):
         process = self._process
         self._process = None
         process.deleteLater()
+        tuning_report, self._tuning_report = self._tuning_report, None
+        advice, self._review_advice_report = self._review_advice_report, None
         self._discard_dataset_snapshot()
         osm_output, self._osm_output = self._osm_output, None
         try:
@@ -1523,6 +1620,16 @@ class ProjectController(QObject):
                     self.window.statusBar().showMessage(
                         self.window.text["artifact_saved"]
                     )
+                    if (
+                        self._job.algorithm == TUNING_PREVIEW.algorithm
+                        and tuning_report is not None
+                    ):
+                        show_tuning_preview(self.window, tuning_report)
+                    if (
+                        self._job.algorithm == REVIEW_ADVICE.algorithm
+                        and advice is not None
+                    ):
+                        show_review_advice(self.window, advice)
                 else:
                     self._start("refresh", self.root)
             else:

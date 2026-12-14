@@ -38,6 +38,22 @@ from lineament_core.science.detection import DETECTORS
 
 _TEXT = {
     "en": {
+        "review_advice": "Labeling and QA suggestions",
+        "review_advice_use_snapshot": "Use a saved expert Annotation Set to identify pending candidates?",
+        "review_advice_summary": "Pending: {pending}. Flagged: {flagged}. Showing {shown} rows. Save decisions in Review Studio.",
+        "review_advice_flags": "QA flags",
+        "review_advice_stability": "Run stability",
+        "review_advice_agreement": "Detector-family agreement",
+        "review_advice_outside_coverage": "Outside the recorded footprint",
+        "review_advice_duplicate_geometry": "Exact duplicate",
+        "review_advice_window_edge": "Near the experiment window border",
+        "review_advice_ambiguous_cluster": "Ambiguous match cluster",
+        "tuning_advisory": "Same DEM window. Results are advisory.",
+        "tuning_sensitive": "Sensitive",
+        "tuning_balanced": "Balanced",
+        "tuning_conservative": "Conservative",
+        "tuning_metrics": "{count} lines · {length:.1f} m · {density:.1f} m/km²",
+        "tuning_preview": "Export parameter preview",
         "rank_profile_editor": "Edit ranking profile",
         "rank_title": "Profile title",
         "rank_load": "Open a prior revision",
@@ -132,6 +148,7 @@ _TEXT = {
         "review_notes": "Notes",
         "review_field": "Needs field check",
         "review_pending": "Pending",
+        "review_unreviewed": "No expert decision",
         "review_accepted": "Accepted",
         "review_rejected": "Rejected",
         "review_uncertain": "Uncertain",
@@ -232,6 +249,22 @@ _TEXT = {
         "worker_failed_start": "Worker failed to start",
     },
     "ru": {
+        "review_advice": "Подсказки разметки и QA",
+        "review_advice_use_snapshot": "Использовать сохранённый экспертный набор для отбора кандидатов на проверку?",
+        "review_advice_summary": "Ожидают проверки: {pending}. С замечаниями: {flagged}. Показано строк: {shown}. Решения сохраняются в окне экспертной проверки.",
+        "review_advice_flags": "Замечания QA",
+        "review_advice_stability": "Устойчивость по прогонам",
+        "review_advice_agreement": "Согласие семейств детекторов",
+        "review_advice_outside_coverage": "Вне области прогона",
+        "review_advice_duplicate_geometry": "Точный дубликат",
+        "review_advice_window_edge": "У границы окна прогона",
+        "review_advice_ambiguous_cluster": "Неоднозначная группа сопоставления",
+        "tuning_advisory": "Одно окно DEM. Результаты для сравнения.",
+        "tuning_sensitive": "Чувствительный",
+        "tuning_balanced": "Сбалансированный",
+        "tuning_conservative": "Консервативный",
+        "tuning_metrics": "{count} линий · {length:.1f} м · {density:.1f} м/км²",
+        "tuning_preview": "Экспорт предпросмотра параметров",
         "rank_profile_editor": "Редактор профиля ранжирования",
         "rank_title": "Название профиля",
         "rank_load": "Открыть предыдущую ревизию",
@@ -326,6 +359,7 @@ _TEXT = {
         "review_notes": "Заметки",
         "review_field": "Нужна полевая проверка",
         "review_pending": "Ожидает проверки",
+        "review_unreviewed": "Без экспертного решения",
         "review_accepted": "Принят",
         "review_rejected": "Отклонён",
         "review_uncertain": "Неопределён",
@@ -466,6 +500,8 @@ class ProjectWindow(QMainWindow):
     rank_profile_requested = Signal()
     review_requested = Signal()
     dataset_requested = Signal()
+    tuning_requested = Signal()
+    review_advice_requested = Signal()
     report_requested = Signal()
     osm_import_requested = Signal()
     osm_open_requested = Signal()
@@ -514,6 +550,8 @@ class ProjectWindow(QMainWindow):
             ("rank_profile_editor", self.rank_profile_requested),
             ("review_snapshot", self.review_requested),
             ("dataset_export", self.dataset_requested),
+            ("tuning_preview", self.tuning_requested),
+            ("review_advice", self.review_advice_requested),
             ("scientific_report", self.report_requested),
             ("osm_import", self.osm_import_requested),
             ("osm_open", self.osm_open_requested),
@@ -842,7 +880,11 @@ class ProjectWindow(QMainWindow):
         self.actions["custom_rank"].setEnabled(ready and self.ensemble_available)
         self.actions["rank_profile_editor"].setEnabled(ready)
         self.actions["review_snapshot"].setEnabled(ready and self.vector_selected)
+        self.actions["review_advice"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
+        self.actions["tuning_preview"].setEnabled(
+            ready and self.project is not None and self.dem.count() > 0
+        )
         self.actions["scientific_report"].setEnabled(ready and self.ensemble_available)
         for action in ("osm_import", "osm_open", "osm_online"):
             self.actions[action].setEnabled(

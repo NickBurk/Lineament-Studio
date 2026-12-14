@@ -21,6 +21,8 @@ from .infrastructure.data.exchange_jobs import (
     GUARDED_DETECTION_EXPORT,
     GLOBAL_DETECTION_EXPORT,
     STANDARD_ENSEMBLE,
+    REVIEW_ADVICE,
+    TUNING_PREVIEW,
     SCIENTIFIC_REPORTS,
     SCIENTIFIC_REPORT_PDF,
     OSM_IMPORTS,
@@ -253,6 +255,8 @@ def serve(
         else:
             if (
                 exchange_target is None
+                or (exchange is TUNING_PREVIEW and review_snapshot is not None)
+                or (exchange is STANDARD_ENSEMBLE and review_snapshot is not None)
                 or (exchange is SCIENTIFIC_REPORT_PDF and pdf_writer is None)
                 or (exchange in SCIENTIFIC_REPORTS and review_snapshot is not None)
                 or ((exchange in OSM_IMPORTS) != (osm_source is not None))
@@ -434,6 +438,36 @@ def serve(
                 on_commit_started=before_commit,
             )
             artifact = ArtifactRef(job.id, "dataset_archive")
+        elif exchange is REVIEW_ADVICE:
+            from .infrastructure.data.review_advice_export import export_review_advice
+
+            export_review_advice(
+                project,
+                review_path=review_snapshot,
+                destination=exchange_target,
+                actor_id="desktop-user",
+                job_id=str(job.id),
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "review_advice")
+        elif exchange is TUNING_PREVIEW:
+            from .infrastructure.data.tuning_export import export_tuning_preview
+
+            export_tuning_preview(
+                project,
+                str(job.inputs["source"].id),
+                exchange_target,
+                actor_id="desktop-user",
+                job_id=str(job.id),
+                **parameters,
+                cancelled=cancelled,
+                progress=progress,
+                on_commit_started=before_commit,
+            )
+            artifact = ArtifactRef(job.id, "tuning_preview")
         elif exchange in SCIENTIFIC_REPORTS:
             from .science.report import export_scientific_report
 

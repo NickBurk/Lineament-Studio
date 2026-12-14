@@ -54,6 +54,25 @@ DATASET_EXPORT = AlgorithmDescriptor(
     supports_progress=True,
     supports_cancellation=True,
 )
+TUNING_PREVIEW = AlgorithmDescriptor(
+    AlgorithmRef("dem_tuning_preview", "1.0.0"),
+    frozenset({"source"}),
+    frozenset({"tuning_preview"}),
+    {"band": Parameter(ParameterType.INTEGER, default=1)},
+    supports_progress=True,
+    supports_cancellation=True,
+)
+REVIEW_ADVICE = AlgorithmDescriptor(
+    AlgorithmRef("review_candidate_advice", "1.0.0"),
+    frozenset(),
+    frozenset({"review_advice"}),
+    {
+        "result_id": Parameter(ParameterType.STRING),
+        "distance_m": Parameter(ParameterType.NUMBER),
+    },
+    supports_progress=True,
+    supports_cancellation=True,
+)
 SCIENTIFIC_REPORT = AlgorithmDescriptor(
     AlgorithmRef("export_scientific_report", "1.0.0"),
     frozenset({"source"}),
@@ -182,4 +201,6 @@ EXCHANGES = {
     **{entry.algorithm.id: entry for entry in SCIENTIFIC_REPORTS},
     **{entry.algorithm.id: entry for entry in OSM_IMPORTS},
     OSM_ONLINE.algorithm.id: OSM_ONLINE,
+    TUNING_PREVIEW.algorithm.id: TUNING_PREVIEW,
+    REVIEW_ADVICE.algorithm.id: REVIEW_ADVICE,
 }
