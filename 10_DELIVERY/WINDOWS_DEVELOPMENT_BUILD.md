@@ -88,7 +88,10 @@ dependencies before the public release.
 ## Qualified TLS development profile
 
 Select `qualified_tls` when dispatching Windows Development Build to produce
-the checksum-pinned profile. The workflow verifies the CPython archive and
+the checksum-pinned profile. For an exact integration commit, create a
+`feature/build-windows-beta-<short SHA>` ref pointing directly at the
+accepted commit. Its push runs the qualified profile at that SHA, with
+no build-trigger commit on top. The workflow verifies the CPython archive and
 both GIS wheels against `packaging/windows-qualified-runtime.json`. It
 then verifies the six frozen TLS libraries, including both GIS copies,
 against OpenSSL 3.5.10. The bundle records the input manifest in

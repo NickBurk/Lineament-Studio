@@ -2,7 +2,9 @@ name: Windows development build
 
 on:
   push:
-    branches: ['feature/wp05-windows-development-build']
+    branches:
+      - 'feature/wp05-windows-development-build'
+      - 'feature/build-windows-beta-*'
   pull_request:
     paths:
       - 'packaging/**'
@@ -44,7 +46,10 @@ jobs:
     runs-on: windows-latest
     env:
       UV_PYTHON: '3.11.18'
-      QUALIFIED_TLS: ${{ inputs.qualified_tls == true || github.head_ref == 'feature/ccr009-qualified-windows-build' }}
+      QUALIFIED_TLS: >-
+        ${{ inputs.qualified_tls == true ||
+            github.head_ref == 'feature/ccr009-qualified-windows-build' ||
+            (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/build-windows-beta-')) }}
       UV_MANAGED_PYTHON: 'true'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
