@@ -120,7 +120,11 @@ jobs:
       - name: Record runtime declaration metadata and package available notice files
         shell: pwsh
         run: |
-          ./.venv/Scripts/python.exe scripts/collect_runtime_licenses.py --notices dist/LineamentStudio/THIRD_PARTY_NOTICES | Out-File -Encoding utf8 windows-dev-licenses.json
+          $qualifiedNotice = @()
+          if ($env:QUALIFIED_TLS -eq 'true') {
+            $qualifiedNotice = @('--openssl-license', 'packaging/licenses/openssl/LICENSE.txt')
+          }
+          ./.venv/Scripts/python.exe scripts/collect_runtime_licenses.py --notices dist/LineamentStudio/THIRD_PARTY_NOTICES @qualifiedNotice | Out-File -Encoding utf8 windows-dev-licenses.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Include checksum-pinned runtime provenance in the bundle
         if: env.QUALIFIED_TLS == 'true'

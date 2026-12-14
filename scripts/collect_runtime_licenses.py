@@ -5,6 +5,7 @@ import hashlib
 import json
 import platform
 import re
+import ssl
 import sys
 from pathlib import Path, PureWindowsPath
 from importlib.metadata import distributions
@@ -81,8 +82,8 @@ def _notice_entries(item):
         yield str(entry), path
 
 
-def collect_notices(runtime, destination, *, python_license):
-    """Copy exact license and notice documents shipped in the selected wheels."""
+def collect_notices(runtime, destination, *, python_license, openssl_license=None):
+    """Copy exact wheel, CPython and qualified OpenSSL notices."""
     destination = Path(destination)
     destination.mkdir()
     entries = []
@@ -130,8 +131,12 @@ def collect_notices(runtime, destination, *, python_license):
         copy("cpython", platform.python_version(), "LICENSE.txt", python_license)
     else:
         missing.append("cpython")
+    scope = "installed-wheel-and-cpython-notice-documents"
+    if openssl_license is not None:
+        copy("openssl", ssl.OPENSSL_VERSION.split()[1], "LICENSE.txt", openssl_license)
+        scope += "-and-qualified-openssl"
     index = {
-        "scope": "installed-wheel-and-cpython-notice-documents",
+        "scope": scope,
         "packaged_files": entries,
         "components_without_notice_documents": sorted(missing),
     }
@@ -144,6 +149,7 @@ def collect_notices(runtime, destination, *, python_license):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--notices", type=Path)
+    parser.add_argument("--openssl-license", type=Path)
     options = parser.parse_args()
     runtime = {}
     for item in distributions():
@@ -161,6 +167,7 @@ def main():
             runtime,
             options.notices,
             python_license=Path(sys.base_prefix) / "LICENSE.txt",
+            openssl_license=options.openssl_license,
         )
     rows = []
     for name, item in sorted(runtime.items()):

@@ -96,7 +96,8 @@ both GIS wheels against `packaging/windows-qualified-runtime.json`. It
 then verifies the six frozen TLS libraries, including both GIS copies,
 against OpenSSL 3.5.10. The bundle records the input manifest in
 `QUALIFIED_RUNTIME.json`. The build evidence also records paths, versions
-and SHA-256 digests of the frozen TLS libraries.
+and SHA-256 digests of the frozen TLS libraries. The qualified bundle
+includes the exact OpenSSL 3.5.10 Apache-2.0 license in its indexed notices.
 
 Wheel artifacts are retained for seven days. The qualified build fails if
 either artifact is unavailable or its checksum changes. A refresh requires
@@ -107,3 +108,5 @@ artifacts and still requires clean-machine acceptance for release.
 
 - [Pinned wheel build and source recipe](https://github.com/NickBurk/Lineament-Studio/actions/runs/49203292163)
 - [Combined Windows qualification](https://github.com/NickBurk/Lineament-Studio/actions/runs/49276113021)
+
+- [OpenSSL 3.5.10 upstream license](https://github.com/openssl/openssl/blob/938b2b47eb2a7c2d12fd0f23aa14b560249883ca/LICENSE.txt)

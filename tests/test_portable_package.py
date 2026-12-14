@@ -162,22 +162,30 @@ def test_portable_embeds_exact_wheel_notices_and_checksums(candidate, tmp_path):
     evidence = "Example licence attribution.\n".encode()
     cpython = tmp_path / "LICENSE.txt"
     cpython.write_bytes(b"Python notice\n")
+    openssl = (
+        Path(__file__).resolve().parents[1] / "packaging/licenses/openssl/LICENSE.txt"
+    )
     folder = base / "THIRD_PARTY_NOTICES"
     COLLECT(
-        {"sample": _wheel(tmp_path, "sample", evidence)}, folder, python_license=cpython
+        {"sample": _wheel(tmp_path, "sample", evidence)},
+        folder,
+        python_license=cpython,
+        openssl_license=openssl,
     )
     archive_path = _package(candidate, tmp_path / "package")
     with ZipFile(archive_path) as archive:
         prefix = "LineamentStudio/THIRD_PARTY_NOTICES/"
         index = json.loads(archive.read(prefix + "NOTICE_INDEX.json"))
         assert index["components_without_notice_documents"] == []
-        assert len(index["packaged_files"]) == 2
+        expected = {
+            "sample": evidence,
+            "cpython": cpython.read_bytes(),
+            "openssl": openssl.read_bytes(),
+        }
+        assert {row["component"] for row in index["packaged_files"]} == expected.keys()
         for row in index["packaged_files"]:
-            original = (
-                cpython.read_bytes() if row["component"] == "cpython" else evidence
-            )
             actual = archive.read(prefix + row["path"])
-            assert actual == original
+            assert actual == expected[row["component"]]
             assert row["sha256"] == hashlib.sha256(actual).hexdigest()
 
 
