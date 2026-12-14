@@ -30,6 +30,8 @@ from .infrastructure.data.exchange_jobs import (
     OSM_ONLINE,
     OSM_PBF,
     CLASSICAL_MODELS,
+    REVIEW_EXPORT,
+    REVIEW_EXPORT_V1,
 )
 from .infrastructure.data.manifest import ProjectError, external
 from .infrastructure.data.project import Project
@@ -307,6 +309,8 @@ def serve(
                 dataset_archive = external(str(dataset_archive))
             registry = AlgorithmRegistry()
             registry.register(exchange)
+            if exchange is REVIEW_EXPORT:
+                registry.register(REVIEW_EXPORT_V1)
             parameters = dict(registry.validate(job))
             if exchange is GUARDED_DETECTION_EXPORT:
                 band = parameters.pop("band")
@@ -637,6 +641,7 @@ def serve(
                 project,
                 destination=exchange_target,
                 previous=review_snapshot,
+                max_format=1 if job.algorithm == REVIEW_EXPORT_V1.algorithm else 2,
                 **parameters,
                 cancelled=cancelled,
                 on_commit_started=before_commit,

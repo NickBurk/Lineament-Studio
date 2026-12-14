@@ -84,3 +84,29 @@ dependencies before the public release.
 - [CPython 3.11.18 release](https://www.python.org/downloads/release/python-31118/)
 - [OpenSSL 3.4 and 3.6 end of life](https://mirror.openssl-library.org/post/2026-11-01-eol34-36/)
 - [Windows inventory for the preceding candidate](https://github.com/NickBurk/Lineament-Studio/actions/runs/47552590807/artifacts/15946813962)
+
+## Qualified TLS development profile
+
+Select `qualified_tls` when dispatching Windows Development Build to produce
+the checksum-pinned profile. For an exact integration commit, create a
+`feature/build-windows-beta-<short SHA>` ref pointing directly at the
+accepted commit. Its push runs the qualified profile at that SHA, with
+no build-trigger commit on top. The workflow verifies the CPython archive and
+both GIS wheels against `packaging/windows-qualified-runtime.json`. It
+then verifies the six frozen TLS libraries, including both GIS copies,
+against OpenSSL 3.5.10. The bundle records the input manifest in
+`QUALIFIED_RUNTIME.json`. The build evidence also records paths, versions
+and SHA-256 digests of the frozen TLS libraries. The qualified bundle
+includes the exact OpenSSL 3.5.10 Apache-2.0 license in its indexed notices.
+
+Wheel artifacts are retained for seven days. The qualified build fails if
+either artifact is unavailable or its checksum changes. A refresh requires
+qualification and review of the new binary digests. The wheel recipe
+rebuilds the same pinned source inputs. Independent builds can produce
+different byte sequences. The qualified profile produces development
+artifacts and still requires clean-machine acceptance for release.
+
+- [Pinned wheel build and source recipe](https://github.com/NickBurk/Lineament-Studio/actions/runs/49203292163)
+- [Combined Windows qualification](https://github.com/NickBurk/Lineament-Studio/actions/runs/49276113021)
+
+- [OpenSSL 3.5.10 upstream license](https://github.com/openssl/openssl/blob/938b2b47eb2a7c2d12fd0f23aa14b560249883ca/LICENSE.txt)

@@ -204,6 +204,7 @@ def export_dataset(
         "band": band,
         "annotation_set_id": str(review.id),
         "annotation_set_revision": len(review.decisions),
+        "annotation_schema_version": review.format_version,
         "annotation_snapshot_checksum": review_digest,
         "reviewer_id": str(review.reviewer_id),
         "size": size,

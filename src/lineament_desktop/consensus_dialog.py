@@ -83,9 +83,17 @@ def consensus_choices(window, comparison, paths):
                     title += f" · {text['review_field']}"
                 points = alternative["geometry"]
                 tooltip = text["consensus_show_geometry"]
+                if (order := alternative.get("geological_order")) is not None:
+                    title += f" · {text['geology_order']}: {order['order']['label']}"
+                    tooltip += (
+                        f"\n{order['scheme']} · {order['evidence_source']}"
+                        f"\n{order['assigned_by']} · {order['assigned_at']}"
+                    )
                 geometry_details[(index, source_index)] = points
                 available.append((names[source_index - 1], alternative["set_id"]))
             item = QTableWidgetItem(title)
+            if row.get("geological_order_status") == "unresolved":
+                tooltip += f"\n{text['geology_order']}: {text['consensus_unresolved']}"
             item.setData(Qt.ItemDataRole.ToolTipRole, tooltip)
             table.setItem(index, source_index, item)
         if not row["disputed"]:
