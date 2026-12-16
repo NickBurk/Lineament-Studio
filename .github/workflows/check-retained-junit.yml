@@ -21,9 +21,12 @@ jobs:
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
           artifacts = [
-              (17013699896, "3757cacb708b9d72468bc0f18eb7ed323d963593e63c7a9e471b2ce0e1ae0c6b", "core-junit-ubuntu-latest"),
-              (17017626012, "cfd9390aabd2519d492c6bde5cd1315ae3968e7eab867d004bebed0d3fa9b964", "core-junit-windows-latest"),
-              (17015779363, "29aadc1da671fc0e20a3b200a7318cb0c66c8e57352a99df5c81dbf8599b1a66", "windows-dev-evidence-dbbd9cf52e6017732c7d87e3dda8e5dd65b1aa7f"),
+              (17016221355, "6814a9c7bd81c51b962564b2be9890b093e38ed9c0158a6cbc112446a61fbc9c", "core-junit-ubuntu-latest"),
+              (17016644894, "5b323f4bd46ea0e4b13bf76ae62feba60233989443aaf6ebf5c21562948ad56c", "core-junit-windows-latest"),
+              (17018835208, "e97c17f11bf2d2701861bf0b1a5242c2aee47b6ee8162809c0a715a4e22ad64c", "windows-dev-evidence-37e47b33d429b9e3f7a7250560bc16d1cc4f4df3"),
+              (17018055723, "1a28c31ab086348d6085771be7ccdf3109c15be0b2d1c711a4a798d9d026bdc0", "core-junit-windows-latest"),
+              (17017410004, "33d710378e53b2d94fb68a6482e895dcc4b343d056d0390cc09beeed483e3970", "core-junit-ubuntu-latest"),
+              (17018471560, "551d76db02f83eeefd7e4b38d66d46c4855bec461818e4e9e3a2e47858062732", "windows-dev-evidence-a1e6720e8329bb947f4f05fe3f32a5edacf19392"),
           ]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
@@ -33,6 +36,13 @@ jobs:
               expected = {s+"-junit.xml" for s in suites} if name.startswith("core-") else {"windows-dev-junit.xml"}
               counts = {}
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                  if ident in [17018055723, 17017410004]:
+                      import json
+                      outcomes = json.loads(archive.read("catalog-predecessor.json"))
+                      phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
+                      if set(outcomes) != phases or set(outcomes.values()) != {"open/save/resume refused; bytes unchanged"}:
+                          raise ValueError(f"{ident} unexpected historical-reader evidence")
+                      print(ident, "historical states verified", len(outcomes))
                   for member in archive.infolist():
                       key = member.filename.split("/")[-1]
                       if not key.endswith(".xml"):
