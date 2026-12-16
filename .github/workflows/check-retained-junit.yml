@@ -21,12 +21,11 @@ jobs:
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
           artifacts = [
-              (17016221355, "6814a9c7bd81c51b962564b2be9890b093e38ed9c0158a6cbc112446a61fbc9c", "core-junit-ubuntu-latest"),
-              (17016644894, "5b323f4bd46ea0e4b13bf76ae62feba60233989443aaf6ebf5c21562948ad56c", "core-junit-windows-latest"),
-              (17018835208, "e97c17f11bf2d2701861bf0b1a5242c2aee47b6ee8162809c0a715a4e22ad64c", "windows-dev-evidence-37e47b33d429b9e3f7a7250560bc16d1cc4f4df3"),
-              (17018055723, "1a28c31ab086348d6085771be7ccdf3109c15be0b2d1c711a4a798d9d026bdc0", "core-junit-windows-latest"),
-              (17017410004, "33d710378e53b2d94fb68a6482e895dcc4b343d056d0390cc09beeed483e3970", "core-junit-ubuntu-latest"),
-              (17018471560, "551d76db02f83eeefd7e4b38d66d46c4855bec461818e4e9e3a2e47858062732", "windows-dev-evidence-a1e6720e8329bb947f4f05fe3f32a5edacf19392"),
+              (17017859786, "78cfc5fdc2301201987a11b769ea55154f350e2aa9a3232612fcb5efc0205f40", "core-junit-windows-latest"),
+              (17017133313, "2acf9a5f6e49fc15cbf37577661d1ba078f1be1ec35f7b9e44ad43d6a53eee94", "core-junit-ubuntu-latest"),
+              (17018038536, "17fd8dc0dc44c6ac27d30eb4a881873b221a199cad15700ebb83b61b86f528a5", "core-junit-ubuntu-latest"),
+              (17020437541, "cb02d044314a224e886ebf2574001338fa8b9b99a986ded78e59cac2df6c0dba", "core-junit-windows-latest"),
+              (17020689366, "a7749d10646ffe4ed879c2cbb9cdf3cee4a192e860fd30d6c817fcfd439eee51", "windows-dev-evidence-58e73d27f77978c7b694c2a0681a0b77fa9dfdb1"),
           ]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
@@ -36,7 +35,7 @@ jobs:
               expected = {s+"-junit.xml" for s in suites} if name.startswith("core-") else {"windows-dev-junit.xml"}
               counts = {}
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                  if ident in [17018055723, 17017410004]:
+                  if ident in [17018038536, 17020437541]:
                       import json
                       outcomes = json.loads(archive.read("catalog-predecessor.json"))
                       phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
