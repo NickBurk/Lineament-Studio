@@ -2,6 +2,7 @@
 
 from ..execution import check_cancelled, copy_stream, digest_file, notify
 
+import errno
 import logging
 import json
 import os
@@ -63,7 +64,15 @@ def project_lock(path):
         if os.name == "nt":
             import msvcrt
 
-            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            try:
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            except PermissionError as exc:
+                # The Windows CRT reports a conflicting byte lock as EACCES.
+                # Never translate access failures opening or using the project.
+                winerror = getattr(exc, "winerror", None)
+                if exc.errno != errno.EACCES or winerror not in (None, 33):
+                    raise
+                raise BlockingIOError(errno.EAGAIN, "Project busy", path) from exc
         else:
             import fcntl
 

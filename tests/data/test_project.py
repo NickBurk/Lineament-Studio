@@ -88,8 +88,28 @@ def test_unsupported_manifest_is_preserved(tmp_path):
 def test_concurrent_access_is_rejected(tmp_path):
     root = tmp_path / "project"
     Project.create(root)
-    with project_lock(root / ".project.lock"), pytest.raises(OSError):
+    with project_lock(root / ".project.lock"), pytest.raises(BlockingIOError):
         Project.open(root)
+    Project.open(root).close()
+
+
+def test_project_lock_preserves_access_errors(tmp_path, monkeypatch):
+    path = tmp_path / ".project.lock"
+    path.write_bytes(b"\0")
+    denied = PermissionError(13, "Access denied")
+
+    with pytest.raises(PermissionError) as body_failure, project_lock(path):
+        raise denied
+    assert body_failure.value is denied
+
+    def deny_open(self, mode):
+        raise denied
+
+    with monkeypatch.context() as patch:
+        patch.setattr(type(path), "open", deny_open)
+        with pytest.raises(PermissionError) as open_failure, project_lock(path):
+            pytest.fail("A failed open must not enter the critical section")
+    assert open_failure.value is denied
 
 
 def test_catalog_damage_fails_closed(tmp_path):
