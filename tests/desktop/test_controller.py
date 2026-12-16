@@ -650,6 +650,11 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
         window.algorithm.setCurrentIndex(window.algorithm.findData("canny_global"))
         assert window.global_min_votes.isEnabled()
         assert window.global_min_votes.value() == 20
+        assert window.hough_length.value() == 40
+        window.hough_length.setValue(0)
+        defaults = controller._global_parameters(window.dem.currentData())
+        assert defaults["hough"]["min_length_m"] == 20.0
+        window.hough_length.setValue(40)
         window.global_min_votes.setValue(21)
         assert window.actions["export_global"].isEnabled()
         native = tmp_path / "вся-цмр.gpkg"
@@ -657,6 +662,7 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
         _until(lambda: not window._busy)
         metadata = read_info(native)["dataset_metadata"]["LINEAMENT_GLOBAL_DETECTION"]
         assert json.loads(metadata)["hough"]["min_votes"] == 21
+        assert json.loads(metadata)["hough"]["min_length_m"] == 40.0
         crs, segments = read_candidate_lines(native)
         assert rasterio.crs.CRS.from_wkt(crs).to_epsg() == 32633
         assert {geometry[0][0] for geometry, _, _ in segments} == {500063}
@@ -706,7 +712,8 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
             for result in controller.snapshot["results"]
             if result["provenance"]["algorithm_version"] == "1.5.0"
         )
-        assert global_result["provenance"]["parameters"]["hough"]["min_votes"] == 21
+        hough = global_result["provenance"]["parameters"]["hough"]
+        assert hough["min_votes"] == 21 and hough["min_length_m"] == 40.0
         index = next(
             i
             for i in range(window.layers.topLevelItemCount())
