@@ -21,9 +21,8 @@ jobs:
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
           artifacts = [
-              (16808169719, "d07c93fee5a613208b7340d005fef269c0b9e02282db9e719728bd2f385f5821", "core-junit-windows-latest"),
-              (16807633779, "deca79f1041c29e1fe2c36d888ddf38610d6d36dbb62373de3bfe833db5d97d6", "core-junit-ubuntu-latest"),
-              (16809299053, "c61eb4c87ad2c78c44dfcefa16ba84e8ea95d0c76fc183fb4a331e14b7211f9c", "windows-dev-evidence-5fc91c9f85d83af9bc5a2463b8aa8b4b70fc4543"),
+              (17016394091, "7582f23eb81443c33f5eb9382b021dc4ed1aac4ddfd09c1329409f9292145ff2", "core-junit-windows-latest"),
+              (17015971144, "d7eb8899c4455b05319795bf15a098a6ea22a31b7d9373b78f90608f83b6f480", "core-junit-ubuntu-latest"),
           ]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
