@@ -1,0 +1,44 @@
+name: Beta.1 to CCR-007 project compatibility
+on:
+  push:
+    branches: ['qa/ccr007-beta-upgrade']
+permissions:
+  contents: read
+jobs:
+  project:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: qa
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 12b5cf99f2a68cf01cb80596f4d582dc588ec213
+          path: beta1
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4b134919449a03a41f814508679efbaf7149b404
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install locked headless tools
+        working-directory: candidate
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --python 3.11
+      - name: Create historical project and detached training inputs
+        run: ./candidate/.venv/Scripts/python.exe -I qa/upgrade.py create
+      - name: Migrate a copy and verify immutable history after reopen
+        run: ./candidate/.venv/Scripts/python.exe -I qa/upgrade.py upgrade
+      - name: Check legacy refusal without writes
+        run: ./candidate/.venv/Scripts/python.exe -I qa/upgrade.py refuse
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Synthetic-Beta1-Upgrade-Fixture
+          path: Lineament-Beta1-Upgrade-Fixture.zip
+          if-no-files-found: error
