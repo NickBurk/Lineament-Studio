@@ -101,7 +101,7 @@ from .tuning_dialog import show_tuning_preview
 from .ranking_dialog import edit_rank_profile
 from .osm_dialog import osm_settings
 from .review_dialog import DatasetSnapshot, ReviewEntry, chip_settings, review_entry
-from .workspace import LayerDisplay, ProjectWindow
+from .workspace import GLOBAL_MIN_LENGTH_M, LayerDisplay, ProjectWindow
 
 MAX_BATCH_SOURCES = 32
 
@@ -1875,7 +1875,7 @@ class ProjectController(QObject):
         max_step = 2 * max(math.hypot(a + b, d + e), math.hypot(a - b, d - e)) * scale
         if not 0 < max_step < math.inf:
             raise ValueError(self.window.text["global_projected_required"])
-        length = self.window.hough_length.value() or 20.0
+        length = self.window.hough_length.value() or float(GLOBAL_MIN_LENGTH_M)
         return {
             "canny": {"sigma": 1.0, "low": 20.0, "high": 80.0},
             "hough": {

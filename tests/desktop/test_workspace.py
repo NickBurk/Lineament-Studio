@@ -102,6 +102,9 @@ def test_actual_lifecycle_controls_cancellation_progress_and_close(window):
 def test_russian_labels_and_problem_feedback(app):
     view = ProjectWindow("ru")
     assert view.actions["open"].text() == "Открыть проект"
+    view.algorithm.setCurrentIndex(view.algorithm.findData("canny_global"))
+    assert view.hough_length.text() == "По умолчанию (20 м)"
+    assert "0,3048" in view.vertical_factor.toolTip()
     view.show_problem("Источник недоступен", warning=True)
     assert view.statusBar().currentMessage() == "Предупреждение — Источник недоступен"
     view.close()
@@ -116,3 +119,42 @@ def test_transport_failure_waits_for_process_cleanup(window):
     window.show_transport_failure("Worker exited", process_exited=True)
     assert window.close()
     assert window.actions["open"].isEnabled()
+
+
+def test_processing_controls_follow_physical_method_and_units(window):
+    from PySide6.QtWidgets import QScrollArea
+
+    assert any(
+        scroll.widget() is window.algorithm_options and scroll.widgetResizable()
+        for scroll in window.findChildren(QScrollArea)
+    )
+    assert not window.vertical_unit.isEnabled()
+    assert window.z_factor.minimum() == 0.001
+    assert window.vertical_factor.minimum() == 0.000001
+    window.vertical_factor.setValue(0.3048)
+    for name in ("local_relief", "tpi", "slope", "curvature_laplacian"):
+        window.algorithm.setCurrentIndex(window.algorithm.findData(name))
+        assert window.vertical_unit.isEnabled()
+        assert window.vertical_factor.value() == 0.3048
+        assert window.vertical_factor.whatsThis()
+        assert not window.z_factor.isEnabled()
+        assert not window.altitude.isEnabled()
+        assert not window.azimuth.isEnabled()
+    window.algorithm.setCurrentIndex(window.algorithm.findData("local_relief"))
+    assert window.tpi_radius.isEnabled() and window.tile.value() == 256
+    window.algorithm.setCurrentIndex(window.algorithm.findData("hillshade"))
+    assert window.z_factor.isEnabled() and window.altitude.isEnabled()
+    assert window.azimuth.isEnabled() and not window.vertical_unit.isEnabled()
+
+
+def test_whole_dem_length_distinguishes_default_from_disabled(window):
+    window.algorithm.setCurrentIndex(window.algorithm.findData("canny_global"))
+    assert window.hough_length.value() == 0
+    assert window.hough_length.text() == "Default (20 m)"
+    assert "20 m" in window.hough_length.accessibleDescription()
+    assert window.global_min_votes.whatsThis()
+    window.algorithm.setCurrentIndex(window.algorithm.findData("canny_hough"))
+    assert window.hough_length.text() == "Off"
+    window.hough_length.setValue(32.125)
+    window.algorithm.setCurrentIndex(window.algorithm.findData("canny_global"))
+    assert window.hough_length.value() == 32.125

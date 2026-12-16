@@ -657,6 +657,7 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
         _until(lambda: not window._busy)
         metadata = read_info(native)["dataset_metadata"]["LINEAMENT_GLOBAL_DETECTION"]
         assert json.loads(metadata)["hough"]["min_votes"] == 21
+        assert json.loads(metadata)["hough"]["min_length_m"] == 20.0
         crs, segments = read_candidate_lines(native)
         assert rasterio.crs.CRS.from_wkt(crs).to_epsg() == 32633
         assert {geometry[0][0] for geometry, _, _ in segments} == {500063}

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QProgressBar,
+    QScrollArea,
     QSlider,
     QStackedWidget,
     QTableWidget,
@@ -26,6 +27,7 @@ from PySide6.QtWidgets import (
     QToolBar,
     QToolButton,
     QVBoxLayout,
+    QWhatsThis,
     QWidget,
     QSpinBox,
     QTreeWidget,
@@ -35,6 +37,8 @@ from PySide6.QtWidgets import (
 from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import DETECTORS
+
+GLOBAL_MIN_LENGTH_M = 20
 
 _TEXT = {
     "en": {
@@ -261,6 +265,10 @@ _TEXT = {
         "global_min_votes": "Whole-DEM Hough minimum votes",
         "global_min_votes_help": "Increase the threshold if detection reaches the Hough peak limit. Higher values can exclude weaker lines.",
         "hough_disabled": "Off",
+        "global_default": "Default ({metres} m)",
+        "z_help": "Hillshade only. Unitless exaggeration from 0.001 to 1000, default 1. Higher values emphasize relief. Do not use this to convert units.",
+        "vertical_help": "Metres per elevation unit, 0.000001 to 10000. Use 1 for metres or 0.3048 for international feet. Increasing this factor scales heights, not horizontal distances.",
+        "global_length_help": "Minimum whole-DEM segment length in metres. Zero selects {metres} m. Increase it to exclude short segments. Lower it to retain shorter, potentially noisy features.",
         "refine_lines": "Refine Canny candidates (development profile)",
         "scale_factor": "Block scale",
         "scale_conflict": "Turn off refinement and metre filtering before selecting a block scale.",
@@ -494,6 +502,10 @@ _TEXT = {
         "global_min_votes": "Минимум голосов Hough для всей ЦМР",
         "global_min_votes_help": "Увеличьте порог, если детекция достигает лимита пиков Hough. Более высокий порог может исключить слабые линии.",
         "hough_disabled": "Выкл.",
+        "global_default": "По умолчанию ({metres} м)",
+        "z_help": "Только для отмывки. Безразмерное преувеличение рельефа от 0,001 до 1000, по умолчанию 1. Увеличение подчёркивает рельеф. Для перевода единиц используйте отдельное поле.",
+        "vertical_help": "Метров на единицу высоты, от 0,000001 до 10000. Для метров укажите 1, для международных футов 0,3048. Коэффициент меняет масштаб высот и сохраняет горизонтальные расстояния.",
+        "global_length_help": "Минимальная длина отрезка на всей ЦМР в метрах. Ноль означает {metres} м. Увеличение исключает короткие отрезки. Уменьшение сохраняет больше коротких линий, включая шум.",
         "refine_lines": "Уточнять линии Canny (профиль разработки)",
         "scale_factor": "Масштаб агрегации",
         "scale_conflict": "Отключите уточнение линий и порог в метрах перед выбором масштаба.",
@@ -651,11 +663,12 @@ class ProjectWindow(QMainWindow):
         self.altitude.setRange(0.01, 90)
         self.altitude.setValue(45)
         self.z_factor = QDoubleSpinBox()
+        self.z_factor.setDecimals(3)
         self.z_factor.setRange(0.001, 1000)
         self.z_factor.setValue(1)
         self.vertical_factor = QDoubleSpinBox()
-        self.vertical_factor.setRange(0.000001, 10000)
         self.vertical_factor.setDecimals(6)
+        self.vertical_factor.setRange(0.000001, 10000)
         self.vertical_factor.setValue(1)
         self.vertical_unit = QLineEdit()
         self.tile = QSpinBox()
@@ -669,7 +682,13 @@ class ProjectWindow(QMainWindow):
         self.global_min_votes = QSpinBox()
         self.global_min_votes.setRange(1, 2**31 - 1)
         self.global_min_votes.setValue(20)
-        self.global_min_votes.setToolTip(self.text["global_min_votes_help"])
+        for control, key in (
+            (self.z_factor, "z_help"),
+            (self.vertical_factor, "vertical_help"),
+            (self.global_min_votes, "global_min_votes_help"),
+        ):
+            self._parameter_help(control, self.text[key])
+        self.addAction(QWhatsThis.createAction(self))
         self.global_min_votes.setEnabled(False)
         self.scale_factor = QSpinBox()
         self.scale_factor.setRange(0, 16)
@@ -725,10 +744,14 @@ class ProjectWindow(QMainWindow):
             (self.text["support_full"], self.support_full),
             (self.text["tpi_radius"], self.tpi_radius),
         ):
+            widget.setAccessibleName(label)
             options.addRow(label, widget)
         controls = QDockWidget(self.text["processing"], self)
         controls.setObjectName("processing")
-        controls.setWidget(self.algorithm_options)
+        scroll = QScrollArea(controls)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.algorithm_options)
+        controls.setWidget(scroll)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, controls)
         self.layers = QTreeWidget()
         self.layers.setHeaderLabel(self.text["layers"])
@@ -771,7 +794,13 @@ class ProjectWindow(QMainWindow):
         self.progress.hide()
         self.statusBar().addPermanentWidget(self.progress)
         self.statusBar().addPermanentWidget(self.opacity)
-        self._update_actions()
+        self._algorithm_changed()
+
+    @staticmethod
+    def _parameter_help(control, text):
+        control.setToolTip(text)
+        control.setWhatsThis(text)
+        control.setAccessibleDescription(text)
 
     def set_review_candidate(self, fid: int | None) -> None:
         self.review_candidate_fid = fid
@@ -792,10 +821,13 @@ class ProjectWindow(QMainWindow):
             "slope",
             "curvature_laplacian",
             "tpi",
+            "local_relief",
         }
-        for control in (self.azimuth, self.altitude, self.z_factor):
-            control.setEnabled(not derivative)
-        self.azimuth.setEnabled(self.algorithm.currentData() == "hillshade")
+        method = self.algorithm.currentData()
+        lighting = method in {"hillshade", "multidirectional_hillshade"}
+        self.altitude.setEnabled(lighting)
+        self.z_factor.setEnabled(lighting)
+        self.azimuth.setEnabled(method == "hillshade")
         self.vertical_unit.setEnabled(derivative)
         detection = (
             self.algorithm.currentData() in DETECTORS
@@ -804,13 +836,21 @@ class ProjectWindow(QMainWindow):
         self.hough_length.setEnabled(
             self.algorithm.currentData() in {"canny_hough", "canny_global", "log_hough"}
         )
-        self.global_min_votes.setEnabled(self.algorithm.currentData() == "canny_global")
+        whole_dem = method == "canny_global"
+        self.global_min_votes.setEnabled(whole_dem)
+        self.hough_length.setSpecialValueText(
+            self.text["global_default"].format(metres=GLOBAL_MIN_LENGTH_M)
+            if whole_dem
+            else self.text["hough_disabled"]
+        )
+        self._parameter_help(
+            self.hough_length,
+            self.text["global_length_help"].format(metres=GLOBAL_MIN_LENGTH_M)
+            if whole_dem
+            else self.text["hough_length"],
+        )
         self.tile.setEnabled(not detection)
         self.vertical_factor.setEnabled(not detection)
-        self._update_actions()
-        if detection:
-            self.altitude.setEnabled(False)
-            self.z_factor.setEnabled(False)
         use_tpi = self.algorithm.currentData() in {"tpi", "local_relief"}
         self.tpi_radius.setEnabled(use_tpi)
         self.tile.setValue(256 if use_tpi else 1024 if derivative else 512)
