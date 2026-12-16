@@ -17,13 +17,13 @@ from ..execution import check_cancelled, copy_stream, digest_file, notify
 from ..gis.vector import read_candidate_lines
 from .dataset_export import _snapshot_labels
 from .manifest import encode, internal
+from .model_archive import MAX_MODEL_BYTES as _MAX_MODEL_BYTES, validate_model_archive
 from .review_snapshot import encode_review_snapshot, import_review_snapshot
 
 MAX_ARCHIVE_BYTES = 256 * 1024**2
 _MAX_MANIFEST_BYTES = 32 * 1024**2
 _MAX_MEMBER_BYTES = 16 * 1024**2
 _MAX_EXAMINED_PIXELS = 256_000_000
-_MAX_MODEL_BYTES = 16 * 1024**2
 
 
 @dataclass(frozen=True, slots=True)
@@ -310,6 +310,7 @@ def export_trained_forest(
         with ZipFile(staged, "x", ZIP_DEFLATED) as archive:
             archive.write(model, model.name)
             archive.writestr("metadata.json", encode(report))
+        validate_model_archive(staged, cancelled=cancelled)
         check_cancelled(cancelled)
         on_commit_started()
         os.link(staged, destination)

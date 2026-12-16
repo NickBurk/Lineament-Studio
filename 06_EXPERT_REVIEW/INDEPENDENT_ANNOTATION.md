@@ -51,6 +51,24 @@ integrity of its history. A newer snapshot with the same set UUID
 represents a revision of that set. Reject duplicate set UUIDs when comparing
 independent decisions.
 
+### Detached Geological Order exchange candidate
+
+CCR-008 adds detached schema 2 in the development candidate. Each decision holds its explicit
+action `keep`, `assign` or `clear` and the resulting geological
+assignment. The assigning UUID must match the set's expert. Assignment
+time equals the decision time. Keep preserves the entire prior
+assignment. Clear requires a prior assignment and the snapshot stays at
+version 2 after clearing. A source change or author mismatch rejects the
+snapshot. Plain review snapshots and their canonical version 1 encoding
+remain supported. Consensus can compare mixed v1 and v2 inputs for the
+same verified publication. It retains each source checksum, order,
+scheme, assigning reviewer, evidence and UTC time. Missing or divergent
+orders stay unresolved. Status and geometry adjudication cannot select a
+Geological Order. The derived decision contains no new geological
+assignment. The training archive fingerprints either schema without
+treating Geological Order as a label. Project formats are unchanged by
+this detached exchange.
+
 ### Confirmed consensus development profile
 
 Candidate for independent review. Import two to eight distinct reviewer
