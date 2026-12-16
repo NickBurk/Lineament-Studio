@@ -1,0 +1,56 @@
+name: Check retained JUnit evidence
+
+on:
+  push:
+    branches: ['qa/verify-junit-integration']
+
+permissions:
+  actions: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check pinned artifact digests and JUnit results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, io, os, subprocess, zipfile
+          import xml.etree.ElementTree as ET
+          suites = {"core", "desktop", "science", "data", "gis", "integration"}
+          artifacts = [
+              (16808169719, "d07c93fee5a613208b7340d005fef269c0b9e02282db9e719728bd2f385f5821", "core-junit-windows-latest"),
+              (16807633779, "deca79f1041c29e1fe2c36d888ddf38610d6d36dbb62373de3bfe833db5d97d6", "core-junit-ubuntu-latest"),
+              (16809299053, "c61eb4c87ad2c78c44dfcefa16ba84e8ea95d0c76fc183fb4a331e14b7211f9c", "windows-dev-evidence-5fc91c9f85d83af9bc5a2463b8aa8b4b70fc4543"),
+          ]
+          for ident, digest, name in artifacts:
+              path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
+              data = subprocess.check_output(["gh", "api", path])
+              if hashlib.sha256(data).hexdigest() != digest:
+                  raise ValueError(f"{ident} unexpected digest")
+              expected = {s+"-junit.xml" for s in suites} if name.startswith("core-") else {"windows-dev-junit.xml"}
+              counts = {}
+              with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                  for member in archive.infolist():
+                      key = member.filename.split("/")[-1]
+                      if not key.endswith(".xml"):
+                          continue
+                      if key not in expected or key in counts or member.file_size > 32*1024**2:
+                          raise ValueError(f"{ident} unexpected JUnit member")
+                      root = ET.fromstring(archive.read(member))
+                      results = list(root.iter("testsuite"))
+                      count = sum(int(s.attrib["tests"]) for s in results)
+                      cases = list(root.iter("testcase"))
+                      if not count or count != len(cases):
+                          raise ValueError(f"{ident} {key} bad count")
+                      for field in ("failures", "errors", "skipped"):
+                          if any(int(s.attrib[field]) for s in results):
+                              raise ValueError(f"{ident} {key} {field}")
+                      if any(c.tag in ("failure", "error", "skipped") for case in cases for c in case):
+                          raise ValueError(f"{ident} {key} unsuccessful case")
+                      counts[key] = count
+              if set(counts) != expected:
+                  raise ValueError(f"{ident} missing evidence")
+              print(ident, name, counts, "total", sum(counts.values()), "failures/errors/skipped 0")
