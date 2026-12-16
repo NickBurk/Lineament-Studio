@@ -640,6 +640,7 @@ class ProjectWindow(QMainWindow):
         self.setCentralWidget(self.central)
         self.algorithm_options = QGroupBox(self.text["algorithm"])
         options = QFormLayout(self.algorithm_options)
+        options.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.algorithm = QComboBox()
         self.algorithm.addItem(self.text["hillshade"], "hillshade")
         self.algorithm.addItem(self.text["slope"], "slope")
@@ -656,6 +657,11 @@ class ProjectWindow(QMainWindow):
             self.text["multidirectional_hillshade"], "multidirectional_hillshade"
         )
         self.dem = QComboBox()
+        for choice in (self.algorithm, self.dem):
+            choice.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
+            choice.setMinimumContentsLength(12)
         self.azimuth = QDoubleSpinBox()
         self.azimuth.setRange(0, 359.99)
         self.azimuth.setValue(315)
@@ -745,7 +751,10 @@ class ProjectWindow(QMainWindow):
             (self.text["tpi_radius"], self.tpi_radius),
         ):
             widget.setAccessibleName(label)
-            options.addRow(label, widget)
+            caption = QLabel(label)
+            caption.setWordWrap(True)
+            caption.setBuddy(widget)
+            options.addRow(caption, widget)
         controls = QDockWidget(self.text["processing"], self)
         controls.setObjectName("processing")
         scroll = QScrollArea(controls)

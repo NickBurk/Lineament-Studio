@@ -158,3 +158,41 @@ def test_whole_dem_length_distinguishes_default_from_disabled(window):
     window.hough_length.setValue(32.125)
     window.algorithm.setCurrentIndex(window.algorithm.findData("canny_global"))
     assert window.hough_length.value() == 32.125
+
+
+@pytest.mark.parametrize("language", ["en", "ru"])
+def test_tab_brings_processing_fields_into_view(app, language):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QScrollArea
+
+    view = ProjectWindow(language)
+    try:
+        view.set_controller_ready(True)
+        view.resize(1100, 570)
+        view.show()
+        view.activateWindow()
+        view.algorithm.setCurrentIndex(view.algorithm.findData("local_relief"))
+        view.algorithm.setFocus()
+        app.processEvents()
+        panel = next(
+            item
+            for item in view.findChildren(QScrollArea)
+            if item.widget() is view.algorithm_options
+        )
+        fields = {view.vertical_factor, view.vertical_unit, view.tpi_radius}
+        for _ in range(32):
+            current = app.focusWidget()
+            assert current is not None
+            if current in fields:
+                point = current.mapTo(panel.viewport(), current.rect().center())
+                assert panel.viewport().rect().contains(point), current.accessibleName()
+                fields.remove(current)
+                if not fields:
+                    break
+            QTest.keyClick(current, Qt.Key.Key_Tab)
+            app.processEvents()
+        assert not fields
+    finally:
+        view.close()
+        view.deleteLater()
+        app.processEvents()
