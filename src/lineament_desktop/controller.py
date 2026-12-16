@@ -50,10 +50,7 @@ from lineament_core.infrastructure.data.exchange_jobs import (
     STANDARD_ENSEMBLE,
 )
 from lineament_core.review import GeologicalAction
-from lineament_core.infrastructure.gis.geological_faults import (
-    CRS as FAULT_CRS,
-    read_fault_traces,
-)
+from lineament_core.infrastructure.gis.geological_faults import read_fault_traces
 from lineament_core.infrastructure.gis.geological_raster import (
     inspect_geological_raster,
 )
@@ -101,8 +98,11 @@ def _project_operation(kind, root, source=None, mode=None):
     if kind == "geology_raster":
         return inspect_geological_raster(source)
     if kind == "geology_faults":
-        path, _ = read_fault_traces(source)
-        return path, {"crs": FAULT_CRS, "horizontal_unit": "degree"}
+        path, crs, _ = read_fault_traces(source)
+        return path, {
+            "crs": crs.to_string(),
+            "horizontal_unit": "degree" if crs.is_geographic else crs.linear_units,
+        }
     backup = None
     if kind == "upgrade":
         migration = Project(root)
@@ -1803,10 +1803,10 @@ class ProjectController(QObject):
             self.window,
             self.window.text["geology_raster"],
             "",
-            "GeoTIFF / GeoJSON (*.tif *.tiff *.geojson)",
+            "GeoTIFF / GeoJSON / GeoPackage / Shapefile (*.tif *.tiff *.geojson *.gpkg *.shp)",
         )
         if path:
-            if Path(path).suffix.lower() == ".geojson":
+            if Path(path).suffix.lower() in {".geojson", ".gpkg", ".shp"}:
                 self.open_geological_faults(path)
             else:
                 self.open_geological_raster(path)
