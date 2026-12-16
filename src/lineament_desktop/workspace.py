@@ -258,6 +258,8 @@ _TEXT = {
         "vertical_unit": "Vertical unit",
         "tile": "Tile",
         "hough_length": "Hough minimum length (m)",
+        "global_min_votes": "Whole-DEM Hough minimum votes",
+        "global_min_votes_help": "Increase the threshold if detection reaches the Hough peak limit. Higher values can exclude weaker lines.",
         "hough_disabled": "Off",
         "refine_lines": "Refine Canny candidates (development profile)",
         "scale_factor": "Block scale",
@@ -489,6 +491,8 @@ _TEXT = {
         "vertical_unit": "Вертикальные единицы",
         "tile": "Размер блока",
         "hough_length": "Минимальная длина Hough (м)",
+        "global_min_votes": "Минимум голосов Hough для всей ЦМР",
+        "global_min_votes_help": "Увеличьте порог, если детекция достигает лимита пиков Hough. Более высокий порог может исключить слабые линии.",
         "hough_disabled": "Выкл.",
         "refine_lines": "Уточнять линии Canny (профиль разработки)",
         "scale_factor": "Масштаб агрегации",
@@ -662,6 +666,11 @@ class ProjectWindow(QMainWindow):
         self.hough_length.setDecimals(3)
         self.hough_length.setSpecialValueText(self.text["hough_disabled"])
         self.hough_length.setEnabled(False)
+        self.global_min_votes = QSpinBox()
+        self.global_min_votes.setRange(1, 2**31 - 1)
+        self.global_min_votes.setValue(20)
+        self.global_min_votes.setToolTip(self.text["global_min_votes_help"])
+        self.global_min_votes.setEnabled(False)
         self.scale_factor = QSpinBox()
         self.scale_factor.setRange(0, 16)
         self.scale_factor.setSpecialValueText(self.text["hough_disabled"])
@@ -703,6 +712,7 @@ class ProjectWindow(QMainWindow):
             (self.text["vertical_unit"], self.vertical_unit),
             (self.text["tile"], self.tile),
             (self.text["hough_length"], self.hough_length),
+            (self.text["global_min_votes"], self.global_min_votes),
             (self.text["refine_lines"], self.refine_lines),
             (self.text["scale_factor"], self.scale_factor),
             (self.text["ensemble_distance"], self.ensemble_distance),
@@ -794,6 +804,7 @@ class ProjectWindow(QMainWindow):
         self.hough_length.setEnabled(
             self.algorithm.currentData() in {"canny_hough", "canny_global", "log_hough"}
         )
+        self.global_min_votes.setEnabled(self.algorithm.currentData() == "canny_global")
         self.tile.setEnabled(not detection)
         self.vertical_factor.setEnabled(not detection)
         self._update_actions()

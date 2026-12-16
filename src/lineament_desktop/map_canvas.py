@@ -20,10 +20,7 @@ from rasterio.vrt import WarpedVRT
 from rasterio.warp import transform as transform_points
 from rasterio.windows import Window
 
-from lineament_core.infrastructure.gis.geological_faults import (
-    CRS as FAULT_CRS,
-    read_fault_traces,
-)
+from lineament_core.infrastructure.gis.geological_faults import read_fault_traces
 from lineament_core.infrastructure.gis.geological_raster import render_geological_raster
 from lineament_core.infrastructure.gis.osm_context import read_osm_lines
 from lineament_core.infrastructure.gis.vector import read_candidate_lines
@@ -58,8 +55,7 @@ def _grid_from_metadata(metadata):
 
 def _aligned_line_points(layer, crs, transform):
     if layer.kind == "geology_faults":
-        _, traces = read_fault_traces(layer.path)
-        source_crs = FAULT_CRS
+        _, source_crs, traces = read_fault_traces(layer.path)
     elif layer.kind == "osm_context":
         source_crs = "EPSG:4326"
         traces = read_osm_lines(layer.path)
