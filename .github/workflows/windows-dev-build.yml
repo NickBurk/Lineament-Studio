@@ -11,6 +11,7 @@ on:
       - 'integrations/qgis/**'
       - 'scripts/package_qgis_plugin.py'
       - 'scripts/build_windows_installer.ps1'
+      - 'scripts/check_installed_payload.py'
       - 'scripts/install_windows_qualified_runtime.ps1'
       - 'scripts/check_windows_qualified_tls.ps1'
       - 'scripts/smoke_windows_bundle.py'
@@ -184,6 +185,7 @@ jobs:
           env.QUALIFIED_TLS == 'true' || inputs.portable == true || inputs.installer == true ||
           github.head_ref == 'feature/rel001-portable-evidence' ||
           github.head_ref == 'feature/rel002-inno-installer' ||
+          github.head_ref == 'feature/release-verify-installed-payload' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
           github.head_ref == 'feature/rel-windows-cpython-runtime'
@@ -215,6 +217,7 @@ jobs:
           env.QUALIFIED_TLS == 'true' || inputs.portable == true || inputs.installer == true ||
           github.head_ref == 'feature/rel001-portable-evidence' ||
           github.head_ref == 'feature/rel002-inno-installer' ||
+          github.head_ref == 'feature/release-verify-installed-payload' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
           github.head_ref == 'feature/rel-windows-cpython-runtime'
@@ -227,6 +230,7 @@ jobs:
         if: >-
           env.QUALIFIED_TLS == 'true' || inputs.installer == true ||
           github.head_ref == 'feature/rel002-inno-installer' ||
+          github.head_ref == 'feature/release-verify-installed-payload' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
           github.head_ref == 'feature/rel-windows-cpython-runtime'
@@ -239,6 +243,7 @@ jobs:
         if: >-
           env.QUALIFIED_TLS == 'true' || inputs.installer == true ||
           github.head_ref == 'feature/rel002-inno-installer' ||
+          github.head_ref == 'feature/release-verify-installed-payload' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
           github.head_ref == 'feature/rel-windows-cpython-runtime'

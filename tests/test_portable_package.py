@@ -1,6 +1,7 @@
 import hashlib
 import importlib.util
 import json
+import shutil
 from importlib.metadata import PathDistribution
 from pathlib import Path
 from runpy import run_path
@@ -217,3 +218,31 @@ def test_runtime_inventory_canonicalizes_and_requires_qt_distributions(tmp_path)
     duplicate = _wheel(tmp_path, "PySide6-Addons", b"duplicate fixture")
     with pytest.raises(ValueError, match="Duplicate.*pyside6-addons"):
         runtime([*installed.values(), duplicate])
+
+
+def test_installed_payload_matches_verified_portable(candidate, tmp_path):
+    check = run_path(str(SCRIPT.with_name("check_installed_payload.py")))
+    verify = check["verify_installation"]
+    with ZipFile(_package(candidate, tmp_path / "output")) as archive:
+        archive.extractall(tmp_path / "source")
+    source = tmp_path / "source" / "LineamentStudio"
+    installed = shutil.copytree(source, tmp_path / "Установленная программа")
+    for suffix in (".exe", ".dat", ".msg"):
+        (installed / ("unins000" + suffix)).write_bytes(b"generated")
+    assert verify(source, installed) == sum(p.is_file() for p in source.rglob("*"))
+
+    extra = installed / "_internal" / "unins000.exe"
+    extra.write_bytes(b"unexpected")
+    with pytest.raises(ValueError, match="Unexpected installed"):
+        verify(source, installed)
+    extra.unlink()
+    path = installed / "Qt данные.txt"
+    path.write_bytes(b"broken")
+    with pytest.raises(ValueError, match="missing or changed"):
+        verify(source, installed)
+    path.unlink()
+    with pytest.raises(ValueError, match="missing or changed"):
+        verify(source, installed)
+    (source / "Qt данные.txt").unlink()
+    with pytest.raises(ValueError, match="manifest"):
+        verify(source, installed)
