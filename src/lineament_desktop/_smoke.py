@@ -28,6 +28,17 @@ def _until(application, predicate, label):
 def main(arguments):
     if len(arguments) != 2:
         raise ValueError("Expected source GeoTIFF and new project folder")
+    import pyogrio
+    import rasterio
+
+    with rasterio.Env() as env:
+        raster = set(env.drivers())
+    vector = set(pyogrio.list_drivers())
+    if {"netCDF", "HDF4", "HDF4Image"} & (raster | vector):
+        raise RuntimeError("Unexpected GDAL input driver enabled")
+    if "GTiff" not in raster or not {"GPKG", "GeoJSON", "ESRI Shapefile"} <= vector:
+        raise RuntimeError("Missing required GDAL input driver")
+
     source, root = map(Path, arguments)
     application = QApplication.instance() or QApplication([sys.argv[0]])
     view = ProjectWindow("ru")
@@ -167,6 +178,7 @@ def main(arguments):
                 "python": platform.python_version(),
                 "results": len(algorithms),
                 "preview": "passed",
+                "driver_policy": "passed",
                 "review_dataset": "passed",
                 "pdf_report": "passed",
                 "batch_results": len(batch),
