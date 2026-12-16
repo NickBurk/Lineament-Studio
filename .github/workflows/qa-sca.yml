@@ -1,0 +1,80 @@
+name: LS-AUD-008 runtime evidence
+on:
+  push:
+    branches: ['qa/ls-aud-008-runtime-evidence']
+permissions:
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Review supplied qualified runtime metadata against current PyPI, GHSA and OSV
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import datetime, hashlib, io, json, os, re, subprocess, urllib.parse, urllib.request, zipfile
+          import pathlib
+          
+          repo = os.environ["GITHUB_REPOSITORY"]
+          data = subprocess.check_output(["gh","api",f"/repos/{repo}/actions/artifacts/16809979514/zip"])
+          assert hashlib.sha256(data).hexdigest() == "590ce9cbad83ba9f72585b3eb3ba3b1f80d4a924d9289dff33f87dfdba298373"
+          with zipfile.ZipFile(io.BytesIO(data)) as archive:
+              def read(name):
+                  return json.loads(archive.read("windows-dev-" + name + ".json"))
+              inventory = read("licenses")
+              versions = read("native-versions")
+              tls = read("qualified-tls")
+              runtime = read("toolchain")
+          allowed = {row["name"]: row["version"] for row in inventory}
+          assert len(allowed) == len(inventory) and allowed
+          assert all(re.fullmatch(r"[a-z0-9-]+", n) and re.fullmatch(r"[0-9A-Za-z._+-]+",v) for n,v in allowed.items())
+          print("Python pins",allowed)
+          print("undeclared", [v["name"] for v in inventory if v["license"]=="UNDECLARED"])
+          print("toolchain", runtime)
+          print("TLS",[(i["path"],i["version"]) for i in tls])
+          keys = r"(?i)(gdal|tiff|geos|proj|sqlite|openjp|libxml|jpeg|zlib|webp|libpng|libcurl|libexpat|freetype|libarchive|libdeflate|liblzma|netcdf|hdf5)"
+          native = {k:v for k,v in versions.items() if re.search(keys,k.split("/")[-1])}
+          for path, version in sorted(native.items()):
+              print("native", path, version or "UNKNOWN")
+          public = {k:v for k,v in allowed.items() if not k.startswith("lineament")}
+          report = dict(date=datetime.datetime.now(datetime.timezone.utc).isoformat(),commit="12b5cf99f2a68cf01cb80596f4d582dc588ec213",packages=allowed,native=native,tls=tls,toolchain=runtime,sources={},errors={})
+          def request(url,body=None):
+              req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None, headers={"Content-Type":"application/json","User-Agent":"Lineament-Studio-release-audit"})
+              with urllib.request.urlopen(req,timeout=25) as answer:
+                  return json.load(answer)
+          def osv():
+              result = request("https://api.osv.dev/v1/querybatch", {"queries":[{"package":{"ecosystem":"PyPI","name":name},"version":version} for name,version in public.items()]})
+              rows = result["results"]
+              assert len(rows)==len(public) and not any(i.get("next_page_token") for i in rows)
+              return {name:[x["id"] for x in row.get("vulns",[])] for name,row in zip(public,rows) if row.get("vulns")}
+          def ghsa():
+              qs = urllib.parse.urlencode({"ecosystem":"pip","per_page":100,"affects":",".join(n+"@"+v for n,v in public.items())})
+              rows = json.loads(subprocess.check_output(["gh","api","/advisories?"+qs]))
+              assert len(rows)<100
+              return [(x["ghsa_id"],x["severity"],x["html_url"]) for x in rows]
+          def pypi():
+              found = {}
+              for name, version in public.items():
+                  data = request(f"https://pypi.org/pypi/{name}/{version}/json")
+                  active = [x["id"] for x in data["vulnerabilities"] if not x.get("withdrawn")]
+                  if active:
+                      found[name]=active
+              return found
+          for name, func in (("OSV",osv),("GHSA",ghsa),("PyPI",pypi)):
+              try:
+                  report["sources"][name]=func()
+                  print(name,len(public),report["sources"][name])
+              except Exception as exc:
+                  report["errors"][name]=str(exc)
+                  print(name,"INCOMPLETE",str(exc))
+          pathlib.Path("runtime-sca.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+          if report["errors"] or any(report["sources"].values()):
+              raise SystemExit("Unresolved sources or advisories, inspect the report")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Runtime-advisory-evidence
+          path: runtime-sca.json
+          if-no-files-found: error
