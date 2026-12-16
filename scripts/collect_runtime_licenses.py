@@ -5,6 +5,7 @@ import hashlib
 import json
 import platform
 import re
+import ssl
 import sys
 from pathlib import Path, PureWindowsPath
 from importlib.metadata import distributions
@@ -14,6 +15,9 @@ REQUIRED = {
     "numpy",
     "rasterio",
     "pyside6",
+    "pyside6-addons",
+    "pyside6-essentials",
+    "shiboken6",
     "opencv-contrib-python-headless",
     "pyogrio",
 } | ML_RUNTIME
@@ -25,10 +29,6 @@ NAMES = {
     "opencv-contrib-python-headless",
     "pyogrio",
     "packaging",
-    "pyside6",
-    "pyside6-addons",
-    "pyside6-essentials",
-    "shiboken6",
     "affine",
     "attrs",
     "certifi",
@@ -81,8 +81,8 @@ def _notice_entries(item):
         yield str(entry), path
 
 
-def collect_notices(runtime, destination, *, python_license):
-    """Copy exact license and notice documents shipped in the selected wheels."""
+def collect_notices(runtime, destination, *, python_license, openssl_license=None):
+    """Copy exact wheel, CPython and qualified OpenSSL notices."""
     destination = Path(destination)
     destination.mkdir()
     entries = []
@@ -130,8 +130,12 @@ def collect_notices(runtime, destination, *, python_license):
         copy("cpython", platform.python_version(), "LICENSE.txt", python_license)
     else:
         missing.append("cpython")
+    scope = "installed-wheel-and-cpython-notice-documents"
+    if openssl_license is not None:
+        copy("openssl", ssl.OPENSSL_VERSION.split()[1], "LICENSE.txt", openssl_license)
+        scope += "-and-qualified-openssl"
     index = {
-        "scope": "installed-wheel-and-cpython-notice-documents",
+        "scope": scope,
         "packaged_files": entries,
         "components_without_notice_documents": sorted(missing),
     }
@@ -141,13 +145,10 @@ def collect_notices(runtime, destination, *, python_license):
     )
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--notices", type=Path)
-    options = parser.parse_args()
+def _runtime_distributions(installed):
     runtime = {}
-    for item in distributions():
-        name = item.metadata.get("Name", "").lower()
+    for item in installed:
+        name = re.sub(r"[-_.]+", "-", item.metadata.get("Name", "")).lower()
         if name in NAMES:
             if name in runtime:
                 raise ValueError(f"Duplicate installed distribution for {name}")
@@ -156,11 +157,21 @@ def main():
         raise ValueError(
             f"Missing runtime license metadata for: {', '.join(sorted(missing))}"
         )
+    return runtime
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--notices", type=Path)
+    parser.add_argument("--openssl-license", type=Path)
+    options = parser.parse_args()
+    runtime = _runtime_distributions(distributions())
     if options.notices is not None:
         collect_notices(
             runtime,
             options.notices,
             python_license=Path(sys.base_prefix) / "LICENSE.txt",
+            openssl_license=options.openssl_license,
         )
     rows = []
     for name, item in sorted(runtime.items()):

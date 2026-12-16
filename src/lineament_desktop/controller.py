@@ -1763,7 +1763,7 @@ class ProjectController(QObject):
             "hough": {
                 "angle_count": 180,
                 "rho_step": 1.0,
-                "min_votes": 20,
+                "min_votes": self.window.global_min_votes.value(),
                 "max_peaks": 256,
                 "max_votes": 2_000_000_000,
                 "max_support_work": 200_000_000,
