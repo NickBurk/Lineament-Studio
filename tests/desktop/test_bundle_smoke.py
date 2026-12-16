@@ -1,6 +1,7 @@
 """The bundled acceptance path must exercise the actual Qt controller."""
 
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -44,6 +45,25 @@ def test_smoke_desktop_creates_runs_and_reopens(tmp_path):
     assert run.returncode == 0, run.stderr.decode(errors="replace")
     evidence = json.loads(run.stdout.decode().splitlines()[-1])
     assert evidence["results"] == 6 and evidence["preview"] == "passed"
+    assert evidence["driver_policy"] == "passed"
     assert evidence["pdf_report"] == "passed"
     assert evidence["batch_results"] == 2
     assert evidence["python"] == platform.python_version()
+
+
+def test_driver_policy_keeps_existing_exclusions(monkeypatch):
+    from lineament_desktop.__main__ import _restrict_gdal_drivers
+
+    for original, retained in (
+        ("PNG JPEG", ["PNG", "JPEG"]),
+        ("ESRI Shapefile,PNG", ["ESRI Shapefile", "PNG"]),
+    ):
+        monkeypatch.setenv("GDAL_SKIP", original)
+        _restrict_gdal_drivers()
+        _restrict_gdal_drivers()
+        assert os.environ["GDAL_SKIP"].split(",") == [
+            *retained,
+            "netCDF",
+            "HDF4",
+            "HDF4Image",
+        ]

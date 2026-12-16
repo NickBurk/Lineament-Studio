@@ -118,6 +118,29 @@ Include malformed raster corpus, Worker isolation and redistribution verificatio
 Depends on actual packaging and vendor license evidence; no additional production
 dependency is needed here. Milestone: Windows release acceptance. No clean-CVE claim.
 
+### 2026-12-16 — CCR-009 runtime triage
+
+[NVD screening](https://github.com/NickBurk/Lineament-Studio/actions/runs/49923571105)
+used the inventory from the Windows development build at `12b5cf9`. The job
+flagged potential matches. Its JSON records modification dates and version bounds.
+For the qualified CPython 3.11.18 pin, PSF's affected 3.11 intervals end before
+3.11.16 for CVE-2026-3644, CVE-2026-4519, CVE-2026-3087 and CVE-2026-7210
+([CNA records](https://github.com/CVEProject/cvelistV5/tree/main/cves/2026)).
+Re-evaluate on pin or advisory changes.
+
+GDAL 3.10.3 and 3.12.4 fall within the range published for
+[CVE-2026-49014](https://www.cve.org/CVERecord?id=CVE-2026-49014).
+Exclude unused netCDF and HDF4 drivers before either GDAL runtime initializes
+in the Lineament Studio entry point. Check driver registration and required
+formats in the packaged smoke test. This is a containment measure for the
+application process and its launched workers. It cannot patch GDAL, protect a
+host QGIS process, or cover direct library use. Confirm HDF4 build flags and
+backports for CVE-2026-8086 and CVE-2026-8087 separately.
+
+Release remains blocked pending native updates or explicit dispositions for
+GDAL, LibTIFF, SQLite, libxml2, expat and curl, repeat inventory of the actual
+candidate and the remaining acceptance checks above. No exception granted.
+
 ## LS-AUD-009 governance proposal
 
 The audit's protected=false observation does not establish absence of rulesets.

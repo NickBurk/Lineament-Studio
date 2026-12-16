@@ -231,6 +231,7 @@ def main():
     assert smoke.returncode == 0, smoke.stderr.decode(errors="replace")
     evidence = json.loads(smoke.stdout.decode().splitlines()[-1])
     assert evidence["results"] == 6 and evidence["preview"] == "passed"
+    assert evidence["driver_policy"] == "passed"
     assert evidence["review_dataset"] == "passed"
     assert evidence["pdf_report"] == "passed"
     assert evidence["batch_results"] == 2
