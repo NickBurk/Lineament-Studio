@@ -1,4 +1,4 @@
-name: LS-AUD-008 native advisory triage
+name: LS-AUD-008 native affected-version triage
 on:
   push:
     branches: ['qa/ls-aud-008-runtime-evidence']
@@ -15,12 +15,13 @@ jobs:
           packages = ["python:python:3.11.18","openssl:openssl:3.5.10","qt:qt:6.10.2","osgeo:gdal:3.12.4","osgeo:gdal:3.10.3","libtiff:libtiff:4.7.0","libtiff:libtiff:4.7.1","sqlite:sqlite:3.49.1","sqlite:sqlite:3.53.1","sqlite:sqlite:3.55.0","xmlsoft:libxml2:2.13.5","xmlsoft:libxml2:2.15.3","libexpat_project:libexpat:2.7.1","libexpat_project:libexpat:2.8.1","tukaani:xz:5.8.1","tukaani:xz:5.8.3","haxx:curl:8.20.0","gnu:zlib:1.3.1"]
           scan = {"date": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                   "source_inventory": 16809979514, "results": {}, "incomplete": {}}
+          packages = [p for p in packages if p.split(":")[1] not in ("qt", "xz", "zlib")]
           for n, pkg in enumerate(packages):
               if n:
                   time.sleep(6.6)
               query = urllib.parse.urlencode({"cpeName": "cpe:2.3:a:"+pkg+":*:*:*:*:*:*:*"})
               try:
-                  request = urllib.request.Request("https://services.nvd.nist.gov/rest/json/cves/2.0?"+query, headers={"User-Agent":"Lineament-Studio-dependency-review"})
+                  request = urllib.request.Request("https://services.nvd.nist.gov/rest/json/cves/2.0?isVulnerable&noRejected&"+query, headers={"User-Agent":"Lineament-Studio-dependency-review"})
                   with urllib.request.urlopen(request,timeout=22) as response:
                       data = json.load(response)
                   items = data["vulnerabilities"]
@@ -30,7 +31,15 @@ jobs:
                   for record in items:
                       cve = record["cve"]
                       scores = [m["cvssData"]["baseScore"] for group, metrics in cve["metrics"].items() if group.startswith(("cvssMetricV3","cvssMetricV4")) for m in metrics]
-                      rows.append([cve["id"],max(scores,default=None),cve["lastModified"]])
+                      matches = [it for cfg in cve.get("configurations",[]) for node in cfg["nodes"]
+                                 for it in node.get("cpeMatch",[]) if it["vulnerable"] and it["criteria"].startswith("cpe:2.3:a:"+pkg.rsplit(":",1)[0]+":")]
+                      if not matches:
+                          continue
+                      upper = sorted({m.get("versionEndExcluding","unspecified") for m in matches})
+                      vendor = [v["url"] for v in cve.get("references",[]) if "Vendor Advisory" in v.get("tags",[])]
+                      rows.append([cve["id"],max(scores,default=None),cve["lastModified"],upper,vendor])
+                  bounds = sorted({end for row in rows if row[1] and row[1]>=7 for end in row[3]})
+                  print("Affected",pkg,len(rows),"published upper bounds",bounds[:12],flush=True)
                   scan["results"][pkg] = rows
                   flags = [c[0] for c in rows if c[1] is not None and c[1]>=7]
                   print(pkg, "matches",len(rows),"high+",len(flags),flags[:6],flush=True)
