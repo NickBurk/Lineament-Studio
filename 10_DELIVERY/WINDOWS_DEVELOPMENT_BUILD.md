@@ -99,7 +99,7 @@ against OpenSSL 3.5.10. The bundle records the input manifest in
 and SHA-256 digests of the frozen TLS libraries. The qualified bundle
 includes the exact OpenSSL 3.5.10 Apache-2.0 license in its indexed notices.
 
-Wheel artifacts are retained for seven days. The qualified build fails if
+Original qualification artifacts are retained for seven days. The qualified build fails if
 either artifact is unavailable or its checksum changes. A refresh requires
 qualification and review of the new binary digests. The wheel recipe
 rebuilds the same pinned source inputs. Independent builds can produce
@@ -110,3 +110,22 @@ artifacts and still requires clean-machine acceptance for release.
 - [Combined Windows qualification](https://github.com/NickBurk/Lineament-Studio/actions/runs/49276113021)
 
 - [OpenSSL 3.5.10 upstream license](https://github.com/openssl/openssl/blob/938b2b47eb2a7c2d12fd0f23aa14b560249883ca/LICENSE.txt)
+
+## Private input preservation
+
+The internal Windows builder can invoke this same workflow from the private
+dependency repository. Its caller pins the workflow revision and the full
+reviewed application commit. The caller grants read access to contents and
+Actions only. No personal token or inherited secrets are required. The checkout
+of the application and the separate private input checkout both disable
+credential persistence. The private path uses the original wheel bytes pinned
+to commit `d67e126b21d5c6a56c62366ad97011bbbd570acd`, checks the exact two filenames
+and SHA-256 values against the application manifest, and fails before install on
+a mismatch. It never falls back to a newly built wheel. Output names, BUILD.json
+and installer evidence identify the application commit. The run belongs to
+the private caller. Raw wheels are excluded from upload paths.
+
+The original public qualification path still depends on the temporary
+artifacts linked above. After expiry use the private Windows builder.
+Do not place private credentials or wheels in a public pull request.
+A preserved input remains subject to native license and advisory review.
