@@ -52,6 +52,15 @@ jobs:
           uv run --locked --group desktop pytest -ra tests/data --junitxml=data-junit.xml
           uv run --locked --group desktop pytest -ra tests/gis -o junit_logging=all --junitxml=gis-junit.xml
           uv run --locked --group desktop pytest -ra tests/integration --junitxml=integration-junit.xml
+      - name: Load the exact historical 2.2 reader
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 5bfe3b31a7f389402fac210abd564ee6d5287099
+          path: .qa-catalog-predecessor
+          sparse-checkout: src/lineament_core
+          persist-credentials: false
+      - name: Verify the historical reader refuses catalog upgrades
+        run: uv run --locked python scripts/check_catalog_predecessor.py .qa-catalog-predecessor/src catalog-predecessor.json
       - name: Preserve test evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -64,3 +73,4 @@ jobs:
             core-junit.xml
             gis-junit.xml
             integration-junit.xml
+            catalog-predecessor.json

@@ -5,6 +5,7 @@ import logging
 import math
 import sys
 from collections import deque
+from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,7 +21,18 @@ from lineament_core.infrastructure.data.project import (
     Project,
     RelinkConfirmationRequired,
 )
-from lineament_core.infrastructure.data.manifest import GLOBAL_SCHEMA, GUARDED_SCHEMA
+from lineament_core.infrastructure.data.manifest import (
+    CATALOG_SCHEMA,
+    GLOBAL_SCHEMAS,
+    GUARDED_SCHEMAS,
+)
+from lineament_core.infrastructure.data.artifact_catalog import (
+    catalog_entries,
+    model_provenance,
+    register_model,
+    register_review_history,
+    select_review_revision,
+)
 from lineament_core.infrastructure.data.review_snapshot import (
     encode_review_snapshot,
     import_review_snapshot,
@@ -95,6 +107,19 @@ MAX_BATCH_SOURCES = 32
 
 
 def _project_operation(kind, root, source=None, mode=None):
+    if kind.startswith("catalog_"):
+        with closing(Project.open(root)) as project:
+            if kind == "catalog_add_review":
+                return register_review_history(project, source)
+            if kind == "catalog_add_model":
+                return register_model(project, source, mode)
+            if kind == "catalog_dataset":
+                return catalog_entries(project, "review")
+            if kind == "catalog_models":
+                return catalog_entries(project, "model")
+            if kind == "catalog_model_details":
+                return model_provenance(project, source)
+            raise ValueError("Unknown catalog operation")
     if kind == "geology_raster":
         return inspect_geological_raster(source)
     if kind == "geology_faults":
@@ -151,7 +176,12 @@ def _project_operation(kind, root, source=None, mode=None):
 def _stage_dataset_snapshot(root, source, staged):
     project = Project.open(root)
     try:
-        review = import_review_snapshot(project, source)
+        if isinstance(source, tuple):
+            review, _ = select_review_revision(project, *source)
+            filename = f"{source[0]}-{source[1]}.json"
+        else:
+            review = import_review_snapshot(project, source)
+            filename = source.name
         with staged.open("xb") as stream:
             stream.write(encode_review_snapshot(review))
     finally:
@@ -161,7 +191,7 @@ def _stage_dataset_snapshot(root, source, staged):
     for entry in latest.values():
         statuses[entry.status] += 1
     return DatasetSnapshot(
-        source.name,
+        filename,
         review.title,
         len(review.decisions),
         statuses,
@@ -235,6 +265,7 @@ class ProjectController(QObject):
         window.rank_profile_requested.connect(self._rank_profile_dialog)
         window.review_requested.connect(self._review_dialog)
         window.dataset_requested.connect(self._dataset_dialog)
+        window.catalog_requested.connect(self._catalog_dialog)
         window.tuning_requested.connect(self._tuning_dialog)
         window.review_advice_requested.connect(self._review_advice_dialog)
         window.report_requested.connect(self._report_dialog)
@@ -271,7 +302,14 @@ class ProjectController(QObject):
     def _start(self, kind, root, source=None, mode=None):
         if self._process is not None or self.window._busy:
             raise RuntimeError("Another operation is active")
-        self.window.show_busy(self.window.text["open" if kind == "refresh" else kind])
+        label = (
+            "open"
+            if kind == "refresh"
+            else "catalog_models"
+            if kind == "catalog_model_details"
+            else kind
+        )
+        self.window.show_busy(self.window.text[label])
         self._operation_context = (kind, root, source, mode)
         self._future = self._pool.submit(_project_operation, kind, root, source, mode)
         self._poll.start()
@@ -320,6 +358,19 @@ class ProjectController(QObject):
                 "Project %s failed", kind, exc_info=result
             )
             self.window.show_problem(str(result))
+            return
+        if kind in {"catalog_add_review", "catalog_add_model"}:
+            self.window.statusBar().showMessage(self.window.text["artifact_saved"])
+            return
+        if kind in {"catalog_dataset", "catalog_models"}:
+            self._select_catalog_entry(kind, result)
+            return
+        if kind == "catalog_model_details":
+            info = QMessageBox(self.window)
+            info.setWindowTitle(self.window.text["catalog_models"])
+            info.setTextFormat(Qt.TextFormat.PlainText)
+            info.setText(json.dumps(result, indent=2, ensure_ascii=False))
+            info.exec()
             return
         if kind == "rank_profile_editor":
             self.window.statusBar().showMessage(self.window.text["artifact_saved"])
@@ -991,14 +1042,84 @@ class ProjectController(QObject):
                 entry, path if path.lower().endswith(".json") else path + ".json"
             )
 
+    def _catalog_dialog(self):
+        if self.root is None or self.window._busy or self._process is not None:
+            return
+        text = self.window.text
+        if self.snapshot["schema_version"] != CATALOG_SCHEMA:
+            self.window.show_problem(text["catalog_upgrade"])
+            return
+        labels = {
+            text[key]: key
+            for key in (
+                "catalog_add_review",
+                "catalog_dataset",
+                "catalog_add_model",
+                "catalog_models",
+            )
+        }
+        label, accepted = QInputDialog.getItem(
+            self.window,
+            text["artifact_catalog"],
+            text["artifact_catalog"],
+            list(labels),
+            0,
+            False,
+        )
+        if not accepted:
+            return
+        operation = labels[label]
+        if operation in {"catalog_dataset", "catalog_models"}:
+            self._start(operation, self.root)
+            return
+        source, _ = QFileDialog.getOpenFileName(
+            self.window,
+            label,
+            "",
+            "JSON (*.json)" if operation == "catalog_add_review" else "ZIP (*.zip)",
+        )
+        if not source:
+            return
+        dataset = None
+        if operation == "catalog_add_model":
+            dataset, _ = QFileDialog.getOpenFileName(
+                self.window, text["dataset_export"], "", "ZIP (*.zip)"
+            )
+            if not dataset:
+                return
+        self._start(
+            operation, self.root, Path(source), Path(dataset) if dataset else None
+        )
+
+    def _select_catalog_entry(self, operation, entries):
+        text = self.window.text
+        if not entries:
+            self.window.show_problem(text["catalog_empty"])
+            return
+        labels = {
+            f"{artifact} · {revision}": (artifact, revision)
+            for artifact, revision, _, _ in entries
+        }
+        label, accepted = QInputDialog.getItem(
+            self.window, text[operation], text["catalog_select"], list(labels), 0, False
+        )
+        if accepted:
+            artifact, revision = labels[label]
+            if operation == "catalog_dataset":
+                self._inspect_dataset_source((artifact, revision))
+            else:
+                self._start("catalog_model_details", self.root, artifact)
+
     def _dataset_dialog(self):
         if self.root is None or self.window._busy or self._process is not None:
             return
         source, _ = QFileDialog.getOpenFileName(
             self.window, self.window.text["review_previous"], "", "JSON (*.json)"
         )
-        if not source:
-            return
+        if source:
+            self._inspect_dataset_source(Path(source))
+
+    def _inspect_dataset_source(self, source):
         try:
             self._dataset_snapshot = TemporaryDirectory(prefix="lineament-dataset-")
         except OSError as exc:
@@ -1009,7 +1130,7 @@ class ProjectController(QObject):
         self._future = self._pool.submit(
             _stage_dataset_snapshot,
             self.root,
-            Path(source),
+            source,
             Path(self._dataset_snapshot.name) / "snapshot.json",
         )
         self._poll.start()
@@ -1380,7 +1501,7 @@ class ProjectController(QObject):
         if window is not None and algorithm not in DETECTORS:
             raise ValueError(self.window.text["detection_window"])
         if algorithm == "canny_global":
-            if self.snapshot["schema_version"] != GLOBAL_SCHEMA:
+            if self.snapshot["schema_version"] not in GLOBAL_SCHEMAS:
                 raise ValueError(self.window.text["global_project_required"])
             return Job(
                 uuid4(),
@@ -1392,10 +1513,7 @@ class ProjectController(QObject):
             )
         guarded = algorithm == "canny_guarded"
         if guarded:
-            if not detached and self.snapshot["schema_version"] not in (
-                GUARDED_SCHEMA,
-                GLOBAL_SCHEMA,
-            ):
+            if not detached and self.snapshot["schema_version"] not in GUARDED_SCHEMAS:
                 raise ValueError(self.window.text["guarded_project_required"])
             algorithm = MASKED_DESCRIPTOR.algorithm.id
         parameters = {

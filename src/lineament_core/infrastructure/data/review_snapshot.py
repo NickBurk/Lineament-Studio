@@ -33,15 +33,19 @@ def review_source(project: Project, result_id: UUID) -> tuple[ReviewSource, int]
     result = next(
         (row for row in snapshot["results"] if row["id"] == str(result_id)), None
     )
+    return _result_binding(project.root, snapshot["project_id"], result, result_id)
+
+
+def _result_binding(root, project_id, result, result_id):
     if result is None or not is_vector_result(result["provenance"]):
         raise ValueError("Selected result is not a published candidate layer")
     record = result["provenance"]
-    path = internal(project.root, result["path"])
+    path = internal(root, result["path"])
     crs, segments = read_candidate_lines(path)
     if checksum(path) != result["checksum"]:
         raise ValueError("Result checksum differs from the review binding")
     return ReviewSource(
-        UUID(snapshot["project_id"]),
+        UUID(project_id),
         result_id,
         result["checksum"],
         record["source_checksum"],
@@ -131,12 +135,16 @@ def _decode(raw: bytes) -> ReviewSet:
         raise ValueError("Invalid detached review snapshot") from error
 
 
-def import_review_snapshot(project: Project, source: Path) -> ReviewSet:
+def read_review_snapshot(source: Path) -> ReviewSet:
     with Path(source).open("rb") as stream:
         raw = stream.read(MAX_SNAPSHOT_BYTES + 1)
     if len(raw) > MAX_SNAPSHOT_BYTES:
         raise ValueError("Review snapshot exceeds 16 MiB")
-    review = _decode(raw)
+    return _decode(raw)
+
+
+def import_review_snapshot(project: Project, source: Path) -> ReviewSet:
+    review = read_review_snapshot(source)
     _verify_binding(project, review)
     return review
 

@@ -229,6 +229,77 @@ def _dataset_rows(archive, project, review, snapshot_checksum, cancelled, progre
     return rows, metres, plan
 
 
+def _validated_dataset_copy(
+    project,
+    dataset_path,
+    copied,
+    review,
+    checksum,
+    cancelled,
+    progress,
+    *,
+    expected=None,
+):
+    dataset_path = Path(dataset_path)
+    if not S_ISREG(dataset_path.stat().st_mode):
+        raise ValueError("Training dataset must be a regular file")
+    with dataset_path.open("rb") as source, copied.open("xb") as target:
+        info = os.fstat(source.fileno())
+        if not S_ISREG(info.st_mode) or info.st_size > MAX_ARCHIVE_BYTES:
+            raise ValueError("Training dataset exceeds the 256 MiB archive profile")
+        copy_stream(source, target, cancelled, max_bytes=MAX_ARCHIVE_BYTES)
+    dataset_checksum = digest_file(copied, cancelled)
+    if expected is not None and dataset_checksum != expected:
+        raise ValueError("Training dataset differs from the model provenance")
+    with ZipFile(copied) as archive:
+        names = archive.namelist()
+        infos = archive.infolist()
+        if len(names) > 20_001 or len(names) != len(set(names)):
+            raise ValueError("Too many or duplicate dataset archive members")
+        if sum(item.file_size for item in infos) > MAX_ARCHIVE_BYTES or any(
+            item.compress_type != ZIP_STORED or item.file_size != item.compress_size
+            for item in infos
+        ):
+            raise ValueError(
+                "Training input requires a bounded uncompressed Dataset Builder ZIP"
+            )
+        try:
+            rows, metres, plan = _dataset_rows(
+                archive,
+                project,
+                review,
+                checksum,
+                cancelled,
+                progress,
+            )
+        except (
+            TypeError,
+            KeyError,
+            AttributeError,
+            RecursionError,
+            StopIteration,
+        ) as error:
+            raise ValueError("Malformed physical dataset archive") from error
+    return rows, metres, plan, dataset_checksum
+
+
+def validate_registered_dataset(
+    project, dataset_path, review, review_checksum, dataset_checksum, cancelled
+):
+    """Verify the exact physical Dataset Builder archive bound to a model."""
+    with TemporaryDirectory(prefix="lineament-model-dataset-") as temp:
+        _validated_dataset_copy(
+            project,
+            dataset_path,
+            Path(temp) / "dataset.zip",
+            review,
+            review_checksum,
+            cancelled,
+            lambda fraction: None,
+            expected=dataset_checksum,
+        )
+
+
 def export_trained_forest(
     project,
     dataset_path,
@@ -248,45 +319,15 @@ def export_trained_forest(
     destination = Path(destination)
     with TemporaryDirectory(dir=destination.parent) as temp:
         folder = Path(temp)
-        copied = folder / "dataset.zip"
-        dataset_path = Path(dataset_path)
-        if not S_ISREG(dataset_path.stat().st_mode):
-            raise ValueError("Training dataset must be a regular file")
-        with dataset_path.open("rb") as source, copied.open("xb") as target:
-            info = os.fstat(source.fileno())
-            if not S_ISREG(info.st_mode) or info.st_size > MAX_ARCHIVE_BYTES:
-                raise ValueError("Training dataset exceeds the 256 MiB archive profile")
-            copy_stream(source, target, cancelled, max_bytes=MAX_ARCHIVE_BYTES)
-        dataset_checksum = digest_file(copied, cancelled)
-        with ZipFile(copied) as archive:
-            names = archive.namelist()
-            infos = archive.infolist()
-            if len(names) > 20_001 or len(names) != len(set(names)):
-                raise ValueError("Too many or duplicate dataset archive members")
-            if sum(item.file_size for item in infos) > MAX_ARCHIVE_BYTES or any(
-                item.compress_type != ZIP_STORED or item.file_size != item.compress_size
-                for item in infos
-            ):
-                raise ValueError(
-                    "Training input requires a bounded uncompressed Dataset Builder ZIP"
-                )
-            try:
-                rows, metres, plan = _dataset_rows(
-                    archive,
-                    project,
-                    review,
-                    checksum,
-                    cancelled,
-                    progress,
-                )
-            except (
-                TypeError,
-                KeyError,
-                AttributeError,
-                RecursionError,
-                StopIteration,
-            ) as error:
-                raise ValueError("Malformed physical dataset archive") from error
+        rows, metres, plan, dataset_checksum = _validated_dataset_copy(
+            project,
+            dataset_path,
+            folder / "dataset.zip",
+            review,
+            checksum,
+            cancelled,
+            progress,
+        )
         model = folder / ("forest.yml" if method is None else "model.json")
         training = {"seed": seed, "cancelled": cancelled, "progress": progress}
         if method is None:

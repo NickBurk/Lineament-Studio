@@ -151,6 +151,7 @@ def export_dataset(
     review_path,
     destination,
     *,
+    catalog_revision=None,
     size=256,
     stride=128,
     ratios=(70, 15, 15),
@@ -162,8 +163,15 @@ def export_dataset(
     from rasterio.crs import CRS
 
     check_cancelled(cancelled)
-    review = import_review_snapshot(project, Path(review_path))
-    review_digest = "sha256:" + sha256(encode_review_snapshot(review)).hexdigest()
+    if catalog_revision is None:
+        review = import_review_snapshot(project, Path(review_path))
+        review_digest = "sha256:" + sha256(encode_review_snapshot(review)).hexdigest()
+    else:
+        if review_path is not None:
+            raise ValueError("Select either a detached snapshot or a catalog revision")
+        from .artifact_catalog import select_review_revision
+
+        review, review_digest = select_review_revision(project, *catalog_revision)
     snapshot = project.snapshot()
     ref = review.source
     result = next(row for row in snapshot["results"] if row["id"] == str(ref.result_id))
