@@ -263,14 +263,30 @@ _TEXT = {
         "tile": "Tile",
         "hough_length": "Hough minimum length (m)",
         "global_percentile": "Whole-DEM Canny percentiles",
-        "global_percentile_help": "Use the 20th and 80th percentiles of positive gradients across the DEM. Off uses fixed thresholds of 20 and 80. If the peak limit is reached, increase the minimum Hough votes.",
+        "global_percentile_help": "Off by default. Use the 20th and 80th percentiles of positive gradients across the DEM. Off uses fixed thresholds of 20 and 80. If the peak limit is reached, increase the minimum Hough votes.",
         "global_min_votes": "Whole-DEM Hough minimum votes",
-        "global_min_votes_help": "Increase the threshold if detection reaches the Hough peak limit. Higher values can exclude weaker lines.",
+        "global_min_votes_help": "From 1 to 2147483647 votes, default 20. Increase the threshold if detection reaches the Hough peak limit. Higher values can exclude weaker lines.",
         "hough_disabled": "Off",
         "global_default": "Default ({metres} m)",
+        "azimuth_help": "Direction of light clockwise from north, 0 to 359.99°. Start at 315°. Rotate it to highlight differently oriented slopes.",
+        "altitude_help": "Light elevation above the horizon, 0.01 to 90°. Start at 45°. Lower light emphasizes relief and can leave more slopes dark.",
+        "vertical_unit_help": "If blank, use the DEM band unit. For missing metadata enter m, ft or us survey foot and set the matching conversion. A conflicting unit stops processing.",
+        "scale_factor_help": "0 disables aggregation. Values 1 to 16 select the side of a complete square block in pixels. Larger blocks lose detail. Incomplete edges are dropped. Disable refinement and metric length first.",
+        "ensemble_distance_help": "Matching tolerance in metres, above 0 up to 10⁹. Set it before running. Larger values can group distinct lines. Zero initially means unset.",
+        "support_sigma_help": "Spread of spatial support in metres, above 0 up to 10⁹. Increasing it slows decay within the cutoff. Enter both distances instead of the initial zeros.",
+        "support_cutoff_help": "Outer limit of spatial support in metres, above 0 up to 10⁹. Larger distances extend the search and increase work. Zero initially means unset.",
+        "nodes_angle_help": "Minimum angle between line axes, 0.01 to 90°. Start at 15°. Increasing it excludes more near-parallel pairs.",
+        "nodes_convergence_help": "Maximum separation in metres, 0 to 10⁹. Start at 0 for intersections. Raising it admits nearby lines that do not cross.",
+        "nodes_merge_help": "Node grouping tolerance in metres, 0 to 10⁹. Start at 0. A large value can combine distinct junctions.",
+        "density_radius_help": "Search radius in metres, above 0 up to 10⁹. Replace the initial zero. A larger area smooths local variations in line density.",
+        "support_full_help": "Off by default. Enable to add directional and morphometric evidence. The selected results must support both components.",
+        "refine_lines_help": "Off by default. Enable filtering, merging and duplicate removal for windowed Canny. Nearby separate candidates may merge. Keep block scale at 0.",
+        "tpi_radius_help": "Neighbourhood radius in metres, above 0 up to 10⁹. Replace the initial zero. Include neighbouring cells and at least six for a stable quadratic LRM fit. Large windows can exceed processing limits.",
+        "tile_help": "Tile side in pixels, 1 to 32768. Start at {size}. Reduce it to lower memory use. Very small tiles add overhead.",
+        "window_length_help": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
         "z_help": "Hillshade only. Unitless exaggeration from 0.001 to 1000, default 1. Higher values emphasize relief. Do not use this to convert units.",
-        "vertical_help": "Metres per elevation unit, 0.000001 to 10000. Use 1 for metres or 0.3048 for international feet. Increasing this factor scales heights, not horizontal distances.",
-        "global_length_help": "Minimum whole-DEM segment length in metres. Zero selects {metres} m. Increase it to exclude short segments. Lower it to retain shorter, potentially noisy features.",
+        "vertical_help": "Metres per elevation unit, 0.000001 to 10000. Default 1 for metres. Use 0.3048 for international feet or 0.3048006096012 for US survey feet. Increasing this factor scales heights, not horizontal distances.",
+        "global_length_help": "Minimum whole-DEM segment length in metres from 0 to 10⁹. Zero selects {metres} m. Increase it to exclude short segments. Lower it to retain shorter, potentially noisy features.",
         "refine_lines": "Refine Canny candidates (development profile)",
         "scale_factor": "Block scale",
         "scale_conflict": "Turn off refinement and metre filtering before selecting a block scale.",
@@ -502,14 +518,30 @@ _TEXT = {
         "tile": "Размер блока",
         "hough_length": "Минимальная длина Hough (м)",
         "global_percentile": "Процентили Canny для всей ЦМР",
-        "global_percentile_help": "Использовать 20-й и 80-й процентили положительных градиентов по всей ЦМР. При выключенной опции пороги фиксированы на уровнях 20 и 80. Если достигнут лимит пиков, увеличьте минимум голосов Hough.",
+        "global_percentile_help": "По умолчанию выключено. Использовать 20-й и 80-й процентили положительных градиентов по всей ЦМР. При выключенной опции пороги фиксированы на уровнях 20 и 80. Если достигнут лимит пиков, увеличьте минимум голосов Hough.",
         "global_min_votes": "Минимум голосов Hough для всей ЦМР",
-        "global_min_votes_help": "Увеличьте порог, если детекция достигает лимита пиков Hough. Более высокий порог может исключить слабые линии.",
+        "global_min_votes_help": "От 1 до 2147483647 голосов, по умолчанию 20. Увеличьте порог, если детекция достигает лимита пиков Hough. Более высокий порог может исключить слабые линии.",
         "hough_disabled": "Выкл.",
         "global_default": "По умолчанию ({metres} м)",
+        "azimuth_help": "Направление света по часовой стрелке от севера, от 0 до 359,99°. Начните с 315°. Поворот меняет контраст склонов разной ориентации.",
+        "altitude_help": "Высота света над горизонтом, от 0,01 до 90°. Начните с 45°. Низкий свет подчёркивает рельеф, но больше склонов остаётся в тени.",
+        "vertical_unit_help": "Пустое поле берёт единицы из канала ЦМР. Если их нет, введите m, ft или us survey foot и задайте соответствующий коэффициент. При противоречии расчёт остановится.",
+        "scale_factor_help": "0 отключает агрегацию. От 1 до 16 задаёт сторону полного блока в пикселях. Крупные блоки скрывают детали. Неполные края отбрасываются. Сначала отключите уточнение и порог длины в метрах.",
+        "ensemble_distance_help": "Допуск сопоставления в метрах, больше 0 и до 10⁹. До запуска замените исходный ноль. Слишком большой допуск может объединить разные линии.",
+        "support_sigma_help": "Ширина зоны поддержки в метрах, больше 0 и до 10⁹. Чем шире зона, тем медленнее спад до отсечки. Замените начальные нули в обоих полях расстояния.",
+        "support_cutoff_help": "Предел поиска поддержки в метрах, больше 0 и до 10⁹. Увеличение расширяет поиск и замедляет расчёт. Исходный ноль требует замены.",
+        "nodes_angle_help": "Минимальный угол между осями линий, от 0,01 до 90°. Начните с 15°. Увеличение исключает больше почти параллельных пар.",
+        "nodes_convergence_help": "Максимальное сближение в метрах, от 0 до 10⁹. Начните с 0 для пересечений. При увеличении учитываются близкие линии без пересечения.",
+        "nodes_merge_help": "Допуск группировки узлов в метрах, от 0 до 10⁹. Начните с 0. Большое значение может объединить разные пересечения.",
+        "density_radius_help": "Радиус поиска в метрах, больше 0 и до 10⁹. Замените исходный ноль. Большая область сглаживает местные различия плотности линий.",
+        "support_full_help": "По умолчанию выключено. Добавляет направленную и морфометрическую поддержку. Оба компонента требуют подходящих результатов.",
+        "refine_lines_help": "По умолчанию выключено. Включает фильтрацию, объединение и удаление дублей для оконного Canny. Близкие линии могут слиться. Оставьте масштаб блока равным 0.",
+        "tpi_radius_help": "Радиус окрестности в метрах, больше 0 и до 10⁹. Замените исходный ноль. Нужны соседние ячейки, для квадратичной модели LRM как минимум шесть. Слишком большая область может превысить лимит расчёта.",
+        "tile_help": "Сторона блока в пикселях, от 1 до 32768. Начните с {size}. Уменьшение экономит память. Слишком мелкие блоки замедляют расчёт.",
+        "window_length_help": "0 сохраняет порог Hough в 20 пикселей. Положительные длины до 10⁹ м исключают короткие линии. При уточнении порог в метрах применяется после детекции. Установите масштаб блока 0.",
         "z_help": "Только для отмывки. Безразмерное преувеличение рельефа от 0,001 до 1000, по умолчанию 1. Увеличение подчёркивает рельеф. Для перевода единиц используйте отдельное поле.",
-        "vertical_help": "Метров на единицу высоты, от 0,000001 до 10000. Для метров укажите 1, для международных футов 0,3048. Коэффициент меняет масштаб высот и сохраняет горизонтальные расстояния.",
-        "global_length_help": "Минимальная длина отрезка на всей ЦМР в метрах. Ноль означает {metres} м. Увеличение исключает короткие отрезки. Уменьшение сохраняет больше коротких линий, включая шум.",
+        "vertical_help": "Метров на единицу высоты, от 0,000001 до 10000. По умолчанию 1 для метров. Для международных футов введите 0,3048, для геодезических футов США 0,3048006096012. Коэффициент меняет масштаб высот и сохраняет горизонтальные расстояния.",
+        "global_length_help": "Минимальная длина отрезка на всей ЦМР в метрах, от 0 до 10⁹. Ноль означает {metres} м. Увеличение исключает короткие отрезки. Уменьшение сохраняет больше коротких линий, включая шум.",
         "refine_lines": "Уточнять линии Canny (профиль разработки)",
         "scale_factor": "Масштаб агрегации",
         "scale_conflict": "Отключите уточнение линий и порог в метрах перед выбором масштаба.",
@@ -677,7 +709,7 @@ class ProjectWindow(QMainWindow):
         self.z_factor.setRange(0.001, 1000)
         self.z_factor.setValue(1)
         self.vertical_factor = QDoubleSpinBox()
-        self.vertical_factor.setDecimals(6)
+        self.vertical_factor.setDecimals(13)
         self.vertical_factor.setRange(0.000001, 10000)
         self.vertical_factor.setValue(1)
         self.vertical_unit = QLineEdit()
@@ -693,13 +725,6 @@ class ProjectWindow(QMainWindow):
         self.global_min_votes = QSpinBox()
         self.global_min_votes.setRange(1, 2**31 - 1)
         self.global_min_votes.setValue(20)
-        for control, key in (
-            (self.z_factor, "z_help"),
-            (self.vertical_factor, "vertical_help"),
-            (self.global_percentile, "global_percentile_help"),
-            (self.global_min_votes, "global_min_votes_help"),
-        ):
-            self._parameter_help(control, self.text[key])
         self.addAction(QWhatsThis.createAction(self))
         self.global_percentile.setEnabled(False)
         self.global_min_votes.setEnabled(False)
@@ -734,6 +759,27 @@ class ProjectWindow(QMainWindow):
         self.tpi_radius.setDecimals(3)
         self.tpi_radius.setEnabled(False)
         self.algorithm.currentIndexChanged.connect(self._algorithm_changed)
+        for control, key in (
+            (self.azimuth, "azimuth_help"),
+            (self.altitude, "altitude_help"),
+            (self.vertical_unit, "vertical_unit_help"),
+            (self.scale_factor, "scale_factor_help"),
+            (self.ensemble_distance, "ensemble_distance_help"),
+            (self.support_sigma, "support_sigma_help"),
+            (self.support_cutoff, "support_cutoff_help"),
+            (self.nodes_angle, "nodes_angle_help"),
+            (self.nodes_convergence, "nodes_convergence_help"),
+            (self.nodes_merge, "nodes_merge_help"),
+            (self.density_radius, "density_radius_help"),
+            (self.support_full, "support_full_help"),
+            (self.refine_lines, "refine_lines_help"),
+            (self.tpi_radius, "tpi_radius_help"),
+            (self.z_factor, "z_help"),
+            (self.vertical_factor, "vertical_help"),
+            (self.global_percentile, "global_percentile_help"),
+            (self.global_min_votes, "global_min_votes_help"),
+        ):
+            self._parameter_help(control, self.text[key])
         for label, widget in (
             ("DEM", self.dem),
             (self.text["method"], self.algorithm),
@@ -865,13 +911,15 @@ class ProjectWindow(QMainWindow):
             self.hough_length,
             self.text["global_length_help"].format(metres=GLOBAL_MIN_LENGTH_M)
             if whole_dem
-            else self.text["hough_length"],
+            else self.text["window_length_help"],
         )
         self.tile.setEnabled(not detection)
         self.vertical_factor.setEnabled(not detection)
         use_tpi = self.algorithm.currentData() in {"tpi", "local_relief"}
         self.tpi_radius.setEnabled(use_tpi)
-        self.tile.setValue(256 if use_tpi else 1024 if derivative else 512)
+        size = 256 if use_tpi else 1024 if derivative else 512
+        self.tile.setValue(size)
+        self._parameter_help(self.tile, self.text["tile_help"].format(size=size))
         self._update_actions()
 
     def _job_message(self, message, batch):

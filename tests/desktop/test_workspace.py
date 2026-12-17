@@ -202,3 +202,32 @@ def test_tab_brings_processing_fields_into_view(app, language):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_processing_help_matches_algorithm_and_keyboard_access(app, language):
+    view = ProjectWindow(language)
+    try:
+        for name in (
+            "azimuth altitude z_factor vertical_factor vertical_unit tile hough_length "
+            "global_percentile global_min_votes scale_factor refine_lines ensemble_distance "
+            "support_sigma support_cutoff nodes_angle nodes_convergence nodes_merge "
+            "density_radius support_full tpi_radius"
+        ).split():
+            control = getattr(view, name)
+            assert control.accessibleName() and control.whatsThis(), name
+            assert control.whatsThis() == control.toolTip()
+            assert control.accessibleDescription() == control.toolTip()
+        assert "3048006096012" in view.vertical_factor.toolTip()
+        for method, size in (("tpi", 256), ("slope", 1024), ("hillshade", 512)):
+            view.algorithm.setCurrentIndex(view.algorithm.findData(method))
+            assert view.tile.value() == size
+            assert str(size) in view.tile.toolTip()
+        view.algorithm.setCurrentIndex(view.algorithm.findData("canny_global"))
+        assert view.hough_length.whatsThis() != view.text["window_length_help"]
+        view.algorithm.setCurrentIndex(view.algorithm.findData("canny_hough"))
+        assert view.hough_length.whatsThis() == view.text["window_length_help"]
+    finally:
+        view.close()
+        view.deleteLater()
+        app.processEvents()
