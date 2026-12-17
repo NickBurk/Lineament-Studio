@@ -4,86 +4,88 @@
 Implementation/test evidence заполняются только по фактическим результатам.
 Статус реализации определяется словарём ниже; проектный приёмочный тест в нормативном каталоге не является evidence.
 
-| Requirement ID | Спецификация | Модуль | Приоритет | Приёмочный тест |
-|---|---|---|---:|---|
-| PROJ-001 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E |
-| PROJ-002 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E |
-| PROJ-003 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
-| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | IN_PROGRESS: Desktop Locate/Relink for Reference, bound confirmation and preserved history; integration acceptance pending |
-| PROJ-008 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink |
-| PROJ-005 | DATA_MODEL | catalog.jobs/events | P1 | журнал эксперимента и событий, сохранение связей |
-| PROJ-006 | METADATA_SCHEMA | project manifest | P0 | Project manifest schema |
-| PROJ-007 | METADATA_SCHEMA | project manifest | P1 | Project schema migration |
-| DATA-001 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
-| DATA-002 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
-| DATA-008 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
-| DATA-009 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix |
-| DATA-003 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | IN_PROGRESS: external palette/RGB(A) GeoTIFF and RFC 7946 geological fault outlines; context catalog and clean Windows acceptance pending |
-| DATA-004 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Vector import integration |
-| DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged |
-| DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance |
-| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | partial: local GeoJSON, GeoPackage, bounded PBF and explicit Overpass ways candidate with Qt overlay and attribution; live service/runtime evidence, richer queries and catalog pending |
-| DATA-007 | PERFORMANCE_REQUIREMENTS | data.windowed | P0 | large-raster benchmark |
-| PRE-001 | DEM_PROCESSING | preprocessing | P0 | analytic surface fixtures |
-| PRE-002 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
-| PRE-003 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures |
-| DET-001 | DETECTION_ENGINE | detection.canny/log | P0 | bounded Desktop window on a large DEM through Worker and project reopen; inter-window equivalence and regional acceptance pending |
-| DET-002 | DETECTION_ENGINE | detection.canny/log | P0 | synthetic edge/step/impulse |
-| DET-003 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures |
-| DET-004 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures |
-| DET-005 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures |
-| DET-006 | CORE_ARCHITECTURE | algorithm registry | P2 | adapter version/parameter contract |
-| POST-001 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
-| POST-002 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
-| POST-003 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression |
-| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; pre-run duration estimate and regional acceptance pending |
-| ENS-002 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests |
-| MSC-001 | MULTISCALE_ANALYSIS | multiscale | P0 | resolution/matching tests |
-| LSM-001 | LSM_SPECIFICATION | support | P0 | partial: bounded I/D/S/M archive on a common projected grid, independent calibration and regional validation pending |
-| LSM-002 | LSM_SPECIFICATION | support | P1 | range/NoData/ablation |
-| STR-001 | STRUCTURAL_ANALYSIS | structural | P0 | geometry/circular/density tests |
-| STR-002 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests |
-| STR-003 | STRUCTURAL_ANALYSIS | structural | P1 | partial: Desktop uniform disk length/count GeoTIFF export, native affine and explicit coverage mask |
-| STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | partial: bounded intersections, near-miss convergence and junction evidence in Desktop GeoJSON export; local LSM and geological interpretation excluded |
-| RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation |
-| RANK-002 | RANKING_SYSTEM | ranking | P1 | partial: Desktop authoring and export of versioned JSON geometry profiles with metric, direction, weight, normalization and thresholds; broader cohort evidence pending |
-| RANK-003 | RANKING_SYSTEM | ranking | P1 | partial: attributed separate Geological Order in CCR-008 detached spike; production schema and catalog approval pending |
-| REV-001 | INDEPENDENT_ANNOTATION | review | P1 | partial: detached snapshots with immutable revisions, project/result binding, import and comparison. Desktop can record detached decisions; in-project catalog and full Review Studio pending. |
-| REV-002 | INDEPENDENT_ANNOTATION | review | P1 | independent review with candidate pick on a selected map layer, existing detached snapshot and consensus workflows; full candidate queue and catalog pending |
-| REV-003 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| REV-004 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| REV-005 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus |
-| REV-006 | INDEPENDENT_ANNOTATION | review | P1 | partial: Desktop/Worker preview and confirmed separate consensus with exact snapshot digests; production catalog pending |
-| DS-001 | DATASET_BUILDER | datasets | P1 | partial: Desktop/Worker offline GeoTIFF chip/mask export from one verified snapshot with revision and decision counts in the confirmation form; full Dataset Builder UI pending |
-| DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending |
-| DS-003 | DATASET_BUILDER | datasets | P1 | partial: source, review/candidate revisions and checksums recorded per dataset and chip |
-| ML-001 | ML_ENGINE | ml | P1 | partial: offline Random Forest, Extra Trees and Gradient Boosting candidate with verified spatial held-out classes; Windows frozen compatibility and regional validation pending |
-| ML-002 | ML_ENGINE | ml | P1 | partial: model archive includes exact input digests, feature schema, runtime/version and split metrics; project model registry pending |
-| UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
-| UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
-| UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility |
-| UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility |
-| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | batch integration |
-| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | partial: isolated SINGLE/Hillshade/24-configuration Ensemble Processing, native GeoPackage/GeoTIFF and clean-profile Linux QGIS 3.40.6 including saved Hillshade Modeler and two-row Batch; Windows QGIS and distributed installation pending |
-| GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test |
-| EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip |
-| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | IN_PROGRESS: offline HTML and PDF export with projected DEM map, axial chart and verified detector parameters; release acceptance pending |
-| NFR-REL-001 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
-| NFR-REL-002 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart |
-| NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection |
-| NFR-DATA-002 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection |
-| NFR-PERF-001 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency |
-| NFR-PERF-002 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency |
-| NFR-PERF-003 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency |
-| NFR-REPRO-001 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability |
-| NFR-REPRO-002 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability |
-| NFR-COMP-001 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility |
-| NFR-COMP-002 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility |
-| NFR-UX-001 | UI_UX_SPECIFICATION | desktop | — | error states, keyboard/focus inspection |
-| NFR-UX-002 | UI_UX_SPECIFICATION | desktop | — | error states, keyboard/focus inspection |
-| NFR-OFF-001 | MASTER_TZ / NON_FUNCTIONAL_REQUIREMENTS | core/adapters | — | network-disabled E2E |
-| NFR-SEC-001 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures |
-| NFR-SEC-002 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures |
+Состояние на `568bbe6d356f541623396e58515e889403cda6d6` (#79). Статусы нижеследующих исторических разделов относятся к указанным этапам. Полная приёмка V1.0 остаётся открытой.
+
+| Requirement ID | Спецификация | Модуль | Приоритет | Приёмочный тест | Текущий статус |
+|---|---|---|---:|---|---|
+| PROJ-001 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PROJ-002 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PROJ-003 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | IN_PROGRESS: Desktop Locate/Relink for Reference, bound confirmation and preserved history; integration acceptance pending | `IN_PROGRESS` |
+| PROJ-008 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PROJ-005 | DATA_MODEL | catalog.jobs/events | P1 | журнал эксперимента и событий, сохранение связей | `IN_PROGRESS` |
+| PROJ-006 | METADATA_SCHEMA | project manifest | P0 | Project manifest schema | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PROJ-007 | METADATA_SCHEMA | project manifest | P1 | Explicit upgrade to Manifest 2.3 / SQLite 6, verified backup and recovery. Actual predecessor refuses incompatible states before writing (#78). | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-001 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-002 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-008 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-009 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-003 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Georeferenced palette and RGB(A) GeoTIFF overlays. Persistent context catalog and clean Windows acceptance pending. | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-004 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Geological fault lines from a single spatial GeoPackage layer, Shapefile or RFC 7946 input (#77). Bounded local context only. | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance | `IN_PROGRESS` |
+| OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | partial: local GeoJSON, GeoPackage, bounded PBF and explicit Overpass ways candidate with Qt overlay and attribution; live service/runtime evidence, richer queries and catalog pending | `IN_PROGRESS` |
+| DATA-007 | PERFORMANCE_REQUIREMENTS | data.windowed | P0 | large-raster benchmark | `IN_PROGRESS` |
+| PRE-001 | DEM_PROCESSING | preprocessing | P0 | analytic surface fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PRE-002 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| PRE-003 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-001 | DETECTION_ENGINE | detection.canny/log | P0 | Canny/Hough bounded and whole-DEM modes, mixed validity, global voting and persisted minimum-votes selection (#76). Regional and target hardware evidence pending. | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-002 | DETECTION_ENGINE | detection.canny/log | P0 | synthetic edge/step/impulse | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-003 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-004 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-005 | DETECTION_ENGINE | detection.lsd/edlines/hough | P1 | synthetic line fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DET-006 | CORE_ARCHITECTURE | algorithm registry | P2 | adapter version/parameter contract | `IN_PROGRESS` |
+| POST-001 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| POST-002 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| POST-003 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; pre-run duration estimate and regional acceptance pending | `IN_PROGRESS` |
+| ENS-002 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| MSC-001 | MULTISCALE_ANALYSIS | multiscale | P0 | resolution/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| LSM-001 | LSM_SPECIFICATION | support | P0 | partial: bounded I/D/S/M archive on a common projected grid, independent calibration and regional validation pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| LSM-002 | LSM_SPECIFICATION | support | P1 | range/NoData/ablation | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| STR-001 | STRUCTURAL_ANALYSIS | structural | P0 | geometry/circular/density tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| STR-002 | STRUCTURAL_ANALYSIS | structural | P1 | geometry/circular/density tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| STR-003 | STRUCTURAL_ANALYSIS | structural | P1 | partial: Desktop uniform disk length/count GeoTIFF export, native affine and explicit coverage mask | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| STR-004 | STRUCTURAL_ANALYSIS | structural | P1 | partial: bounded intersections, near-miss convergence and junction evidence in Desktop GeoJSON export; local LSM and geological interpretation excluded | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| RANK-001 | RANKING_SYSTEM | ranking | P0 | profile/geological separation | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| RANK-002 | RANKING_SYSTEM | ranking | P1 | partial: Desktop authoring and export of versioned JSON geometry profiles with metric, direction, weight, normalization and thresholds; broader cohort evidence pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| RANK-003 | RANKING_SYSTEM | ranking | P1 | Separate attributed Geological Order, independent of geometric ranking (#45). Broader import acceptance pending. | `IN_PROGRESS` |
+| REV-001 | INDEPENDENT_ANNOTATION | review | P1 | Independent detached Annotation Sets and verified immutable project histories (#78). Complete review queue still pending. | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REV-002 | INDEPENDENT_ANNOTATION | review | P1 | Status transitions and selection by mapped candidate, export from an exact historical revision (#78). | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REV-003 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REV-004 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REV-005 | INDEPENDENT_ANNOTATION | review | P1 | independent import/compare/consensus | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REV-006 | INDEPENDENT_ANNOTATION | review | P1 | Annotation identity and revision checksum checks on import. Existing histories must match the submitted prefix (#78). | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DS-001 | DATASET_BUILDER | datasets | P1 | Desktop and Worker export of GeoTIFF chips and masks from a detached snapshot or selected catalog revision (#78). Full studio UX pending. | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DS-002 | DATASET_BUILDER | datasets | P1 | partial: separated territories with guard strips within one source raster; independent-survey validation pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DS-003 | DATASET_BUILDER | datasets | P1 | Dataset and chip source, review revision and candidate provenance (#78). | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| ML-001 | ML_ENGINE | ml | P1 | Random Forest, Extra Trees and Gradient Boosting, spatial split and held-out metrics. Independent regional validation pending. | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| ML-002 | ML_ENGINE | ml | P1 | Archive validation (#74), immutable registry with source, dataset, selected annotation digest, version, features, split and metrics (#78). No execution of model state on registration. | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility | `IN_PROGRESS` |
+| UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |
+| UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |
+| UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | #79 covers parameter initialization, positive minima, method selection and keyboard navigation. Full accessibility and workspaces pending. | `IN_PROGRESS` |
+| BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | batch integration | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | partial: isolated SINGLE/Hillshade/24-configuration Ensemble Processing, native GeoPackage/GeoTIFF and clean-profile Linux QGIS 3.40.6 including saved Hillshade Modeler and two-row Batch; Windows QGIS and distributed installation pending | `IN_PROGRESS` |
+| GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test | `NOT_STARTED` |
+| EXP-001 | INPUT_OUTPUT_FORMATS | export/report | P0 | Export round-trip | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| REP-001 | FUNCTIONAL_REQUIREMENTS | reports | P1 | IN_PROGRESS: offline HTML and PDF export with projected DEM map, axial chart and verified detector parameters; release acceptance pending | `IN_PROGRESS` |
+| NFR-REL-001 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-REL-002 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-DATA-002 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-PERF-001 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
+| NFR-PERF-002 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
+| NFR-PERF-003 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
+| NFR-REPRO-001 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-REPRO-002 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-COMP-001 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-COMP-002 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility | `IN_PROGRESS` |
+| NFR-UX-001 | UI_UX_SPECIFICATION | desktop | — | error states, keyboard/focus inspection | `IN_PROGRESS` |
+| NFR-UX-002 | UI_UX_SPECIFICATION | desktop | — | error states, keyboard/focus inspection | `IN_PROGRESS` |
+| NFR-OFF-001 | MASTER_TZ / NON_FUNCTIONAL_REQUIREMENTS | core/adapters | — | network-disabled E2E | `IN_PROGRESS` |
+| NFR-SEC-001 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures | `IN_PROGRESS` |
+| NFR-SEC-002 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
 
 `—` в колонке приоритета NFR означает, что нормативный каталог не присваивает priority.
 [OQ-33](OPEN_QUESTIONS.md)
@@ -95,6 +97,16 @@ Implementation/test evidence заполняются только по факти
 FR priorities come from the [functional requirements catalogue](../01_REQUIREMENTS/FUNCTIONAL_REQUIREMENTS.md).
 The PRE priority discrepancy is resolved by DEC-A35 / ACR-004 (Option A); broader OQ-30 remains OPEN.
 [Change requests](../docs/parallel/CONTRACT_CHANGE_REQUESTS.md)
+
+## Интеграция каталога и форматов
+
+[Core CI #79](https://github.com/NickBurk/Lineament-Studio/actions/runs/49932374851) и [JUnit и отказы исторического читателя](https://github.com/NickBurk/Lineament-Studio/actions/runs/50035418735) подтверждают интеграционный профиль. [Сборка Beta.2](https://github.com/NickBurk/Lineament-Studio-Dependencies/actions/runs/49927564151) и [проверка скачанных пакетов](https://github.com/NickBurk/Lineament-Studio-Dependencies/actions/runs/49932101667) относятся только к #78, до изменений интерфейса #79. Для доступа к этим двум запускам нужны права на приватный репозиторий.
+
+- DATA-003/004 — `infrastructure/gis/geological_raster.py`, `geological_faults.py` и `tests/desktop/test_geological_overlay.py`.
+- DET-001 и UI-004 — `lineament_desktop/controller.py`, `tests/desktop/test_controller.py`, `tests/desktop/test_workspace.py` и `tests/science/test_global_hough.py`.
+- PROJ-007, REV, DS и ML — `infrastructure/data/artifact_catalog.py`, `model_archive.py`, `tests/data/test_ml_dataset.py`, `tests/desktop/test_review_dataset.py` и `scripts/check_catalog_predecessor.py`. [Проверка обновления проекта на Windows](https://github.com/NickBurk/Lineament-Studio/actions/runs/49831401742) охватывает переход с 2.2 на 2.3, экспорт из предыдущей ревизии и связь модели с выбранной разметкой.
+
+Чистая Windows 10, безопасность нативных библиотек, региональная валидация и проверка на целевом ноутбуке остаются открытыми.
 
 ## Phase 1 evidence
 

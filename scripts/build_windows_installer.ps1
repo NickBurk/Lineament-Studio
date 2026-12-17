@@ -82,6 +82,10 @@ if ($setup.ExitCode -ne 0) { throw "Installer smoke setup failed ($($setup.ExitC
 $installedExe = Join-Path $installPath 'LineamentStudio.exe'
 $installedManifest = Get-Content -Raw -LiteralPath (Join-Path $installPath 'BUILD.json') | ConvertFrom-Json
 if ($installedManifest.commit -cne $Commit) { throw 'Installed file SHA provenance differs.' }
+$python = Join-Path (Split-Path -Parent $PSScriptRoot) '.venv/Scripts/python.exe'
+$check = Join-Path $PSScriptRoot 'check_installed_payload.py'
+$verified = & $python -I $check $bundlePath $installPath
+if ($LASTEXITCODE -ne 0 -or [int]$verified -le 0) { throw 'Installed payload verification failed.' }
 $hello = & $installedExe --worker --probe | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $hello.supported_versions -notcontains '1.0') { throw 'Installed Worker handshake failed.' }
 
@@ -89,9 +93,11 @@ $uninstallers = @(Get-ChildItem -LiteralPath $installPath -Filter 'unins*.exe' -
 if ($uninstallers.Count -ne 1) { throw 'Expected exactly one registered uninstaller.' }
 $untracked = Join-Path $installPath 'user-owned.txt'
 Set-Content -LiteralPath $untracked -Value 'User-owned file' -Encoding utf8
+$userHash = (Get-FileHash -LiteralPath $untracked -Algorithm SHA256).Hash
 $uninstall = Start-Process -FilePath $uninstallers[0].FullName -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -PassThru -Wait
 if ($uninstall.ExitCode -ne 0 -or (Test-Path -LiteralPath $installedExe)) { throw 'Silent uninstall failed.' }
-if (-not (Test-Path -LiteralPath $untracked) -or (Get-FileHash -LiteralPath $marker -Algorithm SHA256).Hash -cne $before) {
+if ((Get-FileHash -LiteralPath $untracked -Algorithm SHA256).Hash -cne $userHash -or
+    (Get-FileHash -LiteralPath $marker -Algorithm SHA256).Hash -cne $before) {
     throw 'Uninstall changed user-owned files.'
 }
 
@@ -107,6 +113,7 @@ $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInv
     compiler_sha256 = (Get-FileHash -LiteralPath $compilerPath -Algorithm SHA256).Hash.ToLowerInvariant()
     installer_sha256 = $hash
     installer_bytes = $installerInfo.Length
+    verified_payload_files = [int]$verified
     checks = @('silent_install', 'installed_worker_probe', 'silent_uninstall', 'user_file_preservation')
     profile = 'development'
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $destinationPath 'installer-evidence.json') -Encoding utf8
