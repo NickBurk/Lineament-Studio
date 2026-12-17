@@ -21,12 +21,9 @@ jobs:
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
           artifacts = [
-              (17062108170, "07558873a970ba3976ab2de230e1b61b277b7040a384c46f8059b1e075906023", "core-junit-windows-latest"),
-              (17061074220, "ed7f9278a72b708c138bc30223d5d37bdc79082d8a8a93b03b8c105997efa183", "core-junit-ubuntu-latest"),
-              (17061471922, "e089420134fe5b3b9adff0d799c635e4b6577bf02cd519cbb5e1eb253ce74b82", "core-junit-windows-latest"),
-              (17059956405, "4f3f1dae6ccc43a542cbe6b41902bf3f45f49ecc7c964140e6fb36f263a2e0f1", "core-junit-ubuntu-latest"),
-              (17060501065, "53c37536c0e0067b13975418ca97eeca1f08af65d0b603a282dd4aa0632ae6ba", "core-junit-windows-latest"),
-              (17058802056, "88c8fdbbead1b9ba88019b735ac72a8ffe6aad8a1a4916afcb8a278430e993f2", "core-junit-ubuntu-latest"),
+              (17107336881, "60e93b694609128b9fa97320e1c2a3c5340e3a1b00da6a426938cb0683363e92", "core-junit-ubuntu-latest"),
+              (17058802182, "83b436ce5e9e3646e47b622a789c7a88ddb27f97c35c542b2d11f5fa6f2102ad", "core-junit-windows-latest"),
+              (17058991968, "09a61d47fb71b15e7f82207ca787680314ace62e14d57d4e1556b291bc7e72b9", "windows-dev-evidence-306906e43dbc3e0c397bc3dcbd2824ccd7af1aee"),
           ]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
@@ -36,14 +33,14 @@ jobs:
               expected = {s+"-junit.xml" for s in suites} if name.startswith("core-") else {"windows-dev-junit.xml"}
               counts = {}
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                  if ident in [17062108170,17061074220,17061471922,17059956405,17060501065,17058802056]:
+                  if ident in [17107336881,17058802182]:
                       import json
                       outcomes = json.loads(archive.read("catalog-predecessor.json"))
                       phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
                       if set(outcomes) != phases or set(outcomes.values()) != {"open/save/resume refused; bytes unchanged"}:
                           raise ValueError(f"{ident} unexpected historical-reader evidence")
                       print(ident, "historical states verified", len(outcomes))
-                  if ident in [17061471922,17059956405,17060501065,17058802056]:
+                  if ident in []:
                       continue
                   for member in archive.infolist():
                       key = member.filename.split("/")[-1]
