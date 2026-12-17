@@ -1,0 +1,22 @@
+name: Check XZ advisory applicability
+on:
+  push:
+    branches: ['qa/native-xz-disposition']
+permissions:
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Identify the retained XZ CPE screening hit
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import io,hashlib,os,json,subprocess,zipfile
+          buf=subprocess.check_output(['gh','api',f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/17110711857/zip"])
+          assert hashlib.sha256(buf).hexdigest()=='c8b6efae4038c985be46b3884ca950d5a8d9358703e76d5e73be10b828888e06'
+          report=json.loads(zipfile.ZipFile(io.BytesIO(buf)).read('native-triage.json'))
+          for row in report['results']['tukaani:xz:5.8.1']:
+              print("FINDING",row[:5])
+              print("SCOPE",next(v['value'] for v in row[5] if v['lang']=='en')[:700])
