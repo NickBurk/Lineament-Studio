@@ -153,7 +153,13 @@ def test_whole_dem_length_distinguishes_default_from_disabled(window):
     assert window.hough_length.text() == "Default (20 m)"
     assert "20 m" in window.hough_length.accessibleDescription()
     assert window.global_min_votes.whatsThis()
+    assert window.global_percentile.isEnabled()
+    assert not window.global_percentile.isChecked()
+    assert window.global_percentile.accessibleName() == window.text["global_percentile"]
+    assert window.global_percentile.whatsThis() == window.text["global_percentile_help"]
+    window.global_percentile.setChecked(True)
     window.algorithm.setCurrentIndex(window.algorithm.findData("canny_hough"))
+    assert not window.global_percentile.isEnabled()
     assert window.hough_length.text() == "Off"
     window.hough_length.setValue(32.125)
     window.algorithm.setCurrentIndex(window.algorithm.findData("canny_global"))
