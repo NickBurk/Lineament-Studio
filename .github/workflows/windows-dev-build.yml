@@ -34,7 +34,7 @@ on:
   workflow_dispatch:
     inputs:
       qualified_tls:
-        description: Use the checksum-pinned Windows TLS qualification profile
+        description: Reserved for the private builder. Use the private caller for qualified Windows builds.
         type: boolean
         default: false
       portable:
@@ -65,6 +65,10 @@ jobs:
             (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/build-windows-beta-')) }}
       UV_MANAGED_PYTHON: 'true'
     steps:
+      - name: Prevent public qualification from stale GIS inputs
+        if: env.QUALIFIED_TLS == 'true' && !inputs.application_sha
+        shell: pwsh
+        run: throw 'Qualified GIS wheels are private. Invoke the approved private Windows builder.'
       - name: Require immutable application input
         if: inputs.application_sha != ''
         shell: pwsh
@@ -83,10 +87,11 @@ jobs:
         if: inputs.application_sha != ''
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: d67e126b21d5c6a56c62366ad97011bbbd570acd
+          ref: 5e7b2b39abecb44b9b47d8c883c14b789b4fda56
           persist-credentials: false
           path: private-inputs
-          sparse-checkout: gis-wheels/windows-x64/openssl-3.5.10
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /gis-wheels/windows-x64/openssl-3.5.10/candidate-50172617874/*.whl
       - name: Stage only the two manifest inputs
         if: inputs.application_sha != ''
         shell: pwsh
@@ -95,7 +100,7 @@ jobs:
           if ($pin.schema_version -ne 1 -or $pin.architecture -ne 'windows-x64' -or $pin.openssl_version -ne '3.5.10') {
             throw 'Unexpected qualified runtime.'
           }
-          $files = @(Get-ChildItem -LiteralPath 'private-inputs/gis-wheels/windows-x64/openssl-3.5.10' -File -Filter '*.whl')
+          $files = @(Get-ChildItem -LiteralPath 'private-inputs/gis-wheels/windows-x64/openssl-3.5.10/candidate-50172617874' -File -Filter '*.whl')
           if ($files.Count -ne 2 -or @($pin.wheels.PSObject.Properties).Count -ne 2) { throw 'Unexpected GIS input set.' }
           New-Item -ItemType Directory -Path qualified-wheels | Out-Null
           foreach ($file in $files) {
@@ -108,21 +113,6 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.11'
-      - name: Read qualified wheel run from the checked-in manifest
-        id: tls_inputs
-        if: env.QUALIFIED_TLS == 'true' && !inputs.application_sha
-        shell: pwsh
-        run: |
-          $pin = Get-Content -Raw packaging/windows-qualified-runtime.json | ConvertFrom-Json
-          "wheel_run_id=$($pin.wheel_run_id)" >> $env:GITHUB_OUTPUT
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: env.QUALIFIED_TLS == 'true' && !inputs.application_sha
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ steps.tls_inputs.outputs.wheel_run_id }}
-          pattern: ccr009-experimental-wheel-*
-          path: qualified-wheels
-          merge-multiple: true
       - name: Provision patched CPython and locked build tools
         shell: pwsh
         run: |
