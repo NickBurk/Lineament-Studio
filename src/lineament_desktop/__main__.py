@@ -1,11 +1,23 @@
 """Run Lineament Studio or its bundled single-job Worker process."""
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
 
+def _restrict_gdal_drivers():
+    # Set before either private GDAL runtime is imported, including in child jobs.
+    # GDAL accepts comma lists (including names with spaces) or space lists.
+    value = os.environ.get("GDAL_SKIP", "")
+    names = value.split(",") if "," in value else value.split()
+    existing = [name.strip() for name in names if name.strip()]
+    excluded = ("netCDF", "HDF4", "HDF4Image")
+    os.environ["GDAL_SKIP"] = ",".join(dict.fromkeys([*existing, *excluded]))
+
+
 def main(argv=None):
+    _restrict_gdal_drivers()
     arguments = list(sys.argv[1:] if argv is None else argv)
     if arguments and arguments[0] == "--worker":
         from lineament_core.worker import main as worker_main
