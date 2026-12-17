@@ -1,0 +1,37 @@
+name: Desktop workflows without a network interface
+on:
+  push:
+    branches: ['qa/desktop-offline-namespace']
+permissions:
+  contents: read
+jobs:
+  terrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      PROJ_NETWORK: 'OFF'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Prepare locked tools before isolating Desktop
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1
+          python -m pip install uv==0.13.9
+          uv sync --locked --group desktop --python 3.11
+      - name: Offline application and Worker flows
+        run: |
+          sudo unshare --net --setgid="$(id -g)" --setuid="$(id -u)" -- env -i HOME="$HOME" PATH="$PWD/.venv/bin:/usr/bin:/bin" LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen PROJ_NETWORK=OFF bash -euc '
+            test "$(id -u)" != 0
+            python -c "import socket; print(socket.if_nameindex()); assert [x[1] for x in socket.if_nameindex()] == [\"lo\"]"
+            python -m pytest -vv -o faulthandler_timeout=120 --junitxml=offline.xml tests/desktop/test_bundle_smoke.py tests/desktop/test_geological_overlay.py tests/desktop/test_relink.py tests/desktop/test_review_dataset.py tests/desktop/test_classical_model_workflow.py tests/desktop/test_ranking_profiles.py tests/desktop/test_standard_ensemble.py
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: offline-evidence
+          path: offline.xml
+          if-no-files-found: error
