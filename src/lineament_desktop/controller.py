@@ -1876,8 +1876,11 @@ class ProjectController(QObject):
         if not 0 < max_step < math.inf:
             raise ValueError(self.window.text["global_projected_required"])
         length = self.window.hough_length.value() or float(GLOBAL_MIN_LENGTH_M)
+        canny = {"sigma": 1.0, "low": 20.0, "high": 80.0}
+        if self.window.global_percentile.isChecked():
+            canny["percentile"] = True
         return {
-            "canny": {"sigma": 1.0, "low": 20.0, "high": 80.0},
+            "canny": canny,
             "hough": {
                 "angle_count": 180,
                 "rho_step": 1.0,
