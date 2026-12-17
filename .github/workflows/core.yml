@@ -45,7 +45,8 @@ jobs:
       - name: Test contracts
         run: uv run --locked pytest -ra --ignore=tests/desktop --junitxml=core-junit.xml
       - name: Test Desktop presentation
-        run: uv run --locked --group desktop pytest -ra tests/desktop --junitxml=desktop-junit.xml
+        timeout-minutes: 60
+        run: uv run --locked --group desktop pytest -ra -vv -o faulthandler_timeout=120 tests/desktop --junitxml=desktop-junit.xml
       - name: GIS runtime and integration evidence
         run: |
           uv run --locked --group desktop pytest -ra tests/science --junitxml=science-junit.xml
