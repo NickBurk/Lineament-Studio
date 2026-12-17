@@ -591,7 +591,10 @@ def test_desktop_subset_detection_on_a_dem_larger_than_worker_window(
     assert app
 
 
-def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monkeypatch):
+@pytest.mark.parametrize("percentile", [False, True])
+def test_guarded_detection_requires_explicit_upgrade_and_reopens(
+    tmp_path, monkeypatch, percentile
+):
     import json
 
     from pyogrio import read_info
@@ -654,6 +657,8 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
         window.hough_length.setValue(0)
         defaults = controller._global_parameters(window.dem.currentData())
         assert defaults["hough"]["min_length_m"] == 20.0
+        assert defaults["canny"] == {"sigma": 1.0, "low": 20.0, "high": 80.0}
+        window.global_percentile.setChecked(percentile)
         window.hough_length.setValue(40)
         window.global_min_votes.setValue(21)
         assert window.actions["export_global"].isEnabled()
@@ -662,6 +667,16 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
         _until(lambda: not window._busy)
         metadata = read_info(native)["dataset_metadata"]["LINEAMENT_GLOBAL_DETECTION"]
         assert json.loads(metadata)["hough"]["min_votes"] == 21
+        detached = json.loads(metadata)
+        assert detached["canny"].get("percentile", False) is percentile
+        thresholds = detached["edge_grid"]["thresholds"]
+        if percentile:
+            assert thresholds["positive_gradient_count"] > 0
+            assert thresholds["low_percentile"] == 20
+            assert thresholds["high_percentile"] == 80
+            assert 0 < thresholds["low_threshold"] <= thresholds["high_threshold"]
+        else:
+            assert thresholds is None
         assert json.loads(metadata)["hough"]["min_length_m"] == 40.0
         crs, segments = read_candidate_lines(native)
         assert rasterio.crs.CRS.from_wkt(crs).to_epsg() == 32633
@@ -712,7 +727,10 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(tmp_path, monke
             for result in controller.snapshot["results"]
             if result["provenance"]["algorithm_version"] == "1.5.0"
         )
-        hough = global_result["provenance"]["parameters"]["hough"]
+        parameters = global_result["provenance"]["parameters"]
+        assert parameters["canny"] == detached["canny"]
+        assert parameters["edge_grid"]["thresholds"] == thresholds
+        hough = parameters["hough"]
         assert hough["min_votes"] == 21 and hough["min_length_m"] == 40.0
         index = next(
             i

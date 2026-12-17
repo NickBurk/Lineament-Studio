@@ -262,6 +262,8 @@ _TEXT = {
         "vertical_unit": "Vertical unit",
         "tile": "Tile",
         "hough_length": "Hough minimum length (m)",
+        "global_percentile": "Whole-DEM Canny percentiles",
+        "global_percentile_help": "Use the 20th and 80th percentiles of positive gradients across the DEM. Off uses fixed thresholds of 20 and 80. If the peak limit is reached, increase the minimum Hough votes.",
         "global_min_votes": "Whole-DEM Hough minimum votes",
         "global_min_votes_help": "Increase the threshold if detection reaches the Hough peak limit. Higher values can exclude weaker lines.",
         "hough_disabled": "Off",
@@ -499,6 +501,8 @@ _TEXT = {
         "vertical_unit": "Вертикальные единицы",
         "tile": "Размер блока",
         "hough_length": "Минимальная длина Hough (м)",
+        "global_percentile": "Процентили Canny для всей ЦМР",
+        "global_percentile_help": "Использовать 20-й и 80-й процентили положительных градиентов по всей ЦМР. При выключенной опции пороги фиксированы на уровнях 20 и 80. Если достигнут лимит пиков, увеличьте минимум голосов Hough.",
         "global_min_votes": "Минимум голосов Hough для всей ЦМР",
         "global_min_votes_help": "Увеличьте порог, если детекция достигает лимита пиков Hough. Более высокий порог может исключить слабые линии.",
         "hough_disabled": "Выкл.",
@@ -685,16 +689,19 @@ class ProjectWindow(QMainWindow):
         self.hough_length.setDecimals(3)
         self.hough_length.setSpecialValueText(self.text["hough_disabled"])
         self.hough_length.setEnabled(False)
+        self.global_percentile = QCheckBox()
         self.global_min_votes = QSpinBox()
         self.global_min_votes.setRange(1, 2**31 - 1)
         self.global_min_votes.setValue(20)
         for control, key in (
             (self.z_factor, "z_help"),
             (self.vertical_factor, "vertical_help"),
+            (self.global_percentile, "global_percentile_help"),
             (self.global_min_votes, "global_min_votes_help"),
         ):
             self._parameter_help(control, self.text[key])
         self.addAction(QWhatsThis.createAction(self))
+        self.global_percentile.setEnabled(False)
         self.global_min_votes.setEnabled(False)
         self.scale_factor = QSpinBox()
         self.scale_factor.setRange(0, 16)
@@ -737,6 +744,7 @@ class ProjectWindow(QMainWindow):
             (self.text["vertical_unit"], self.vertical_unit),
             (self.text["tile"], self.tile),
             (self.text["hough_length"], self.hough_length),
+            (self.text["global_percentile"], self.global_percentile),
             (self.text["global_min_votes"], self.global_min_votes),
             (self.text["refine_lines"], self.refine_lines),
             (self.text["scale_factor"], self.scale_factor),
@@ -846,6 +854,7 @@ class ProjectWindow(QMainWindow):
             self.algorithm.currentData() in {"canny_hough", "canny_global", "log_hough"}
         )
         whole_dem = method == "canny_global"
+        self.global_percentile.setEnabled(whole_dem)
         self.global_min_votes.setEnabled(whole_dem)
         self.hough_length.setSpecialValueText(
             self.text["global_default"].format(metres=GLOBAL_MIN_LENGTH_M)
