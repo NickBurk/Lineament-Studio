@@ -1,0 +1,58 @@
+name: LS-AUD-008 native candidate overlap and upstream sources
+on:
+  push:
+    branches: ['qa/ls-aud-008-updated-ports']
+permissions: {}
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - name: Check native versions against NVD and retain counts and IDs
+        shell: python
+        run: |
+          import datetime, json, pathlib, time, urllib.parse, urllib.request, os
+          packages = ["libtiff:libtiff:4.7.2","xmlsoft:libxml2:2.15.4","libexpat_project:libexpat:2.11.0","haxx:curl:8.24.0","qt:qt:6.10.2","tukaani:xz:5.8.1","tukaani:xz:5.8.3","gnu:zlib:1.3.1"]
+          scan = {"date": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                  "scope": "proposed overlays plus Qt, xz and zlib screening", "results": {}, "incomplete": {}}
+          for n, pkg in enumerate(packages):
+              if n:
+                  time.sleep(6.6)
+              query = urllib.parse.urlencode({"cpeName": "cpe:2.3:a:"+pkg+":*:*:*:*:*:*:*"})
+              try:
+                  request = urllib.request.Request("https://services.nvd.nist.gov/rest/json/cves/2.0?isVulnerable&noRejected&"+query, headers={"User-Agent":"Lineament-Studio-dependency-review"})
+                  with urllib.request.urlopen(request,timeout=22) as response:
+                      data = json.load(response)
+                  items = data["vulnerabilities"]
+                  if data["totalResults"] != len(items):
+                      raise ValueError("partial response")
+                  rows = []
+                  for record in items:
+                      cve = record["cve"]
+                      scores = [m["cvssData"]["baseScore"] for group, metrics in cve["metrics"].items() if group.startswith(("cvssMetricV3","cvssMetricV4")) for m in metrics]
+                      matches = [it for cfg in cve.get("configurations",[]) for node in cfg["nodes"]
+                                 for it in node.get("cpeMatch",[]) if it["vulnerable"] and it["criteria"].startswith("cpe:2.3:a:"+pkg.rsplit(":",1)[0]+":")]
+                      if not matches:
+                          continue
+                      upper = sorted({m.get("versionEndExcluding","unspecified") for m in matches})
+                      vendor = [v["url"] for v in cve.get("references",[]) if "Vendor Advisory" in v.get("tags",[])]
+                      rows.append([cve["id"],max(scores,default=None),cve["lastModified"],upper,vendor,cve["descriptions"],matches])
+                  bounds = sorted({end for row in rows if row[1] and row[1]>=7 for end in row[3]})
+                  print("Affected",pkg,len(rows),"published upper bounds",bounds[:12],flush=True)
+                  scan["results"][pkg] = rows
+                  flags = [c[0] for c in rows if c[1] is not None and c[1]>=7]
+                  print(pkg, "matches",len(rows),"high+",len(flags),flags[:6],flush=True)
+              except Exception as exc:
+                  scan["incomplete"][pkg] = str(exc)
+                  print(pkg,"INCOMPLETE",str(exc),flush=True)
+                  if getattr(exc,"code",None) in (403,429):
+                      break
+          pathlib.Path("native-triage.json").write_text(json.dumps(scan,indent=2))
+          if len(scan["results"]) != len(packages) or any(row[1] is None or row[1]>=7 for rows in scan["results"].values() for row in rows):
+              raise SystemExit("Native review required. Screening matches need vendor, applicability and mitigation checks.")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Native-triage-evidence
+          path: native-triage.json
+          if-no-files-found: error
