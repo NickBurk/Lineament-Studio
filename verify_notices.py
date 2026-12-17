@@ -30,5 +30,12 @@ with TemporaryDirectory() as working:
             print('REJECT',item,candidate.version)
         else:
             raise AssertionError(item)
+    # The Linux wheels omit the commercial-reference notice that Windows declares.
+    assert sys.platform=='linux'
+    missing=json.loads((root/'NOTICE_INDEX.json').read_bytes())['components_without_notice_documents']
     for name in names:
-        assert any(r['component']==name for r in evidence),name
+        assert name in missing, name
+        assert actual[name].metadata.get_all('License-File') is None, name
+        assert not any('license' in str(f).lower() and f.suffix.lower() in ('.txt','.md','') for f in actual[name].files),name
+        assert not any(r['component']==name for r in evidence),name
+    print("NOTICE missing components explicitly accounted for, no distribution clearance")
