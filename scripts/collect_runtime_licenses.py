@@ -131,6 +131,14 @@ def collect_notices(runtime, destination, *, python_license, openssl_license=Non
     else:
         missing.append("cpython")
     scope = "installed-wheel-and-cpython-notice-documents"
+    if "pyside6" in runtime:
+        qt = Path(__file__).resolve().parents[1] / "packaging/licenses/qt"
+        for name in ("pyside6", "pyside6-addons", "pyside6-essentials", "shiboken6"):
+            if name not in runtime or runtime[name].version != "6.10.2":
+                raise ValueError(f"Review Qt notices for changed distribution: {name}")
+        for filename in ("GPL-3.0-only.txt", "LGPL-3.0-only.txt", "NOTICE.txt"):
+            copy("qt", "6.10.2", filename, qt / filename)
+        scope += "-and-qt-license-texts"
     if openssl_license is not None:
         copy("openssl", ssl.OPENSSL_VERSION.split()[1], "LICENSE.txt", openssl_license)
         scope += "-and-qualified-openssl"

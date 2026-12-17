@@ -1,0 +1,27 @@
+Qt 6.10.2 and Qt for Python 6.10.2
+
+Lineament Studio uses dynamically loaded Qt libraries through PySide6 and
+Shiboken6. Qt is copyright The Qt Company Ltd and other contributors.
+The wheel-supplied notices are retained under the distribution names
+pyside6, pyside6-addons, pyside6-essentials and shiboken6 in this directory's
+parent folder. The native file inventory is in the portable CycloneDX SBOM.
+
+For components distributed under GNU LGPL version 3, recipients may modify
+or replace those libraries with interface-compatible versions and reverse
+engineer the application for debugging such modifications. The GNU LGPL
+version 3 incorporates the terms of GNU GPL version 3. Both texts accompany
+this notice. These texts do not select a license for Lineament Studio or
+establish commercial license rights.
+
+The two license texts are unmodified copies from Qt Base v6.10.2
+https://github.com/qt/qtbase/tree/000d6c62f7880bb8d3054724e8da0b8ae244130e/LICENSES
+
+Upstream source and licensing information
+https://download.qt.io/archive/qt/6.10/6.10.2/submodules/
+https://code.qt.io/cgit/pyside/pyside-setup.git/tree/?h=v6.10.2
+https://doc.qt.io/qt-6.10/licensing.html
+
+The upstream references identify the source version. They do not constitute
+a distribution of corresponding source or an offer of source. Distribution
+requires separate verification of applicable terms for each module,
+plugin and bundled third-party component.
