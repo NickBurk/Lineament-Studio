@@ -279,9 +279,8 @@ def test_qt_notices_supplement_wheel_files_and_require_matching_versions(tmp_pat
         if path.name in expected:
             # Compare the Git object ID with the Qt v6.10.2 source tree.
             blob = f"blob {len(data)}\0".encode() + data
-            assert hashlib.sha1(blob, usedforsecurity=False).hexdigest() == expected.pop(
-                path.name
-            )
+            oid = hashlib.sha1(blob, usedforsecurity=False).hexdigest()
+            assert oid == expected.pop(path.name)
         elif row["component"] in names:
             assert data == b"wheel notice"
     assert not expected
