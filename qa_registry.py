@@ -43,7 +43,7 @@ with closing(Project.open(root)) as p:
     latest,digest=select_review_revision(p,str(review.id),count)
     assert historic.decisions==decisions[:1] and latest==review
     dataset=Path("обучение.zip").resolve()
-    export_dataset(p,snapshot,dataset,size=32,stride=32,ratios=(60,20,20))
+    export_dataset(p,snapshot,dataset,size=16,stride=16,ratios=(40,30,30))
     with zipfile.ZipFile(dataset) as archive:
         manifest=json.loads(archive.read("manifest.json"))
         assert manifest["annotation_set_revision"]==count
