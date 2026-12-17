@@ -81,7 +81,7 @@ def _snapshot_labels(review, segments, inverse, chips):
         if decision.status not in _VALUE or decision.needs_field_check:
             continue
         points = geometry_versions.get(decision.geometry_version, segments[fid - 1][0])
-        columns, rows = zip(*(inverse * point for point in points), strict=True)
+        columns, rows = zip(*(inverse @ point for point in points), strict=True)
         bounds = min(columns), min(rows), max(columns), max(rows)
         splits = [split for split, area in extents.items() if _overlaps(area, bounds)]
         if len(splits) != 1:

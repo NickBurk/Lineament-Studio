@@ -642,7 +642,9 @@ def test_chip_grid_rejects_impossible_split_and_recovers(monkeypatch, language):
 
     def configure(dialog):
         size, stride = dialog.findChildren(QSpinBox)
-        ok = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+        ok = dialog.findChild(QDialogButtonBox).button(
+            QDialogButtonBox.StandardButton.Ok
+        )
         preview = dialog.findChild(QLabel, "chipPlan")
         assert not ok.isEnabled()
         size.setValue(32)
@@ -666,3 +668,10 @@ def test_chip_grid_rejects_impossible_split_and_recovers(monkeypatch, language):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+def test_chip_grid_rejects_excess_pixels_even_when_chip_count_fits():
+    from lineament_core.infrastructure.data.dataset_export import plan_dataset_export
+
+    with pytest.raises(ValueError, match="bounded output size"):
+        plan_dataset_export(10000, 10000, size=256, stride=256)
