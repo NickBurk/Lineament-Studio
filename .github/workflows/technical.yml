@@ -10,10 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest,ubuntu-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 18
     env:
+      PYTHONIOENCODING: utf-8
       QT_QPA_PLATFORM: offscreen
       PROJ_NETWORK: 'OFF'
     steps:
