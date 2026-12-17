@@ -768,3 +768,41 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(
     finally:
         _close(reopened, second)
     assert app is QApplication.instance()
+
+
+def test_survey_foot_slope_preserves_vertical_conversion(tmp_path):
+    _app = QApplication.instance() or QApplication([])
+    source = tmp_path / "геодезические футы.tif"
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=9,
+        height=9,
+        count=1,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+        dtype="float32",
+    ) as dataset:
+        dataset.write(np.tile(np.arange(9, dtype="float32"), (9, 1)), 1)
+        dataset.set_band_unit(1, "us survey foot")
+    root = tmp_path / "проект"
+    window = ProjectWindow("en")
+    controller = ProjectController(window)
+    try:
+        controller.new_project(root)
+        _until(lambda: not window._busy)
+        controller.import_dem(source, "reference")
+        _until(lambda: not window._busy)
+        window.algorithm.setCurrentIndex(window.algorithm.findData("slope"))
+        window.vertical_factor.setValue(0.3048006096012)
+        assert window.vertical_factor.value() == pytest.approx(1200 / 3937, rel=1e-12)
+        controller.run_selected()
+        _until(lambda: not window._busy)
+        (result,) = controller.snapshot["results"]
+        assert result["provenance"]["algorithm"] == "slope"
+        with rasterio.open(root / result["path"]) as dataset:
+            expected = np.degrees(np.arctan((1200 / 3937) / 2))
+            assert dataset.read(1)[4, 4] == pytest.approx(expected, abs=1e-5)
+    finally:
+        _close(window, controller)
