@@ -20,7 +20,7 @@ jobs:
           import hashlib, io, os, subprocess, zipfile
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
-          artifacts = [[17143189188,"af6e634992f5398ffb324befa176c87df92d0de5f2f9c58040f64b81951a58fc","core-junit-ubuntu-latest"],[17146770812,"9969003923c8fd37fdbc52c269493885f93e620be4e9089793d027bfe7783a7a","core-junit-windows-latest"]]
+          artifacts = [[17146208535,"121c8625132ae6d315f2a7c23207ce25703869c3d53d5f32fdd7595425893009","core-junit-ubuntu-latest"],[17149871244,"7cb0ced34e79ac46c8995253767b82e5e825453f9dca941d485204f5ddb60c76","core-junit-windows-latest"],[17149180352,"ce508daf0bea17ae1725606c029409ecb80c10913ed66a6f031af803f4e2b512","core-junit-windows-latest"],[17144519634,"35c7189ee81f3c78657fed8940afdd898a2543d3844650c25df15eaa7a90ac5a","core-junit-ubuntu-latest"],[17148910764,"7924a9ce667619ef23dcc8f07eaa1f1dcba82a214bf94387bdeeee69e85ddca5","windows-dev-evidence-df36fa4d2e3c0cad479242dacb6c024be43d0a9c"],[17146102525,"fe20217352fdbd917eda7c745e1531277810935a1d81d8cc5a8e5817d930e47b","core-junit-ubuntu-latest"],[17147242726,"082429fc3aee8d06c6740b4402d41e5335749118128e0baf4e02f25cad15f73f","core-junit-windows-latest"]]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
               data = subprocess.check_output(["gh", "api", path])
@@ -29,7 +29,7 @@ jobs:
               expected = {s+"-junit.xml" for s in suites} if name.startswith("core-") else {"windows-dev-junit.xml"}
               counts = {}
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                  if ident in [17143189188,17146770812]:
+                  if ident in [17146208535,17149871244,17149180352,17144519634,17146102525,17147242726]:
                       import json
                       outcomes = json.loads(archive.read("catalog-predecessor.json"))
                       phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
