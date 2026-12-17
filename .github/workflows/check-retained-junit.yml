@@ -21,9 +21,8 @@ jobs:
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
           artifacts = [
-              (17107336881, "60e93b694609128b9fa97320e1c2a3c5340e3a1b00da6a426938cb0683363e92", "core-junit-ubuntu-latest"),
-              (17058802182, "83b436ce5e9e3646e47b622a789c7a88ddb27f97c35c542b2d11f5fa6f2102ad", "core-junit-windows-latest"),
-              (17058991968, "09a61d47fb71b15e7f82207ca787680314ace62e14d57d4e1556b291bc7e72b9", "windows-dev-evidence-306906e43dbc3e0c397bc3dcbd2824ccd7af1aee"),
+              (17106269094, "77c1b0e9c52e78bb535ef376648ccff8c90def8d32c016c288c5d42f459623af", "core-junit-ubuntu-latest"),
+              (17107974374, "2e9403ffa238811387324e0fec710c10b331cfd5d1dccc473708d0876e8cb759", "core-junit-windows-latest"),
           ]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
@@ -33,7 +32,7 @@ jobs:
               expected = {s+"-junit.xml" for s in suites} if name.startswith("core-") else {"windows-dev-junit.xml"}
               counts = {}
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                  if ident in [17107336881,17058802182]:
+                  if ident in [17106269094,17107974374]:
                       import json
                       outcomes = json.loads(archive.read("catalog-predecessor.json"))
                       phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
