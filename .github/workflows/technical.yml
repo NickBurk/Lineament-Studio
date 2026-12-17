@@ -1,0 +1,30 @@
+name: USGS 3DEP technical validation
+on:
+  push:
+    branches: ['qa/3dep-technical-validation']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  terrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      PROJ_NETWORK: 'OFF'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --python 3.11
+      - run: .venv/bin/python collect_3dep.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: USGS-3DEP-validation-windows
+          path: fixtures/
+          if-no-files-found: error
