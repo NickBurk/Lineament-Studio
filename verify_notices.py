@@ -13,7 +13,8 @@ with TemporaryDirectory() as working:
     evidence=json.loads((root/'NOTICE_INDEX.json').read_bytes())['packaged_files']
     assert all(hashlib.sha256((root / r['path']).read_bytes()).hexdigest()==r['sha256'] for r in evidence)
     for name in names:
-        assert any(r['component']==name for r in evidence)
+        print('METADATA',name,actual[name].metadata.get_all('License-File'),[str(f) for f in actual[name].files if 'license' in str(f).lower() and f.suffix.lower() in ('.txt','.md','')][:20])
+    print('MISSING',json.loads((root/'NOTICE_INDEX.json').read_bytes())['components_without_notice_documents'])
     assert sum(r['component']=='qt' for r in evidence)==3
     print('NOTICE files',len(evidence),'verified')
     for item in names:
@@ -29,3 +30,5 @@ with TemporaryDirectory() as working:
             print('REJECT',item,candidate.version)
         else:
             raise AssertionError(item)
+    for name in names:
+        assert any(r['component']==name for r in evidence),name
