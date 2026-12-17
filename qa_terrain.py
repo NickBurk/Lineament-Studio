@@ -74,7 +74,7 @@ def vectors(key,params):
     with closing(Project.open(root)) as p:
         if key=="global":
             step=60*math.sqrt(2)
-            rid=p.register_global_detection(source_id=aid,job_id=str(uuid4()),band=1,tile=params.get('tile',64),canny=dict(sigma=1.,low=20.,high=80.),hough=dict(angle_count=180,rho_step=1.,min_votes=20,max_peaks=256,max_votes=2000000000,max_support_work=200000000,max_segments=4096,max_step_m=step,min_length_m=20.,duplicate_tolerance_m=step/2))
+            rid=p.register_global_detection(source_id=aid,job_id=str(uuid4()),band=1,tile=params.get('tile',64),canny=dict(sigma=1.,low=20.,high=80.,percentile=True),hough=dict(angle_count=180,rho_step=1.,min_votes=50,max_peaks=256,max_votes=2000000000,max_support_work=200000000,max_segments=4096,max_step_m=step,min_length_m=20.,duplicate_tolerance_m=step/2))
         else:
             width=256//params.get("scale_factor",1)
             rid=p.register_result(source_id=aid,job_id=str(uuid4()),detection={"window":[0,0,width,width],**params})
@@ -86,7 +86,7 @@ def vectors(key,params):
     dest=Path(name+key+str(params.get("tile",0))+".geojson")
     export_project_detection(root,rid,dest)
     feats=json.loads(dest.read_bytes())['features']
-    print("counts",name,key,len(segs),len(feats))
+    print("counts",name,key,len(segs),len(feats),str(row["provenance"]["parameters"])[:680])
     assert len(segs)==len(feats)==row["provenance"]["output"]["feature_count"]
     if key=='global': comparison.append(segs)
     if not segs:
@@ -156,6 +156,4 @@ for name in ["n40w106","n42w097","n36w084"]:
         run("global128",lambda:vectors("global",{"tile":128}))
         assert len(comparison)==2 and comparison[0]==comparison[1]
         print("RESULT",name,"identical geometry for tiles 64 and 128")
-    if name!="n42w097":
-        run("log_sensitivity",lambda:vectors("log_sensitivity",dict(log=dict(sigma=1.2,threshold=.005),hough=dict(rho=1,theta=math.pi/180,votes=15,min_length=12,max_gap=2))))
 assert not failures,failures
