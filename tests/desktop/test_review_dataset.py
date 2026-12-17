@@ -4,6 +4,7 @@ import base64
 import json
 from hashlib import sha256
 import struct
+import time
 from dataclasses import replace
 import re
 from pathlib import Path
@@ -14,7 +15,6 @@ import numpy as np
 import pytest
 import rasterio
 from PySide6.QtCore import QCoreApplication, QEvent
-from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from rasterio.transform import Affine
 
@@ -35,7 +35,8 @@ def _wait(window):
     for _ in range(1500):
         if not window._busy:
             return
-        QTest.qWait(20)
+        QCoreApplication.processEvents()
+        time.sleep(0.02)
     raise AssertionError(window.statusBar().currentMessage())
 
 
@@ -402,7 +403,8 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
         for _ in range(500):
             if not controller.map._items[-1].path().isEmpty():
                 break
-            QTest.qWait(20)
+            QCoreApplication.processEvents()
+            time.sleep(0.02)
         assert not controller.map._items[-1].path().isEmpty()
         assert "OpenStreetMap contributors" in window.layers.topLevelItem(2).text(0)
         assert len(controller.snapshot["results"]) == 1
@@ -426,7 +428,8 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
                     and not second.map._items[-1].isVisible()
                 ):
                     break
-                QTest.qWait(20)
+                QCoreApplication.processEvents()
+                time.sleep(0.02)
             assert not second.map._items[0].pixmap().isNull()
             assert not second.map._items[-1].isVisible()
             assert reopened.actions["osm_open"].isEnabled()
