@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 import rasterio
 from PySide6.QtCore import QCoreApplication, QEvent
-from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from rasterio.transform import Affine
 
@@ -24,7 +23,8 @@ def _until(predicate, timeout=30, diagnostic=None):
             detail = diagnostic() if diagnostic is not None else ""
             raise AssertionError(f"Timed out waiting for Qt operation: {detail}")
         QApplication.processEvents()
-        QTest.qWait(10)
+        # Release the GIL between Qt event pumps so storage tasks can finish.
+        time.sleep(0.01)
 
 
 def _close(window, controller):
