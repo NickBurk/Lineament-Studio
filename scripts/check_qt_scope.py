@@ -1,0 +1,62 @@
+"""Limit the fresh PyInstaller staging tree to the supported Qt input plugins."""
+
+from pathlib import Path
+
+# QPdfWriter lives in QtGui. The PDF input plugin and the Qt on-screen
+# keyboard are optional plugin roots pulled in by the platform hooks.
+OPTIONAL = {
+    "qt6virtualkeyboard.dll",
+    "qtvirtualkeyboardplugin.dll",
+    "qt6pdf.dll",
+    "qpdf.dll",
+}
+BLOCKED = ("qt6charts", "qt6datavisualization", "qt6graphs", "qt6quick3d", "qt6webengine")
+REQUIRED = {"qt6core.dll", "qt6gui.dll", "qt6widgets.dll", "qwindows.dll", "qoffscreen.dll"}
+
+
+def imports(path):
+    import pefile
+
+    tables = ("IMAGE_DIRECTORY_ENTRY_IMPORT", "IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT")
+    with pefile.PE(str(path), fast_load=True) as image:
+        image.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY[k] for k in tables])
+        for table in ("DIRECTORY_ENTRY_IMPORT", "DIRECTORY_ENTRY_DELAY_IMPORT"):
+            for entry in getattr(image, table, []):
+                yield entry.dll.decode("ascii").casefold()
+
+
+def plan(root, dependencies=imports):
+    files = [
+        path
+        for path in root.rglob("*")
+        if path.is_file() and path.suffix.casefold() in {".dll", ".exe", ".pyd"}
+    ]
+    excluded = set()
+    for path in files:
+        name = path.name.casefold()
+        if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+            raise ValueError(f"Unexpected link in bundle: {path}")
+        if name.startswith(BLOCKED):
+            raise ValueError(f"Unexpected Qt module needs review: {path}")
+        if name in OPTIONAL:
+            if "pyside6" not in {part.casefold() for part in path.relative_to(root).parts}:
+                raise ValueError(f"Unexpected optional module outside PySide6: {path}")
+            excluded.add(path)
+    retained = set(files) - excluded
+    missing = REQUIRED - {path.name.casefold() for path in retained}
+    if missing:
+        raise ValueError(f"Missing Qt runtime files: {sorted(missing)}")
+    for path in sorted(retained):
+        conflict = OPTIONAL.intersection(dependencies(path))
+        if conflict:
+            raise ValueError(f"{path} imports excluded Qt components: {sorted(conflict)}")
+    return sorted(excluded)
+
+
+if __name__ == "__main__":
+    bundle = Path("dist/LineamentStudio")
+    if bundle.is_symlink() or bundle.resolve() != Path.cwd() / bundle:
+        raise ValueError("Expected a fresh local PyInstaller tree")
+    for optional in plan(bundle):
+        print("Exclude", optional)
+        optional.unlink()
