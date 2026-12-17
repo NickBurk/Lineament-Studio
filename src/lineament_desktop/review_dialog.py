@@ -1,5 +1,6 @@
 """Input forms for detached expert review and spatial dataset export."""
 
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 
+from lineament_core.infrastructure.data.dataset_export import plan_dataset_export
 from lineament_core.review import GeologicalAction, ReviewStatus
 
 
@@ -44,6 +46,8 @@ class DatasetSnapshot:
     revision: int
     statuses: dict[ReviewStatus, int]
     field_check_count: int
+    width: int
+    height: int
 
 
 def _buttons(dialog):
@@ -179,7 +183,35 @@ def chip_settings(window, summary: DatasetSnapshot):
     size.valueChanged.connect(stride.setMaximum)
     form.addRow(text["dataset_size"], size)
     form.addRow(text["dataset_stride"], stride)
-    form.addRow(_buttons(dialog))
-    if dialog.exec() == QDialog.DialogCode.Accepted:
+    preview = QLabel()
+    preview.setWordWrap(True)
+    preview.setObjectName("chipPlan")
+    form.addRow(preview)
+    buttons = _buttons(dialog)
+    form.addRow(buttons)
+    ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
+
+    def update_plan():
+        try:
+            plan = plan_dataset_export(
+                summary.width, summary.height, size=size.value(), stride=stride.value()
+            )
+        except ValueError:
+            ok.setEnabled(False)
+            message = text["chip_invalid"].format(
+                width=summary.width, height=summary.height
+            )
+        else:
+            counts = Counter(chip.split for chip in plan)
+            ok.setEnabled(True)
+            message = text["chip_plan"].format(
+                width=summary.width, height=summary.height, **counts
+            )
+        preview.setText(message)
+
+    size.valueChanged.connect(update_plan)
+    stride.valueChanged.connect(update_plan)
+    update_plan()
+    if dialog.exec() == QDialog.DialogCode.Accepted and ok.isEnabled():
         return size.value(), stride.value()
     return None

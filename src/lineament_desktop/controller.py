@@ -38,6 +38,7 @@ from lineament_core.infrastructure.data.review_snapshot import (
     import_review_snapshot,
 )
 from lineament_core.review import ReviewStatus
+from lineament_core.infrastructure.data.dataset_export import dataset_source
 from lineament_core.infrastructure.data.consensus import confirmation_fingerprint
 from lineament_core.infrastructure.data.exchange_jobs import (
     CLASSICAL_MODELS,
@@ -182,6 +183,8 @@ def _stage_dataset_snapshot(root, source, staged):
         else:
             review = import_review_snapshot(project, source)
             filename = source.name
+        _, asset = dataset_source(project, review)
+        metadata = asset["metadata"]
         with staged.open("xb") as stream:
             stream.write(encode_review_snapshot(review))
     finally:
@@ -196,6 +199,8 @@ def _stage_dataset_snapshot(root, source, staged):
         len(review.decisions),
         statuses,
         sum(entry.needs_field_check for entry in latest.values()),
+        metadata["width"],
+        metadata["height"],
     )
 
 

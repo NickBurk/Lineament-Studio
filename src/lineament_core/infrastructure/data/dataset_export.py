@@ -26,6 +26,31 @@ _MAX_LABEL_PIXELS = 256_000_000
 _MAX_MANIFEST_ANNOTATIONS = 100_000
 
 
+def dataset_source(project, review):
+    """Resolve the published source binding for both the dialog and export."""
+    snapshot = project.snapshot()
+    ref = review.source
+    result = next(row for row in snapshot["results"] if row["id"] == str(ref.result_id))
+    record = result["provenance"]
+    asset = next(
+        row for row in snapshot["assets"] if row["asset_id"] == result["source_id"]
+    )
+    if (
+        asset["source_version_id"] != record["source_version_id"]
+        or asset["checksum"] != ref.source_checksum
+    ):
+        raise ValueError("Current DEM differs from the publication's source version")
+    return result, asset
+
+
+def plan_dataset_export(width, height, *, size, stride, ratios=(70, 15, 15)):
+    """Apply the same spatial and output limits before and during export."""
+    plan = plan_chips(width, height, size=size, stride=stride, ratios=ratios)
+    if len(plan) * size**2 > _MAX_OUTPUT_PIXELS:
+        raise ValueError("Dataset export exceeds the bounded output size")
+    return plan
+
+
 def _overlaps(a, b):
     return a[0] <= b[2] and b[0] < a[2] and a[1] <= b[3] and b[1] < a[3]
 
@@ -56,7 +81,7 @@ def _snapshot_labels(review, segments, inverse, chips):
         if decision.status not in _VALUE or decision.needs_field_check:
             continue
         points = geometry_versions.get(decision.geometry_version, segments[fid - 1][0])
-        columns, rows = zip(*(inverse * point for point in points), strict=True)
+        columns, rows = zip(*(inverse @ point for point in points), strict=True)
         bounds = min(columns), min(rows), max(columns), max(rows)
         splits = [split for split, area in extents.items() if _overlaps(area, bounds)]
         if len(splits) != 1:
@@ -172,10 +197,9 @@ def export_dataset(
         from .artifact_catalog import select_review_revision
 
         review, review_digest = select_review_revision(project, *catalog_revision)
-    snapshot = project.snapshot()
-    ref = review.source
-    result = next(row for row in snapshot["results"] if row["id"] == str(ref.result_id))
+    result, asset = dataset_source(project, review)
     record = result["provenance"]
+    ref = review.source
     vector_path = internal(project.root, result["path"])
     if digest_file(vector_path, cancelled) != ref.result_checksum:
         raise ValueError("Candidate layer changed before dataset export")
@@ -185,14 +209,6 @@ def export_dataset(
         or digest_file(vector_path, cancelled) != ref.result_checksum
     ):
         raise ValueError("Candidate layer changed during dataset export")
-    asset = next(
-        row for row in snapshot["assets"] if row["asset_id"] == result["source_id"]
-    )
-    if (
-        asset["source_version_id"] != record["source_version_id"]
-        or asset["checksum"] != ref.source_checksum
-    ):
-        raise ValueError("Current DEM differs from the publication's source version")
     source_path = project._asset_path(asset)
     info = source_path.stat()
     if not S_ISREG(info.st_mode) or info.st_size > _MAX_SOURCE_BYTES:
@@ -247,11 +263,9 @@ def export_dataset(
                 raise ValueError(
                     "DEM CRS or band differs from the candidate publication"
                 )
-            plan = plan_chips(
+            plan = plan_dataset_export(
                 dataset.width, dataset.height, size=size, stride=stride, ratios=ratios
             )
-            if len(plan) * size**2 > _MAX_OUTPUT_PIXELS:
-                raise ValueError("Dataset export exceeds the bounded output size")
             groups, skipped = _snapshot_labels(
                 review, segments, ~dataset.transform, plan
             )
