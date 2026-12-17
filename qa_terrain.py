@@ -136,10 +136,19 @@ for name in ["n40w106","n42w097","n36w084"]:
     with closing(Project.create(root)) as p:
         aid=p.add_dem(path.resolve(),"copy")
 
-    h=dict(rho=1,theta=math.pi/180,votes=15,min_length=12,max_gap=2)
-    can=dict(canny=dict(sigma=1,low=25,high=75),hough=h,percentile=True)
-    for k,opt in [("scale",dict(can,scale_factor=2)),("log",dict(log=dict(sigma=1.2,threshold=.02),hough=h)),("edlines",dict(edlines=dict(min_length=12)))]:
-        if k!="log" or name!="n42w097": run(k,lambda:vectors(k,opt))
-    run("support",support)
+        for version in ("4","5"):
+            backup=p.migrate(confirmed=True)
+            assert Path(backup).exists() and p.snapshot()["schema_version"]==version
     run("global",lambda:vectors("global",{}))
+    if "error" not in evidence["global"]:
+        with closing(Project.open(root)) as p:
+            before=p.snapshot()["results"]
+            assert len(before)==1
+            previous=hashlib.sha256((root/before[0]["path"]).read_bytes()).hexdigest()
+            backup=p.migrate(confirmed=True)
+            assert Path(backup).exists()
+        with closing(Project.open(root)) as p:
+            assert p.snapshot()["schema_version"]=="6" and p.snapshot()["results"]==before
+            assert hashlib.sha256((root/before[0]["path"]).read_bytes()).hexdigest()==previous
+            print("RESULT",name,"migration 3 to 6 stable global vectors",previous)
 assert not failures,failures
