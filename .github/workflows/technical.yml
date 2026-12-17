@@ -21,10 +21,21 @@ jobs:
       - run: |
           python -m pip install uv==0.13.9
           uv sync --locked --python 3.11
-      - run: .venv/bin/python collect_3dep.py
+      - name: Verify USGS fixtures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import hashlib, os, io, subprocess, zipfile
+          data=subprocess.check_output(["gh","api",f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/17107251759/zip"])
+          assert hashlib.sha256(data).hexdigest()=="c76159e0cd2f4ea08088a8dff89a691f739605af2676fd027783db3c5bd2ad66"
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              z.extractall("fixtures")
+      - name: Terrain and vector acceptance
+        run: .venv/bin/python -u qa_terrain.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: USGS-3DEP-validation-windows
-          path: fixtures/
+          name: USGS-technical-evidence
+          path: evidence/
           if-no-files-found: error
