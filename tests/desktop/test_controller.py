@@ -604,6 +604,11 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(
     source = tmp_path / "смешанная-маска.tif"
     image = np.zeros((96, 64), dtype=np.int16)
     image[:, 32:] = 100
+    if percentile:
+        # A lone ideal step can put p80 at the maximum. Weak flanking
+        # steps leave the central edge strictly above the strong threshold.
+        image[:, 8:16] += 3
+        image[:, 48:56] -= 3
     image[43:53, 24:40] = -9999
     with rasterio.open(
         source,

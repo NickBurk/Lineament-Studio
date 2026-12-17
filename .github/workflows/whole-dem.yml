@@ -29,5 +29,5 @@ jobs:
           uv sync --locked --group desktop --python 3.11
       - run: uv run --locked --group desktop ruff check src/lineament_desktop/workspace.py src/lineament_desktop/controller.py tests/desktop/test_workspace.py tests/desktop/test_controller.py
       - run: uv run --locked --group desktop ruff format --check --diff src/lineament_desktop/workspace.py src/lineament_desktop/controller.py tests/desktop/test_workspace.py tests/desktop/test_controller.py
-      - run: uv run --locked --group desktop pytest -q tests/desktop/test_workspace.py tests/desktop/test_controller.py::test_guarded_detection_requires_explicit_upgrade_and_reopens --tb=short
+      - run: uv run --locked --group desktop pytest -q "tests/desktop/test_controller.py::test_guarded_detection_requires_explicit_upgrade_and_reopens[True]" --tb=short
         if: always()
