@@ -249,3 +249,42 @@ def test_installed_payload_matches_verified_portable(candidate, tmp_path):
     (source / "Qt данные.txt").unlink()
     with pytest.raises(ValueError, match="manifest"):
         verify(source, installed)
+
+
+def test_qt_notices_supplement_wheel_files_and_require_matching_versions(tmp_path):
+    names = ("pyside6", "pyside6-addons", "pyside6-essentials", "shiboken6")
+    runtime = {}
+    for name in names:
+        item = _wheel(tmp_path, name, b"wheel notice")
+        metadata = item.locate_file(f"{name}-1.0.dist-info/METADATA")
+        metadata.write_text(
+            f"Name: {name}\nVersion: 6.10.2\nLicense-File: ATTRIBUTION\n",
+            encoding="utf-8",
+        )
+        runtime[name] = item
+    destination = tmp_path / "notices"
+    COLLECT(runtime, destination, python_license=tmp_path / "missing")
+    index = json.loads((destination / "NOTICE_INDEX.json").read_bytes())
+    rows = index["packaged_files"]
+    assert {row["component"] for row in rows} == {*names, "qt"}
+    assert len(rows) == 7
+    expected = {
+        "GPL-3.0-only.txt": "94a9ed024d3859793618152ea559a168bbcbb5e2",
+        "LGPL-3.0-only.txt": "65c5ca88a67c30becee01c5a8816d964b03862f9",
+    }
+    for row in rows:
+        path = destination / row["path"]
+        data = path.read_bytes()
+        assert hashlib.sha256(data).hexdigest() == row["sha256"]
+        if path.name in expected:
+            # Compare the Git object ID with the Qt v6.10.2 source tree.
+            blob = f"blob {len(data)}\0".encode() + data
+            assert hashlib.sha1(blob, usedforsecurity=False).hexdigest() == expected.pop(
+                path.name
+            )
+        elif row["component"] in names:
+            assert data == b"wheel notice"
+    assert not expected
+    runtime.pop("shiboken6")
+    with pytest.raises(ValueError, match="Review Qt notices"):
+        COLLECT(runtime, tmp_path / "changed", python_license=tmp_path / "missing")
