@@ -12,6 +12,8 @@ on:
       - 'scripts/package_qgis_plugin.py'
       - 'scripts/build_windows_installer.ps1'
       - 'scripts/check_installed_payload.py'
+      - 'scripts/check_qt_scope.py'
+      - '10_DELIVERY/USER_GUIDE_RU.md'
       - 'scripts/install_windows_qualified_runtime.ps1'
       - 'scripts/check_windows_qualified_tls.ps1'
       - 'scripts/smoke_windows_bundle.py'
@@ -146,8 +148,10 @@ jobs:
         run: >-
           ./.venv/Scripts/python.exe -m PyInstaller
           --noconfirm --clean --onedir --console --name LineamentStudio
-          --collect-all rasterio --collect-all PySide6 --collect-all pyogrio
+          --collect-all rasterio --collect-all pyogrio
           packaging/launch.py
+      - name: Verify Qt dependencies and exclude unused optional plugins
+        run: ./.venv/Scripts/python.exe -I scripts/check_qt_scope.py
       - name: Verify the full frozen TLS inventory
         if: env.QUALIFIED_TLS == 'true'
         shell: pwsh
@@ -187,6 +191,7 @@ jobs:
           github.head_ref == 'feature/rel001-portable-evidence' ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/release-verify-installed-payload' ||
+          github.head_ref == 'feature/release-qt-scope' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
           github.head_ref == 'feature/rel-windows-cpython-runtime'
@@ -219,6 +224,7 @@ jobs:
           github.head_ref == 'feature/rel001-portable-evidence' ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/release-verify-installed-payload' ||
+          github.head_ref == 'feature/release-qt-scope' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
           github.head_ref == 'feature/rel-windows-cpython-runtime'
@@ -232,6 +238,7 @@ jobs:
           env.QUALIFIED_TLS == 'true' || inputs.installer == true ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/release-verify-installed-payload' ||
+          github.head_ref == 'feature/release-qt-scope' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
           github.head_ref == 'feature/rel-windows-cpython-runtime'
@@ -245,6 +252,7 @@ jobs:
           env.QUALIFIED_TLS == 'true' || inputs.installer == true ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/release-verify-installed-payload' ||
+          github.head_ref == 'feature/release-qt-scope' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
           github.head_ref == 'feature/rel-windows-cpython-runtime'

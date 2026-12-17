@@ -55,7 +55,10 @@ def test_portable_archives_have_stable_bytes_and_verifiable_checksums(
     outer = first.with_suffix(".zip.sha256").read_text().split()[0]
     assert outer == hashlib.sha256(first.read_bytes()).hexdigest()
     with ZipFile(first) as archive:
+        guide = SCRIPT.parents[1] / "10_DELIVERY" / "USER_GUIDE_RU.md"
+        assert archive.read("LineamentStudio/USER_GUIDE_RU.md") == guide.read_bytes()
         manifest = archive.read("LineamentStudio/SHA256SUMS").decode().splitlines()
+        assert any(row.endswith("  USER_GUIDE_RU.md") for row in manifest)
         for row in manifest:
             digest, name = row.split("  ", 1)
             assert (
