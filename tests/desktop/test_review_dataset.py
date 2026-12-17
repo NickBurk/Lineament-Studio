@@ -137,6 +137,7 @@ def test_review_and_dataset_actions_save_then_extend_without_overwrite(
     )
 
     def inspect(_, snapshot):
+        assert (snapshot.width, snapshot.height) == (64, 64)
         assert snapshot.filename == updated.name
         assert snapshot.title == "Экспертная проверка"
         assert snapshot.revision == 2
@@ -625,3 +626,43 @@ def test_ccr007_desktop_catalog_registers_and_exports_selected_revision(
         view.close()
         view.deleteLater()
         QCoreApplication.sendPostedEvents(view, QEvent.Type.DeferredDelete)
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_chip_grid_rejects_impossible_split_and_recovers(monkeypatch, language):
+    from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QSpinBox
+
+    from lineament_desktop.review_dialog import DatasetSnapshot, chip_settings
+
+    app = QApplication.instance() or QApplication([])
+    view = ProjectWindow(language)
+    summary = DatasetSnapshot(
+        "review.json", "Review", 1, dict.fromkeys(ReviewStatus, 0), 0, 256, 256
+    )
+
+    def configure(dialog):
+        size, stride = dialog.findChildren(QSpinBox)
+        ok = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+        preview = dialog.findChild(QLabel, "chipPlan")
+        assert not ok.isEnabled()
+        size.setValue(32)
+        assert not ok.isEnabled()
+        assert preview.text() == view.text["chip_invalid"].format(width=256, height=256)
+        size.setValue(16)
+        assert stride.value() == 16 and ok.isEnabled()
+        assert preview.text() == view.text["chip_plan"].format(
+            width=256, height=256, train=160, validation=16, test=16
+        )
+        stride.setValue(1)
+        assert not ok.isEnabled()
+        stride.setValue(16)
+        assert ok.isEnabled()
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(QDialog, "exec", configure)
+    try:
+        assert chip_settings(view, summary) == (16, 16)
+    finally:
+        view.close()
+        view.deleteLater()
+        app.processEvents()
