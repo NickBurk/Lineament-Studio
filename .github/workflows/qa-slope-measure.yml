@@ -1,0 +1,35 @@
+name: Desktop latency inside native Qt event loop
+on:
+  push:
+    branches: ['qa/desktop-measure-qt-loop']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  terrain:
+    runs-on: windows-latest
+    timeout-minutes: 38
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PROJ_NETWORK: 'OFF'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --group desktop --python 3.11
+          uv pip install --no-deps psutil==7.2.2
+      - name: Identify declared and packaged Qt notices for this Python runtime
+        run: .venv/Scripts/python -c "import importlib.metadata as m; [print('NOTICE',n,d.metadata.get_all('License-File'),[str(f) for f in d.files if 'license' in str(f).lower() and f.suffix.lower() in ('.txt','.md','')][:35]) for n in ('pyside6','pyside6-addons','pyside6-essentials','shiboken6') for d in [m.distribution(n)]]"
+      - run: .venv/Scripts/python -m pytest -sxq tests/desktop/test_window_perf.py --tb=short --junitxml=metrics.xml
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: desktop-slope-response
+          path: |
+            metrics-*.json
+            metrics.xml
