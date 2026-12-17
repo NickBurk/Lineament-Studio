@@ -141,6 +141,12 @@ Release remains blocked pending native updates or explicit dispositions for
 GDAL, LibTIFF, SQLite, libxml2, expat and curl, repeat inventory of the actual
 candidate and the remaining acceptance checks above. No exception granted.
 
+### 2026-12-17 — package-specific checks
+
+The [private inspection of Beta.2](https://github.com/NickBurk/Lineament-Studio-Dependencies/actions/runs/50037871872) read the original portable package for `f3a34615add0986522d8a1e5f3160019babf9fe1`. Its Rasterio GDAL DLL exports `GDALRegister_netCDF`. No HDF4 registration symbol surfaced in this inspection. Symbol absence alone cannot exclude static code or external plugins. The Pyogrio GDAL DLL imports a private libcurl. Validate the actual curl version and enabled features against vendor advisories. Do not treat Python package scans or a TLS pin as coverage of these dependencies.
+
+Collecting all PySide6 modules also shipped 136 Qt DLLs, including Charts, WebEngine, Quick 3D and Virtual Keyboard. The [reduced Windows experiment](https://github.com/NickBurk/Lineament-Studio/actions/runs/50038863371) used PyInstaller's Qt hooks and checked PE imports before excluding the unused keyboard and PDF input plugins. Eleven Qt DLLs remained in this experiment. PDF writing through QtGui and the frozen application flow passed. Recheck the final qualified bundle, its dynamic plugins and the corresponding Qt and third-party notice obligations. The Beta.2 notice index also marks `lineament-core` without a notice document. Owner licensing and redistribution review remain open.
+
 ## LS-AUD-009 governance proposal
 
 The audit's protected=false observation does not establish absence of rulesets.

@@ -32,6 +32,7 @@ _RESERVED = {
     "licenses.json",
     "sha256sums",
     "start_ru.txt",
+    "user_guide_ru.md",
 }
 
 
@@ -243,7 +244,13 @@ def create_portable(
                 ),
                 "SBOM.cdx.json": _json(bom),
                 "LICENSES.json": _json(sorted(inventory, key=lambda row: row["name"])),
+                "USER_GUIDE_RU.md": (
+                    Path(__file__).resolve().parents[1]
+                    / "10_DELIVERY"
+                    / "USER_GUIDE_RU.md"
+                ).read_bytes(),
                 "START_RU.txt": (
+                    "Откройте USER_GUIDE_RU.md в текстовом редакторе для ознакомления.\n"
                     "Распакуйте весь архив в новую папку. Запустите LineamentStudio.exe.\n"
                     "Храните проекты и DEM вне папки программы. Для отката восстановите предыдущую сборку\n"
                     "в отдельной папке и используйте совместимую ручную резервную копию проекта.\n"
