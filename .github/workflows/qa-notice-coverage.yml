@@ -1,0 +1,54 @@
+name: Compare packaged notice documents and native inventory
+on:
+  push:
+    branches: ['qa/notice-coverage-qt']
+permissions:
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the reduced Qt package notice hashes and component coverage
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import os, subprocess, zipfile, json, io, re, hashlib, pathlib, urllib.parse
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          buf=subprocess.check_output(['gh','api',f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/17109228628/zip"])
+          assert sha(buf)=='2251539d29d54127a10939b03bfe9b63049d48e7915e53d63eb056c2785851ef'
+          outer=zipfile.ZipFile(io.BytesIO(buf))
+          [name]=[n for n in outer.namelist() if n.lower().endswith('.zip')]
+          z=zipfile.ZipFile(io.BytesIO(outer.read(name)))
+          names=z.namelist()
+          [index]=[n for n in names if n.endswith('THIRD_PARTY_NOTICES/NOTICE_INDEX.json')]
+          [sbom]=[n for n in names if n.endswith('SBOM.cdx.json')]
+          bom=json.loads(z.read(sbom))
+          meta=json.loads(z.read(index))
+          notices={}
+          for entry in meta['packaged_files']:
+              key=entry['component']
+              [path]=[n for n in names if n.endswith('/'+entry['path']) or n==entry['path']]
+              assert sha(z.read(path))==entry['sha256']
+              notices.setdefault(key,[]).append(path)
+          native=[c for c in bom['components'] if c['bom-ref'].startswith('bundle-file:')]
+          assert native
+          for record in native:
+              suffix=urllib.parse.unquote(record['bom-ref'].split(':',1)[1])
+              [path]=[n for n in names if n.endswith('/'+suffix) or n==suffix]
+              assert sha(z.read(path))==next(h['content'] for h in record['hashes'] if h['alg']=='SHA-256')
+          qt=[n.rsplit('/',1)[-1] for n in names if re.search(r'/Qt6[^/]*\.dll$',n,re.I)]
+          texts=[n for n in names if 'THIRD_PARTY_NOTICES/' in n and any(w in n.lower() for w in ('gpl','qt','pyside','shiboken'))]
+          python=[c['name'] for c in bom['components'] if c['bom-ref'].startswith('pkg:pypi/')]
+          print('VERIFIED',len(native),'native hashes',len(meta['packaged_files']),'notice hashes',len(python),'Python packages')
+          print('NO DOCUMENT',meta['components_without_notice_documents'])
+          print('QT MODULES',sorted(qt))
+          print('QT NOTICES',len(texts),sorted(set(n.rsplit('/',1)[-1] for n in texts))[:25])
+          assert not any('webengine' in n.lower() for n in qt)
+          assert any(n.endswith("USER_GUIDE_RU.md") for n in names)
+          result=dict(source_artifact=17109228628,source_sha256=sha(buf),scope='Document presence and integrity only. No license waiver.',notices=notices,native=len(native),qt=qt,python=python,missing=meta['components_without_notice_documents'])
+          pathlib.Path('notice-coverage.json').write_text(json.dumps(result,indent=2))
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: notice-coverage
+          path: notice-coverage.json
