@@ -91,7 +91,11 @@ jobs:
           persist-credentials: false
           path: private-inputs
           sparse-checkout-cone-mode: false
-          sparse-checkout: /gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840/*.whl
+          sparse-checkout: |
+            /gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840/*.whl
+            /gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840/native-inventory.zip
+            /gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840/pyogrio-evidence.zip
+            /gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840/rasterio-evidence.zip
       - name: Stage only the two manifest inputs
         if: inputs.application_sha != ''
         shell: pwsh
@@ -168,6 +172,9 @@ jobs:
           $qualifiedNotice = @()
           if ($env:QUALIFIED_TLS -eq 'true') {
             $qualifiedNotice = @('--openssl-license', 'packaging/licenses/openssl/LICENSE.txt')
+          }
+          if ('${{ inputs.application_sha != '' }}' -eq 'true') {
+            $qualifiedNotice += @('--gis-evidence', 'private-inputs/gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840')
           }
           ./.venv/Scripts/python.exe scripts/collect_runtime_licenses.py --notices dist/LineamentStudio/THIRD_PARTY_NOTICES @qualifiedNotice | Out-File -Encoding utf8 windows-dev-licenses.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
