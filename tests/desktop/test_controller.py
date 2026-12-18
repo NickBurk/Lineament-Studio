@@ -1,13 +1,14 @@
 """Desktop controller exercises real storage and a subprocess Worker."""
 
 import faulthandler
+import sys
 import time
 
 import numpy as np
 import pytest
 import rasterio
 from PySide6.QtCore import QCoreApplication, QEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 from rasterio.transform import Affine
 
 from lineament_desktop.controller import ProjectController
@@ -149,7 +150,7 @@ def test_project_import_slope_close_reopen(tmp_path):
     _close(reopened, second)
 
 
-def test_missing_worker_does_not_leave_window_busy(tmp_path):
+def test_missing_worker_does_not_leave_window_busy(tmp_path, monkeypatch):
     _app = QApplication.instance() or QApplication([])
     root = tmp_path / "project"
     Project.create(root).close()
@@ -179,6 +180,34 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
     controller.run_selected()
     _until(lambda: not window._busy)
     assert "Worker failed to start" in window.statusBar().currentMessage()
+    assert not window.job_error.isHidden()
+    detail = window.job_error.accessibleDescription()
+    assert "transport_failure" in detail and str(controller._job.id) in detail
+    assert str(tmp_path) not in detail
+    shown = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: shown.append(box.text()))
+    window.job_error.click()
+    assert shown == [detail]
+    controller._worker_command = (sys.executable, "-m", "lineament_desktop", "--worker")
+
+    def fail_refresh(kind, *args):
+        assert kind == "refresh"
+        raise OSError("Preview unavailable")
+
+    with monkeypatch.context() as retry:
+        retry.setattr(controller, "_start", fail_refresh)
+        controller.run_selected()
+        assert window.job_error.isHidden()
+        _until(lambda: not window._busy)
+        assert not window.job_error.toolTip()
+        assert controller._lifecycle.result is not None
+        message = window.statusBar().currentMessage()
+        assert "completed, but" in message and str(controller._job.id) in message
+    controller.open_project(root)
+    _until(lambda: not window._busy)
+    assert window.job_error.isHidden()
+    assert window.job_error.toolTip() == ""
+    assert len(controller.snapshot["results"]) == 1
     assert controller._process is None
     _close(window, controller)
 
@@ -438,7 +467,7 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm, monkeyp
 
 
 @pytest.mark.parametrize("outcome", ("completed", "stopped", "failed"))
-def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome):
+def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome, caplog):
     from lineament_core.lifecycle import JobState
 
     app = QApplication.instance() or QApplication([])
@@ -500,6 +529,16 @@ def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome):
     assert len(controller.snapshot["results"]) == done
     assert len({job.id for job in started}) == attempts
     assert window.statusBar().currentMessage() == f"Batch {outcome} ({done}/3)"
+    if outcome == "failed":
+        detail = window.job_error.toolTip()
+        assert not window.job_error.isHidden()
+        assert "execution_failed" in detail and "slope" in detail
+        assert str(started[-1].id) in detail and str(started[0].id) not in detail
+        assert str(started[-1].id) in caplog.text
+        assert "dem-1.tif" not in caplog.text and "Traceback" not in caplog.text
+        assert str(tmp_path) not in detail
+    else:
+        assert window.job_error.isHidden()
     root = controller.root
     _close(window, controller)
     project = Project.open(root)
