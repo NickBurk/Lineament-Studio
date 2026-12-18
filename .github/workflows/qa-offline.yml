@@ -24,8 +24,9 @@ jobs:
           git rev-parse HEAD
       - name: Disable network only for test subprocesses and trace attempted requests
         run: |
-          sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups env -i HOME="$HOME" PATH="$PWD/.venv/bin:/usr/bin:/bin" LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen PROJ_NETWORK=OFF LS_TEST_CANARY=LS_OFFLINE_FIXTURE_ae229d bash -ec '
-            test "$(ls /sys/class/net)" = lo
+          sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups env -i HOME="$HOME" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" PATH="$PWD/.venv/bin:/usr/sbin:/usr/bin:/bin" LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen PROJ_NETWORK=OFF LS_TEST_CANARY=LS_OFFLINE_FIXTURE_ae229d bash -ec '
+            ip -brief link
+            test "$(ip -o link show | cut -d: -f2 | xargs)" = lo
             ip -brief address
             test -z "$(ip route)"
             test -z "$(ip -6 route)"
