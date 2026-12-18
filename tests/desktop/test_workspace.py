@@ -325,7 +325,7 @@ def test_hough_length_example_shares_grid_and_keeps_settings(app, language):
         assert view.length_example.isHidden()
         view.algorithm.setCurrentIndex(view.algorithm.findData("canny_global"))
         assert not view.length_example.isHidden()
-        view.hough_length.setValue(30)
+        view.hough_length.setValue(30.125)
         view.length_example.click()
         dialog = view.findChild(QDialog)
         assert dialog.isVisible()
@@ -337,7 +337,8 @@ def test_hough_length_example_shares_grid_and_keeps_settings(app, language):
         assert images[0].pixel(30, 19) != images[1].pixel(30, 19)
         assert _sample(0)[1] == 3 and _sample(41)[1] == 0
         dialog.reject()
-        assert view.hough_length.value() == 30
+        assert "30.125" in panels[2].accessibleName()
+        assert view.hough_length.value() == 30.125
     finally:
         view.close()
         view.deleteLater()

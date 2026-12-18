@@ -7,26 +7,27 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QGridLayout, QLabel
 
 from lineament_core.science.canny import projected_segments
 
-_EDGES = (((8, 6), (18, 6)), ((8, 21), (28, 21)), ((8, 36), (48, 36)))
+_EDGES = (((32, 24), (72, 24)), ((32, 84), (112, 84)), ((32, 144), (192, 144)))
 
 
 def _sample(minimum):
-    # Three fixed terrace edges at 1 m per cell, before the length filter.
+    # Three fixed terrace edges at 0.25 m per cell, before the length filter.
     sample = QPixmap(180, 150)
     sample.fill(QColor("#243847"))
     painter = QPainter(sample)
     try:
-        painter.scale(3, 3)
+        painter.scale(0.75, 0.75)
         for (x, y), (end, _) in _EDGES:
-            painter.fillRect(x, y, end - x + 1, 8, QColor("#7c94a3"))
+            painter.fillRect(x, y, end - x + 1, 32, QColor("#7c94a3"))
         lines = list(
             projected_segments(
                 _EDGES,
-                Affine.identity(),
+                Affine.scale(0.25),
                 horizontal_metres_per_unit=1,
                 min_length_m=minimum or None,
             )
         )
+        painter.scale(4, 4)
         painter.setPen(QPen(QColor("#ffdd65"), 1))
         for ((x, y), (end, _)), _, _ in lines:
             painter.drawLine(int(x), int(y), int(end), int(y))
@@ -42,10 +43,10 @@ def show_length_example(parent, language, value, help_text):
     dialog.setWindowTitle("Длина линий Hough" if ru else "Hough line length")
     layout = QGridLayout(dialog)
     description = QLabel(
-        "Схема ЦМР, 1 м/пиксель. Три уступа длиной 10, 20 и 40 м. "
+        "Схема ЦМР, 0,25 м/пиксель. Три уступа длиной 10, 20 и 40 м. "
         "Светлые линии проходят фильтр. Данные проекта не используются."
         if ru
-        else "Schematic DEM at 1 m per pixel. Three terrace edges of 10, 20 and "
+        else "Schematic DEM at 0.25 m per pixel. Three terrace edges of 10, 20 and "
         "40 m. Bright lines pass the filter. No project data used."
     )
     description.setWordWrap(True)
@@ -55,9 +56,10 @@ def show_length_example(parent, language, value, help_text):
         label = QLabel()
         label.setPixmap(image)
         units = "м" if ru else "m"
-        title = f"≥ {threshold:g} {units} · {count}/3"
+        number = f"{threshold:.3f}".rstrip("0").rstrip(".")
+        title = f"≥ {number} {units} · {count}/3"
         if not threshold:
-            title = "Без фильтра · 3/3" if ru else "Off · 3/3"
+            title = "Без порога в метрах · 3/3" if ru else "Metric filter off · 3/3"
         if column == 2:
             title = ("Выбрано" if ru else "Selected") + f" · {title}"
         label.setAccessibleName(title)
