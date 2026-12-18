@@ -1,0 +1,37 @@
+name: Desktop startup preferences
+on:
+  push:
+    branches: ['qa/desktop-settings-local']
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Core (CPython 3.11, ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Install Linux Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1
+      - name: Install locked tools
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --locked --group desktop --python 3.11
+      - name: Verify navigation, lifecycle, keyboard and context
+        run: uv run --locked --group desktop pytest -q tests/desktop/test_workspace.py tests/desktop/test_app.py
+      - name: Static checks
+        shell: bash
+        run: |
+          files="src/lineament_desktop/workspace.py src/lineament_desktop/__main__.py src/lineament_desktop/preferences.py tests/desktop/test_workspace.py tests/desktop/test_app.py"
+          uv run --locked ruff check $files
+          uv run --locked ruff format --check --diff $files

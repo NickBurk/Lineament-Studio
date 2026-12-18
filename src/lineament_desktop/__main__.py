@@ -43,17 +43,20 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(prog="lineament-studio")
     parser.add_argument("project", nargs="?", type=Path)
-    parser.add_argument("--lang", choices=("ru", "en"), default="ru")
+    parser.add_argument("--lang", choices=("ru", "en"))
     options = parser.parse_args(arguments)
 
     from PySide6.QtCore import QCoreApplication, QEvent
     from PySide6.QtWidgets import QApplication
 
     from .controller import ProjectController
+    from .preferences import startup_preferences
     from .workspace import ProjectWindow
 
     application = QApplication.instance() or QApplication([sys.argv[0]])
-    window = ProjectWindow(options.lang)
+    language, start = startup_preferences()
+    window = ProjectWindow(options.lang or language)
+    window.workspace.setCurrentIndex(max(0, window.preferences.start.findData(start)))
     worker_command = (
         (sys.executable, "--worker")
         if getattr(sys, "frozen", False)
