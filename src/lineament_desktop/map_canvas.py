@@ -192,6 +192,7 @@ class MapCanvas(QGraphicsView):
         self.verticalScrollBar().valueChanged.connect(self.refresh)
 
     def set_layers(self, layers: tuple[RasterLayer, ...], grid_metadata=None):
+        previous_grid = self._grid
         previous = self._layers[0].path if self._layers else None
         self._generation += 1
         self._layers = layers
@@ -216,7 +217,7 @@ class MapCanvas(QGraphicsView):
             self._items.clear()
             self.preview_error.emit(str(exc))
             return
-        if layers[0].path != previous:
+        if layers[0].path != previous or self._grid != previous_grid:
             self.scene().setSceneRect(0, 0, self._grid[2], self._grid[3])
             self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
         self.scene().clear()
