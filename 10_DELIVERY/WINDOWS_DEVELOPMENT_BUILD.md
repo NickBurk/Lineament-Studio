@@ -87,11 +87,9 @@ dependencies before the public release.
 
 ## Qualified TLS development profile
 
-Select `qualified_tls` when dispatching Windows Development Build to produce
-the checksum-pinned profile. For an exact integration commit, create a
-`feature/build-windows-beta-<short SHA>` ref pointing directly at the
-accepted commit. Its push runs the qualified profile at that SHA, with
-no build-trigger commit on top. The workflow verifies the CPython archive and
+Invoke the private builder below with a full reviewed application SHA. Public
+qualified dispatch and legacy beta refs stop with instructions to use the
+private builder. Ordinary development builds remain available. The workflow verifies the CPython archive and
 both GIS wheels against `packaging/windows-qualified-runtime.json`. It
 then verifies the six frozen TLS libraries, including both GIS copies,
 against OpenSSL 3.5.10. The bundle records the input manifest in
@@ -99,17 +97,14 @@ against OpenSSL 3.5.10. The bundle records the input manifest in
 and SHA-256 digests of the frozen TLS libraries. The qualified bundle
 includes the exact OpenSSL 3.5.10 Apache-2.0 license in its indexed notices.
 
-Original qualification artifacts are retained for seven days. The qualified build fails if
-either artifact is unavailable or its checksum changes. A refresh requires
-qualification and review of the new binary digests. The wheel recipe
-rebuilds the same pinned source inputs. Independent builds can produce
-different byte sequences. The qualified profile produces development
-artifacts and still requires clean-machine acceptance for release.
-
-- [Pinned wheel build and source recipe](https://github.com/NickBurk/Lineament-Studio/actions/runs/49203292163)
-- [Combined Windows qualification](https://github.com/NickBurk/Lineament-Studio/actions/runs/49276113021)
-
-- [OpenSSL 3.5.10 upstream license](https://github.com/openssl/openssl/blob/938b2b47eb2a7c2d12fd0f23aa14b560249883ca/LICENSE.txt)
+The original Beta.2 application and its private archive remain pinned to their historical inputs.
+For the refreshed profile, `wheel_run_id` identifies the Windows verification of the pair.
+Rasterio was built in run 50172617874. The successful Pyogrio job in run 50040087559
+supplied the second wheel. Its separate Rasterio job failed and supplied no binary.
+The private archive contains both source references, build notices, hashes and native inventories.
+The revised Rasterio build excludes netCDF from GDAL's default features. Both builds
+use libxml2 2.15.4, expat 2.11.0, libtiff 4.7.2, SQLite 3.55.0 and curl 8.24.0.
+Requalification and review are required if the binaries change.
 
 ## Private input preservation
 
@@ -118,14 +113,12 @@ dependency repository. Its caller pins the workflow revision and the full
 reviewed application commit. The caller grants read access to contents and
 Actions only. No personal token or inherited secrets are required. The checkout
 of the application and the separate private input checkout both disable
-credential persistence. The private path uses the original wheel bytes pinned
-to commit `d67e126b21d5c6a56c62366ad97011bbbd570acd`, checks the exact two filenames
+credential persistence. The private path uses the candidate wheel bytes pinned
+to commit `5e7b2b39abecb44b9b47d8c883c14b789b4fda56`, checks the exact two filenames
 and SHA-256 values against the application manifest, and fails before install on
 a mismatch. It never falls back to a newly built wheel. Output names, BUILD.json
 and installer evidence identify the application commit. The run belongs to
 the private caller. Raw wheels are excluded from upload paths.
 
-The original public qualification path still depends on the temporary
-artifacts linked above. After expiry use the private Windows builder.
 Do not place private credentials or wheels in a public pull request.
 A preserved input remains subject to native license and advisory review.
