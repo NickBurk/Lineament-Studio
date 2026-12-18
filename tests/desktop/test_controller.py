@@ -845,3 +845,49 @@ def test_survey_foot_slope_preserves_vertical_conversion(tmp_path):
             assert dataset.read(1)[4, 4] == pytest.approx(expected, abs=1e-5)
     finally:
         _close(window, controller)
+def test_reopen_directly_after_failure(tmp_path, monkeypatch):
+    _app = QApplication.instance() or QApplication([])
+    root = tmp_path / "project"
+    Project.create(root).close()
+    window = ProjectWindow("en")
+    controller = ProjectController(
+        window, worker_command=(str(tmp_path / "missing-worker"),)
+    )
+    controller.open_project(root)
+    _until(lambda: not window._busy)
+    # A source is required before the Worker can be launched.
+    source = tmp_path / "dem.tif"
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=9,
+        height=9,
+        count=1,
+        crs="EPSG:32633",
+        transform=Affine(1, 0, 500000, 0, -1, 5500000),
+        dtype="float32",
+    ) as dataset:
+        dataset.write(np.ones((9, 9), dtype="float32"), 1)
+        dataset.set_band_unit(1, "m")
+    controller.import_dem(source, "reference")
+    _until(lambda: not window._busy)
+    controller.run_selected()
+    _until(lambda: not window._busy)
+    assert "Worker failed to start" in window.statusBar().currentMessage()
+    assert not window.job_error.isHidden()
+    detail = window.job_error.accessibleDescription()
+    assert "transport_failure" in detail and str(controller._job.id) in detail
+    assert str(tmp_path) not in detail
+    shown = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: shown.append(box.text()))
+    window.job_error.click()
+    assert shown == [detail]
+    controller.open_project(root)
+    _until(lambda: not window._busy)
+    assert window.job_error.isHidden()
+    assert window.job_error.toolTip() == ""
+    assert controller._process is None
+    _close(window, controller)
+
+
