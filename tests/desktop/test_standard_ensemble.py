@@ -1,6 +1,7 @@
 """Exercise the standard Ensemble command through Qt and the actual Worker."""
 
 import json
+import pytest
 from time import monotonic
 
 import numpy as np
@@ -22,17 +23,21 @@ def _wait(view):
     assert not view._busy, view.statusBar().currentMessage()
 
 
-def test_desktop_confirms_and_runs_standard_ensemble(tmp_path, monkeypatch):
+@pytest.mark.parametrize("size", [96,256,512])
+@pytest.mark.parametrize("stride", [0,48])
+def test_desktop_confirms_and_runs_standard_ensemble(tmp_path, monkeypatch,size,stride):
     app = QApplication.instance() or QApplication([])
     dem = tmp_path / "dem.tif"
-    values = np.zeros((112, 128), dtype="int16")
-    values[:, 62:] = 300
+    values = np.zeros((size,size), dtype="int16")
+    values[:, size//2:] = 300
+    if stride:
+        values[:] = ((np.arange(size)//stride)%2)*300
     with rasterio.open(
         dem,
         "w",
         driver="GTiff",
-        width=128,
-        height=112,
+        width=size,
+        height=size,
         count=1,
         dtype="int16",
         crs="EPSG:32633",
@@ -65,8 +70,10 @@ def test_desktop_confirms_and_runs_standard_ensemble(tmp_path, monkeypatch):
         monkeypatch.setattr(
             QFileDialog, "getSaveFileName", lambda *args: (str(output), "")
         )
+        start=monotonic()
         window.actions["standard_ensemble"].trigger()
         _wait(window)
+        print("MEASURE",size,stride,round(monotonic()-start,3),flush=True)
         assert (
             "24 runs" in confirmations[0]
             and "Duration estimate unavailable" in confirmations[0]
