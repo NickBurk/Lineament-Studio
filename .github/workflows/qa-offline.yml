@@ -1,0 +1,52 @@
+name: Offline Desktop acceptance
+on:
+  push:
+    branches: ['qa/offline-desktop-worker']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Prepare locked desktop before isolation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 strace
+          python -m pip install uv==0.13.9
+          uv sync --locked --group desktop --python 3.11
+          git rev-parse HEAD^
+      - name: Disable network only for test subprocesses and trace attempted requests
+        run: |
+          sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups env -i HOME="$HOME" PATH="$PWD/.venv/bin:/usr/bin:/bin" LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen PROJ_NETWORK=OFF LS_TEST_CANARY=LS_OFFLINE_FIXTURE_ae229d bash -ec '
+            test "$(ls /sys/class/net)" = lo
+            ip -brief address
+            test -z "$(ip route)"
+            test -z "$(ip -6 route)"
+            strace -f -qq -e trace=connect,sendto,sendmsg,sendmmsg -o network.log .venv/bin/python -m pytest -q tests/desktop/test_bundle_smoke.py::test_smoke_desktop_creates_runs_and_reopens tests/desktop/test_classical_model_workflow.py --basetemp="$PWD/qa-files" --junitxml=offline.xml
+          '
+      - name: Reject outbound IP destinations and fixture marker persistence
+        shell: python
+        run: |
+          from pathlib import Path
+          import re,xml.etree.ElementTree as ET
+          log=Path("network.log").read_bytes()
+          ip=re.findall(rb"sa_family=AF_INET6?\b",log)
+          print("Outbound IP destination count",len(ip))
+          assert not ip
+          scans=0
+          for p in Path("qa-files").rglob("*"):
+              if p.is_file() and not p.is_symlink():
+                  scans+=1
+                  assert b"LS_OFFLINE_FIXTURE_ae229d" not in p.read_bytes()
+          assert scans and list(Path("qa-files").rglob("project.lspx"))
+          suite=ET.parse("offline.xml").getroot()
+          names=[v.get("name") for v in suite.iter("testcase")]
+          assert len(names)>=3 and not any(list(suite.iter(t)) for t in ("error","failure","skipped"))
+          print("Clean files",scans,"cases",names)
