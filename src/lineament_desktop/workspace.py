@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QProgressBar,
     QScrollArea,
     QSlider,
@@ -890,11 +891,10 @@ class ProjectWindow(QMainWindow):
                 "export export_guarded export_global dataset_export scientific_report",
             ),
         )
-        # Keep PySide wrappers alive when the action list is traversed.
-        self._command_menus = []
         for english, russian, keys in groups:
-            menu = self.menuBar().addMenu(russian if self.language == "ru" else english)
-            self._command_menus.append(menu)
+            title = russian if self.language == "ru" else english
+            menu = QMenu(title, self.menuBar())
+            self.menuBar().addMenu(menu)
             for key in keys.split():
                 menu.addAction(self.actions[key])
         self.actions["import"].setShortcut(QKeySequence("Ctrl+I"))

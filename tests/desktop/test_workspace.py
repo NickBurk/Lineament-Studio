@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QSignalSpy, QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMenu
 
 from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle
@@ -241,7 +241,10 @@ def test_keyboard_menus_share_actions_and_respect_busy_state(app, language):
         view.show()
         view.activateWindow()
         app.processEvents()
-        menus = [action.menu() for action in view.menuBar().actions() if action.menu()]
+        bar = view.menuBar()
+        menus = bar.findChildren(QMenu)
+        assert len(menus) == 6
+        assert all(menu.menuAction() in bar.actions() for menu in menus)
         entries = [action for menu in menus for action in menu.actions()]
         assert len(entries) == len(view.actions)
         assert set(entries) == set(view.actions.values())
