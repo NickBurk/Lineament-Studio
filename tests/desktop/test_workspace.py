@@ -268,3 +268,40 @@ def test_keyboard_menus_share_actions_and_respect_busy_state(app, language):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+@pytest.mark.parametrize("language", ["en", "ru"])
+def test_workspace_navigation_reuses_actions_and_keeps_context(app, language):
+    view = ProjectWindow(language)
+    try:
+        view.set_controller_ready(True)
+        layer = LayerDisplay("DEM")
+        view.show_project(ProjectRef(uuid4()), "A", (layer,))
+        view.show()
+        view.layers.setCurrentItem(view.layers.topLevelItem(0))
+        selected = view.layers.currentItem()
+        imported = QSignalSpy(view.import_requested)
+        all_commands = set()
+        for index in range(view.workspace.count()):
+            view.workspace.setCurrentIndex(index)
+            commands = view.toolbar.actions()
+            assert view.actions["cancel"] in commands
+            assert view.review_dock.isVisible() == (
+                view.actions["review_snapshot"] in commands
+            )
+            assert view.layers.currentItem() is selected
+            all_commands.update(item for item in commands if not item.isSeparator())
+        assert all_commands == set(view.actions.values())
+        view.workspace.setCurrentIndex(1)
+        view.toolbar.widgetForAction(view.actions["import"]).click()
+        assert imported.count() == 1
+        view.show_busy("Processing", can_cancel=True)
+        view.workspace.setCurrentIndex(2)
+        assert not view.actions["run"].isEnabled()
+        assert view.actions["cancel"].isEnabled()
+        assert view.processing_dock.isVisible()
+    finally:
+        view.finish_busy()
+        view.close()
+        view.deleteLater()
+        app.processEvents()

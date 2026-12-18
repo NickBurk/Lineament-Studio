@@ -61,7 +61,7 @@ Implementation/test evidence заполняются только по факти
 | DS-003 | DATASET_BUILDER | datasets | P1 | Dataset and chip source, review revision and candidate provenance (#78). | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | ML-001 | ML_ENGINE | ml | P1 | Random Forest, Extra Trees and Gradient Boosting, spatial split and held-out metrics. Independent regional validation pending. | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | ML-002 | ML_ENGINE | ml | P1 | Archive validation (#74), immutable registry with source, dataset, selected annotation digest, version, features, split and metrics (#78). No execution of model state on registration. | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | GUI state/accessibility | `IN_PROGRESS` |
+| UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | Nine workspace command groups and context switching (50272665542). Settings, full workspace depth and manual accessibility pending | `IN_PROGRESS` |
 | UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |
 | UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |
 | UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | #79 covers parameter initialization, positive minima, method selection and keyboard navigation. Full accessibility and workspaces pending. | `IN_PROGRESS` |
@@ -81,10 +81,10 @@ Implementation/test evidence заполняются только по факти
 | NFR-REPRO-002 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-COMP-001 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-COMP-002 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility | `IN_PROGRESS` |
-| NFR-UX-001 | UI_UX_SPECIFICATION | desktop | — | error states, keyboard/focus inspection | `IN_PROGRESS` |
+| NFR-UX-001 | UI_UX_SPECIFICATION | desktop | — | #93 Worker job/batch diagnostics and immediate reopen (50271003311). Coverage of other errors pending | `IN_PROGRESS` |
 | NFR-UX-002 | UI_UX_SPECIFICATION | desktop | — | shared keyboard menus (#90), manual focus inspection pending | `IN_PROGRESS` |
 | NFR-OFF-001 | MASTER_TZ / NON_FUNCTIONAL_REQUIREMENTS | core/adapters | — | network-disabled Ubuntu Desktop/Worker, review, dataset, Ensemble and three ML paths (50265300071, 50265987004). Offline Windows pending | `IN_PROGRESS` |
-| NFR-SEC-001 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures | `IN_PROGRESS` |
+| NFR-SEC-001 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | #93 Desktop suppresses raw Worker stderr. Offline marker checks 50265300071/50265987004. Full secret scan pending | `IN_PROGRESS` |
 | NFR-SEC-002 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
 
 `—` в колонке приоритета NFR означает, что нормативный каталог не присваивает priority.
