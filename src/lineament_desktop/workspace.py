@@ -637,9 +637,9 @@ class ProjectWindow(QMainWindow):
         self._cancel_sent = False
         self.setWindowTitle("Lineament Studio")
         self.resize(1100, 720)
-        toolbar = QToolBar(self)
-        toolbar.setObjectName("projectToolbar")
-        self.addToolBar(toolbar)
+        self.toolbar = QToolBar(self)
+        self.toolbar.setObjectName("projectToolbar")
+        self.addToolBar(self.toolbar)
         self.actions = {}
         for key, signal in (
             ("new", self.new_requested),
@@ -674,19 +674,15 @@ class ProjectWindow(QMainWindow):
         ):
             action = QAction(self.text[key], self)
             action.triggered.connect(signal.emit)
-            toolbar.addAction(action)
             self.actions[key] = action
         self.actions["new"].setShortcut(QKeySequence.StandardKey.New)
         self.actions["open"].setShortcut(QKeySequence.StandardKey.Open)
         self.actions["cancel"] = QAction(self.text["cancel"], self)
         self.actions["cancel"].triggered.connect(self._request_cancel)
-        toolbar.addAction(self.actions["cancel"])
         self.actions["run"] = QAction(self.text["run"], self)
         self.actions["run"].triggered.connect(self.run_requested.emit)
-        toolbar.addAction(self.actions["run"])
         self.actions["batch"] = QAction(self.text["batch"], self)
         self.actions["batch"].triggered.connect(self.batch_requested.emit)
-        toolbar.addAction(self.actions["batch"])
         self._build_menus()
         self.message = QLabel(self.text["empty"])
         self.message.setTextFormat(Qt.TextFormat.PlainText)
@@ -836,6 +832,7 @@ class ProjectWindow(QMainWindow):
         scroll.setWidget(self.algorithm_options)
         controls.setWidget(scroll)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, controls)
+        self.processing_dock = controls
         self.layers = QTreeWidget()
         self.layers.setHeaderLabel(self.text["layers"])
         self.layers.currentItemChanged.connect(self._show_layer)
@@ -849,15 +846,25 @@ class ProjectWindow(QMainWindow):
         )
         self.properties.horizontalHeader().setStretchLastSection(True)
         self.properties.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        navigation = QWidget()
+        layout = QVBoxLayout(navigation)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.workspace = QComboBox()
+        label = QLabel("&Рабочая область" if language == "ru" else "&Workspace")
+        label.setBuddy(self.workspace)
+        layout.addWidget(label)
+        layout.addWidget(self.workspace)
+        layout.addWidget(self.layers)
         for name, widget, area in (
-            ("layers", self.layers, Qt.DockWidgetArea.LeftDockWidgetArea),
+            ("layers", navigation, Qt.DockWidgetArea.LeftDockWidgetArea),
             ("properties", self.properties, Qt.DockWidgetArea.RightDockWidgetArea),
         ):
             dock = QDockWidget(self.text[name], self)
             dock.setObjectName(name)
             dock.setWidget(widget)
             self.addDockWidget(area, dock)
-        review_dock = QDockWidget(self.text["review_studio"], self)
+            self.menuBar().addAction(dock.toggleViewAction())
+        self.review_dock = review_dock = QDockWidget(self.text["review_studio"], self)
         review_dock.setObjectName("reviewStudio")
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, review_dock)
         review_panel = QWidget(review_dock)
@@ -873,6 +880,7 @@ class ProjectWindow(QMainWindow):
         review_dock.setWidget(review_panel)
         self.menuBar().addAction(review_dock.toggleViewAction())
         review_dock.hide()
+        self._build_workspaces()
         self.progress = QProgressBar()
         self.progress.hide()
         self.job_error = QToolButton(self)
@@ -884,6 +892,58 @@ class ProjectWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.progress)
         self.statusBar().addPermanentWidget(self.opacity)
         self._algorithm_changed()
+
+    def _build_workspaces(self) -> None:
+        for english, russian, commands in (
+            ("Dashboard", "Обзор проекта", "new open import upgrade run batch"),
+            (
+                "Data",
+                "Данные",
+                "import relink geology_raster osm_import osm_open osm_online",
+            ),
+            (
+                "Detection Studio",
+                "Детекция",
+                "run detection_window batch ensemble standard_ensemble export_guarded export_global",
+            ),
+            ("LSM Explorer", "Карты поддержки", "support ensemble standard_ensemble"),
+            (
+                "Structural Analysis",
+                "Структурный анализ",
+                "statistics nodes density custom_rank rank_profile_editor",
+            ),
+            (
+                "Review Studio",
+                "Экспертная проверка",
+                "review_snapshot review_advice consensus_preview artifact_catalog",
+            ),
+            (
+                "Dataset Studio",
+                "Наборы данных",
+                "artifact_catalog dataset_export forest_train",
+            ),
+            (
+                "Smart Workflow",
+                "Помощь в анализе",
+                "tuning_preview review_advice consensus_preview",
+            ),
+            ("Reports", "Отчёты и экспорт", "scientific_report export statistics"),
+        ):
+            title = russian if self.language == "ru" else english
+            self.workspace.addItem(title, commands)
+        self.workspace.currentIndexChanged.connect(self._select_workspace)
+        self._select_workspace()
+
+    def _select_workspace(self) -> None:
+        # Keep menu shortcuts and job guards on the original window-owned actions.
+        keys = self.workspace.currentData().split()
+        self.toolbar.clear()
+        self.toolbar.addAction(self.actions["cancel"])
+        for key in keys:
+            self.toolbar.addAction(self.actions[key])
+        self.review_dock.setVisible("review_snapshot" in keys)
+        if "run" in keys:
+            self.processing_dock.show()
 
     def _build_menus(self) -> None:
         # Share controller connections and lifecycle guards with the toolbar.
