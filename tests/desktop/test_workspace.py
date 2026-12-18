@@ -261,7 +261,7 @@ def test_keyboard_menus_share_actions_and_respect_busy_state(app, language):
         QTest.keyClick(view, Qt.Key.Key_Period, ctrl)
         assert cancelled.count() == 1
     finally:
-        view._busy = False
+        view.finish_busy()
         view.close()
         view.deleteLater()
         app.processEvents()
