@@ -1059,7 +1059,9 @@ class ProjectWindow(QMainWindow):
 
     def show_job_error(self, job, code: ErrorCode) -> None:
         # Never copy Worker stderr, command inputs or raw exceptions to this panel.
-        help_key = "transport_help" if code is ErrorCode.TRANSPORT_FAILURE else "job_help"
+        help_key = (
+            "transport_help" if code is ErrorCode.TRANSPORT_FAILURE else "job_help"
+        )
         message = (
             f"{self.text[help_key]}\n\n{job.algorithm.id} {job.algorithm.version}\n"
             f"{code.value} — {explanation(code)}\nID {job.id}"

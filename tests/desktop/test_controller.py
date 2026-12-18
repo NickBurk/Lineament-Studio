@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import rasterio
 from PySide6.QtCore import QCoreApplication, QEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 from rasterio.transform import Affine
 
 from lineament_desktop.controller import ProjectController
@@ -149,7 +149,7 @@ def test_project_import_slope_close_reopen(tmp_path):
     _close(reopened, second)
 
 
-def test_missing_worker_does_not_leave_window_busy(tmp_path):
+def test_missing_worker_does_not_leave_window_busy(tmp_path, monkeypatch):
     _app = QApplication.instance() or QApplication([])
     root = tmp_path / "project"
     Project.create(root).close()
@@ -183,6 +183,10 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
     detail = window.job_error.accessibleDescription()
     assert "transport_failure" in detail and str(controller._job.id) in detail
     assert str(tmp_path) not in detail
+    shown = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: shown.append(box.text()))
+    window.job_error.click()
+    assert shown == [detail]
     controller.open_project(root)
     _until(lambda: not window._busy)
     assert window.job_error.isHidden()
@@ -446,7 +450,7 @@ def test_detection_map_visibility_export_and_reopen(tmp_path, algorithm, monkeyp
 
 
 @pytest.mark.parametrize("outcome", ("completed", "stopped", "failed"))
-def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome):
+def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome, caplog):
     from lineament_core.lifecycle import JobState
 
     app = QApplication.instance() or QApplication([])
@@ -513,6 +517,8 @@ def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome):
         assert not window.job_error.isHidden()
         assert "execution_failed" in detail and "slope" in detail
         assert str(started[-1].id) in detail and str(started[0].id) not in detail
+        assert str(started[-1].id) in caplog.text
+        assert "dem-1.tif" not in caplog.text and "Traceback" not in caplog.text
         assert str(tmp_path) not in detail
     else:
         assert window.job_error.isHidden()

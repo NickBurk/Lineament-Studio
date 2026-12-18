@@ -363,8 +363,8 @@ class ProjectController(QObject):
                 self._start("relink", root, path, (asset_id, result))
             return
         if isinstance(result, Exception):
-            logging.getLogger(__name__).exception(
-                "Project %s failed", kind, exc_info=result
+            logging.getLogger(__name__).error(
+                "Project %s failed (%s)", kind, type(result).__name__
             )
             self.window.show_problem(str(result))
             return
@@ -1753,9 +1753,15 @@ class ProjectController(QObject):
             self.window.show_problem(f"Worker process error: {error}")
 
     def _process_finished(self, returncode, status):
-        stderr = bytes(self._process.readAllStandardError()).decode("utf-8", "replace")
-        if stderr:
-            logging.getLogger(__name__).error("Worker stderr: %s", stderr)
+        stderr_size = self._process.readAllStandardError().size()
+        if stderr_size:
+            # Third-party tracebacks can include paths, signed URLs and credentials.
+            logging.getLogger(__name__).error(
+                "Worker %s exited with code %d, stderr bytes: %d",
+                self._job.id,
+                returncode,
+                stderr_size,
+            )
         self._read_events()
         process = self._process
         self._process = None
