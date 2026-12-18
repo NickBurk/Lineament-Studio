@@ -242,9 +242,9 @@ def test_keyboard_menus_share_actions_and_respect_busy_state(app, language):
         view.activateWindow()
         app.processEvents()
         bar = view.menuBar()
-        menus = bar.findChildren(QMenu)
+        # Qt also creates a private overflow menu on narrow windows.
+        menus = [m for m in bar.findChildren(QMenu) if m.menuAction() in bar.actions()]
         assert len(menus) == 6
-        assert all(menu.menuAction() in bar.actions() for menu in menus)
         entries = [action for menu in menus for action in menu.actions()]
         assert len(entries) == len(view.actions)
         assert set(entries) == set(view.actions.values())
