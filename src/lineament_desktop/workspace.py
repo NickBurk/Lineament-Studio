@@ -41,6 +41,8 @@ from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import DETECTORS
 
+from .preferences import Preferences
+
 GLOBAL_MIN_LENGTH_M = 20
 
 _TEXT = {
@@ -854,6 +856,7 @@ class ProjectWindow(QMainWindow):
         label.setBuddy(self.workspace)
         layout.addWidget(label)
         layout.addWidget(self.workspace)
+        self.navigation_layout = layout
         layout.addWidget(self.layers)
         for name, widget, area in (
             ("layers", navigation, Qt.DockWidgetArea.LeftDockWidgetArea),
@@ -894,6 +897,7 @@ class ProjectWindow(QMainWindow):
         self._algorithm_changed()
 
     def _build_workspaces(self) -> None:
+        choices = []
         for english, russian, commands in (
             ("Dashboard", "Обзор проекта", "new open import upgrade run batch"),
             (
@@ -931,12 +935,20 @@ class ProjectWindow(QMainWindow):
         ):
             title = russian if self.language == "ru" else english
             self.workspace.addItem(title, commands)
+            choices.append((title, english))
+        self.preferences = Preferences(self.language, choices)
+        self.navigation_layout.addWidget(self.preferences)
+        self.workspace.addItem("Настройки" if self.language == "ru" else "Settings", "")
         self.workspace.currentIndexChanged.connect(self._select_workspace)
         self._select_workspace()
 
     def _select_workspace(self) -> None:
         # Keep menu shortcuts and job guards on the original window-owned actions.
         keys = self.workspace.currentData().split()
+        self.layers.setVisible(bool(keys))
+        self.preferences.setVisible(not keys)
+        if not keys:
+            self.preferences.load()
         self.toolbar.clear()
         self.toolbar.addAction(self.actions["cancel"])
         for key in keys:

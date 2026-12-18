@@ -292,10 +292,15 @@ def test_workspace_navigation_reuses_actions_and_keeps_context(app, language):
             assert view.layers.currentItem() is selected
             all_commands.update(item for item in commands if not item.isSeparator())
         assert all_commands == set(view.actions.values())
-        view.workspace.setCurrentIndex(1)
+        view.workspace.setCurrentIndex(0)
+        view.workspace.setFocus()
+        QTest.keyClick(view.workspace, Qt.Key.Key_Down)
+        assert view.workspace.currentIndex() == 1
+        assert view.actions["import"].isEnabled()
         view.toolbar.widgetForAction(view.actions["import"]).click()
         assert imported.count() == 1
         view.show_busy("Processing", can_cancel=True)
+        assert not view.actions["import"].isEnabled()
         view.workspace.setCurrentIndex(2)
         assert not view.actions["run"].isEnabled()
         assert view.actions["cancel"].isEnabled()
