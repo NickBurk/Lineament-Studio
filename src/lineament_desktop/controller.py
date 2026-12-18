@@ -9,6 +9,7 @@ from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 from uuid import UUID, uuid4
 
 from PySide6.QtCore import QObject, QProcess, Qt, QTimer
@@ -230,6 +231,8 @@ class ProjectController(QObject):
         self._process: QProcess | None = None
         self._lifecycle: JobLifecycle | None = None
         self._job: Job | None = None
+        self._last_ensemble = None
+        self._ensemble_timer = None
         self._batch_pending: deque[Job] = deque()
         self._batch_total = 0
         self._batch_completed = 0
@@ -543,15 +546,22 @@ class ProjectController(QObject):
         asset = next(
             item for item in self.snapshot["assets"] if item["asset_id"] == source
         )
-        return source, ensemble_plan(
+        key = (
+            self.snapshot["project_id"],
+            source,
+            asset["source_version_id"],
+            self.window.ensemble_distance.value(),
+        )
+        return source, key, ensemble_plan(
             asset["metadata"]["width"], asset["metadata"]["height"]
         )
 
     def run_standard_ensemble(self, destination):
-        source, _ = self._standard_ensemble_source()
+        source, key, _ = self._standard_ensemble_source()
         distance = self.window.ensemble_distance.value()
         if distance <= 0:
             raise ValueError(self.window.text["standard_distance_required"])
+        self._ensemble_timer = (key, monotonic())
         self._run_exchange(
             STANDARD_ENSEMBLE.algorithm,
             {"distance_m": distance},
@@ -563,7 +573,7 @@ class ProjectController(QObject):
     def _standard_ensemble_dialog(self):
         text = self.window.text
         try:
-            _, plan = self._standard_ensemble_source()
+            _, key, plan = self._standard_ensemble_source()
             if self.window.ensemble_distance.value() <= 0:
                 raise ValueError(text["standard_distance_required"])
         except (RuntimeError, ValueError) as error:
@@ -571,7 +581,11 @@ class ProjectController(QObject):
             return
         _, _, width, height = plan["footprint_source_pixels"]
         limits = plan["estimate"]
+        timing = text["standard_reference"]
+        if self._last_ensemble is not None and self._last_ensemble[0] == key:
+            timing = text["standard_previous"].format(seconds=self._last_ensemble[1])
         warning = text["standard_estimate"].format(
+            timing=timing,
             width=width,
             height=height,
             memory=limits["memory_bytes"] // 1024**2,
@@ -1735,6 +1749,7 @@ class ProjectController(QObject):
         process = self._process
         self._process = None
         process.deleteLater()
+        timer, self._ensemble_timer = self._ensemble_timer, None
         tuning_report, self._tuning_report = self._tuning_report, None
         advice, self._review_advice_report = self._review_advice_report, None
         self._discard_dataset_snapshot()
@@ -1764,6 +1779,9 @@ class ProjectController(QObject):
                 if self._job.algorithm == CONSENSUS_PREVIEW.algorithm:
                     self._finish_consensus_preview()
                 elif self._job.algorithm.id in EXCHANGES:
+                    if self._job.algorithm == STANDARD_ENSEMBLE.algorithm and timer:
+                        key, started = timer
+                        self._last_ensemble = (key, monotonic() - started)
                     if (
                         any(
                             self._job.algorithm == entry.algorithm
