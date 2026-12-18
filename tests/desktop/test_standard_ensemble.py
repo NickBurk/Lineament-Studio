@@ -4,6 +4,7 @@ import json
 from time import monotonic
 
 import numpy as np
+import pytest
 import rasterio
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtTest import QTest
@@ -22,7 +23,8 @@ def _wait(view):
     assert not view._busy, view.statusBar().currentMessage()
 
 
-def test_desktop_confirms_and_runs_standard_ensemble(tmp_path, monkeypatch):
+@pytest.mark.parametrize("language", ["en", "ru"])
+def test_desktop_confirms_and_runs_standard_ensemble(tmp_path, monkeypatch, language):
     app = QApplication.instance() or QApplication([])
     dem = tmp_path / "dem.tif"
     values = np.zeros((112, 128), dtype="int16")
@@ -46,7 +48,7 @@ def test_desktop_confirms_and_runs_standard_ensemble(tmp_path, monkeypatch):
         project.add_dem(dem, "copy")
     finally:
         project.close()
-    window = ProjectWindow("en")
+    window = ProjectWindow(language)
     controller = ProjectController(window)
     try:
         controller.open_project(root)
@@ -59,6 +61,8 @@ def test_desktop_confirms_and_runs_standard_ensemble(tmp_path, monkeypatch):
 
         def confirm(_, title, description, buttons):
             confirmations.append(description)
+            if len(confirmations) > 1:
+                return QMessageBox.StandardButton.No
             return QMessageBox.StandardButton.Yes
 
         monkeypatch.setattr(QMessageBox, "question", confirm)
@@ -67,14 +71,25 @@ def test_desktop_confirms_and_runs_standard_ensemble(tmp_path, monkeypatch):
         )
         window.actions["standard_ensemble"].trigger()
         _wait(window)
-        assert (
-            "24 runs" in confirmations[0]
-            and "Duration estimate unavailable" in confirmations[0]
-        )
-        assert window.statusBar().currentMessage() == "Artifact saved"
+        assert "24" in confirmations[0] and "128×112" in confirmations[0]
+        assert window.text["standard_reference"] in confirmations[0]
+        assert window.statusBar().currentMessage() == window.text["artifact_saved"]
         report = json.loads(output.read_bytes())
         assert report["lineament_ensemble"]["eligible_runs"] == 24
         assert report["features"] and not controller.snapshot["results"]
+        window.actions["standard_ensemble"].trigger()
+        assert not window._busy
+        assert window.text["standard_reference"] not in confirmations[1]
+        label = "Last run" if language == "en" else "Прошлый запуск"
+        assert label in confirmations[1]
+        window.ensemble_distance.setValue(20)
+        window.actions["standard_ensemble"].trigger()
+        assert window.text["standard_reference"] in confirmations[2]
+        window.ensemble_distance.setValue(12)
+        controller.snapshot["assets"][0]["source_version_id"] = "changed"
+        window.actions["standard_ensemble"].trigger()
+        assert window.text["standard_reference"] in confirmations[3]
+        assert not window._busy and len(confirmations) == 4
         assert app is QApplication.instance()
     finally:
         controller.shutdown()
