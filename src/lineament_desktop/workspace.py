@@ -672,6 +672,7 @@ class ProjectWindow(QMainWindow):
         self.actions["batch"] = QAction(self.text["batch"], self)
         self.actions["batch"].triggered.connect(self.batch_requested.emit)
         toolbar.addAction(self.actions["batch"])
+        self._build_menus()
         self.message = QLabel(self.text["empty"])
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -862,6 +863,41 @@ class ProjectWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.progress)
         self.statusBar().addPermanentWidget(self.opacity)
         self._algorithm_changed()
+
+    def _build_menus(self) -> None:
+        # Share controller connections and lifecycle guards with the toolbar.
+        groups = (
+            ("&Project", "&Проект", "new open import relink upgrade artifact_catalog"),
+            ("&Layers", "&Слои", "geology_raster osm_import osm_open osm_online"),
+            (
+                "Pr&ocessing",
+                "&Обработка",
+                "detection_window run batch cancel ensemble standard_ensemble",
+            ),
+            (
+                "&Analysis",
+                "&Анализ",
+                "support statistics nodes density custom_rank rank_profile_editor",
+            ),
+            (
+                "&Review",
+                "Про&верка",
+                "review_snapshot review_advice tuning_preview forest_train consensus_preview",
+            ),
+            (
+                "&Export",
+                "&Экспорт",
+                "export export_guarded export_global dataset_export scientific_report",
+            ),
+        )
+        for english, russian, keys in groups:
+            menu = self.menuBar().addMenu(russian if self.language == "ru" else english)
+            for key in keys.split():
+                menu.addAction(self.actions[key])
+        self.actions["import"].setShortcut(QKeySequence("Ctrl+I"))
+        self.actions["run"].setShortcut(QKeySequence("F5"))
+        self.actions["cancel"].setShortcut(QKeySequence("Ctrl+."))
+        self.actions["export"].setShortcut(QKeySequence("Ctrl+Shift+E"))
 
     @staticmethod
     def _parameter_help(control, text):

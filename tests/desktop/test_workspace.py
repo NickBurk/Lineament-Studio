@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtTest import QSignalSpy
+from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import QApplication
 
 from lineament_core.domain import ProjectRef
@@ -228,6 +228,40 @@ def test_processing_help_matches_algorithm_and_keyboard_access(app, language):
         view.algorithm.setCurrentIndex(view.algorithm.findData("canny_hough"))
         assert view.hough_length.whatsThis() == view.text["window_length_help"]
     finally:
+        view.close()
+        view.deleteLater()
+        app.processEvents()
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_keyboard_menus_share_actions_and_respect_busy_state(app, language):
+    view = ProjectWindow(language)
+    try:
+        view.resize(800, 600)
+        view.show()
+        view.activateWindow()
+        app.processEvents()
+        menus = [action.menu() for action in view.menuBar().actions() if action.menu()]
+        entries = [action for menu in menus for action in menu.actions()]
+        assert len(entries) == len(view.actions)
+        assert set(entries) == set(view.actions.values())
+        imported = QSignalSpy(view.import_requested)
+        cancelled = QSignalSpy(view.cancel_requested)
+        ctrl = Qt.KeyboardModifier.ControlModifier
+        view.set_controller_ready(True)
+        QTest.keyClick(view, Qt.Key.Key_I, ctrl)
+        assert imported.count() == 0
+        view.show_project(ProjectRef(uuid4()), "Test", ())
+        QTest.keyClick(view, Qt.Key.Key_I, ctrl)
+        assert imported.count() == 1
+        view.show_busy("Reading", can_cancel=True)
+        QTest.keyClick(view, Qt.Key.Key_I, ctrl)
+        assert imported.count() == 1
+        QTest.keyClick(view, Qt.Key.Key_Period, ctrl)
+        QTest.keyClick(view, Qt.Key.Key_Period, ctrl)
+        assert cancelled.count() == 1
+    finally:
+        view._busy = False
         view.close()
         view.deleteLater()
         app.processEvents()
