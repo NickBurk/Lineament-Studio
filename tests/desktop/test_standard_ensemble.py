@@ -80,7 +80,8 @@ def test_desktop_confirms_and_runs_standard_ensemble(tmp_path, monkeypatch, lang
         window.actions["standard_ensemble"].trigger()
         assert not window._busy
         assert window.text["standard_reference"] not in confirmations[1]
-        assert ("Last run" if language == "en" else "Прошлый запуск") in confirmations[1]
+        label = "Last run" if language == "en" else "Прошлый запуск"
+        assert label in confirmations[1]
         window.ensemble_distance.setValue(20)
         window.actions["standard_ensemble"].trigger()
         assert window.text["standard_reference"] in confirmations[2]

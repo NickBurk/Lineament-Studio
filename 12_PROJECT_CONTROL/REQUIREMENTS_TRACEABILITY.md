@@ -81,8 +81,8 @@ Implementation/test evidence заполняются только по факти
 | NFR-REPRO-002 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-COMP-001 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-COMP-002 | CORE_ARCHITECTURE / API_CONTRACTS | contracts/worker | — | запрет GUI imports, IPC compatibility | `IN_PROGRESS` |
-| NFR-UX-001 | UI_UX_SPECIFICATION | desktop | — | shared keyboard menus (#90), manual focus inspection pending | `IN_PROGRESS` |
-| NFR-UX-002 | UI_UX_SPECIFICATION | desktop | — | error states, keyboard/focus inspection | `IN_PROGRESS` |
+| NFR-UX-001 | UI_UX_SPECIFICATION | desktop | — | error states, keyboard/focus inspection | `IN_PROGRESS` |
+| NFR-UX-002 | UI_UX_SPECIFICATION | desktop | — | shared keyboard menus (#90), manual focus inspection pending | `IN_PROGRESS` |
 | NFR-OFF-001 | MASTER_TZ / NON_FUNCTIONAL_REQUIREMENTS | core/adapters | — | network-disabled Ubuntu Desktop/Worker, review, dataset and two ML paths (50265300071). Offline Windows and wider ML evidence pending | `IN_PROGRESS` |
 | NFR-SEC-001 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures | `IN_PROGRESS` |
 | NFR-SEC-002 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |

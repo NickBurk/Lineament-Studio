@@ -552,8 +552,10 @@ class ProjectController(QObject):
             asset["source_version_id"],
             self.window.ensemble_distance.value(),
         )
-        return source, key, ensemble_plan(
-            asset["metadata"]["width"], asset["metadata"]["height"]
+        return (
+            source,
+            key,
+            ensemble_plan(asset["metadata"]["width"], asset["metadata"]["height"]),
         )
 
     def run_standard_ensemble(self, destination):
