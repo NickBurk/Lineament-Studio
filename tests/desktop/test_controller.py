@@ -179,6 +179,14 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path):
     controller.run_selected()
     _until(lambda: not window._busy)
     assert "Worker failed to start" in window.statusBar().currentMessage()
+    assert not window.job_error.isHidden()
+    detail = window.job_error.accessibleDescription()
+    assert "transport_failure" in detail and str(controller._job.id) in detail
+    assert str(tmp_path) not in detail
+    controller.open_project(root)
+    _until(lambda: not window._busy)
+    assert window.job_error.isHidden()
+    assert window.job_error.toolTip() == ""
     assert controller._process is None
     _close(window, controller)
 
@@ -500,6 +508,14 @@ def test_batch_project_dem_queue_round_trip(tmp_path, monkeypatch, outcome):
     assert len(controller.snapshot["results"]) == done
     assert len({job.id for job in started}) == attempts
     assert window.statusBar().currentMessage() == f"Batch {outcome} ({done}/3)"
+    if outcome == "failed":
+        detail = window.job_error.toolTip()
+        assert not window.job_error.isHidden()
+        assert "execution_failed" in detail and "slope" in detail
+        assert str(started[-1].id) in detail and str(started[0].id) not in detail
+        assert str(tmp_path) not in detail
+    else:
+        assert window.job_error.isHidden()
     root = controller.root
     _close(window, controller)
     project = Project.open(root)

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QMenu,
+    QMessageBox,
     QProgressBar,
     QScrollArea,
     QSlider,
@@ -35,6 +36,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
 )
 
+from lineament_core.diagnostics import ErrorCode, explanation
 from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import DETECTORS
@@ -300,6 +302,9 @@ _TEXT = {
         "copy_question": "Copy DEM into the project?",
         "starting_worker": "Starting Worker",
         "worker_failed_start": "Worker failed to start",
+        "job_error": "Job details",
+        "job_help": "Check the source, parameters, available disk space and output permissions before retrying.",
+        "transport_help": "Check the installation and reopen the project to verify saved results before retrying.",
     },
     "ru": {
         "geology_order": "Геологический порядок",
@@ -559,6 +564,9 @@ _TEXT = {
         "copy_question": "Скопировать DEM в проект?",
         "starting_worker": "Запуск Worker",
         "worker_failed_start": "Не удалось запустить Worker",
+        "job_error": "Детали ошибки",
+        "job_help": "Проверьте исходные данные, параметры, свободное место и права на запись перед повторным запуском.",
+        "transport_help": "Проверьте установку программы и заново откройте проект. Перед повторным запуском проверьте сохранённые результаты.",
     },
 }
 
@@ -865,6 +873,12 @@ class ProjectWindow(QMainWindow):
         review_dock.hide()
         self.progress = QProgressBar()
         self.progress.hide()
+        self.job_error = QToolButton(self)
+        self.job_error.setText(self.text["job_error"])
+        self.job_error.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.job_error.clicked.connect(self._show_job_error)
+        self.statusBar().addPermanentWidget(self.job_error)
+        self.clear_job_error()
         self.statusBar().addPermanentWidget(self.progress)
         self.statusBar().addPermanentWidget(self.opacity)
         self._algorithm_changed()
@@ -1037,6 +1051,31 @@ class ProjectWindow(QMainWindow):
             self.progress.setRange(0, 100 * total)
             self.progress.setValue(100 * (index - 1) + lifecycle.progress)
         self._update_actions()
+
+    def clear_job_error(self) -> None:
+        self.job_error.hide()
+        self.job_error.setToolTip("")
+        self.job_error.setAccessibleDescription("")
+
+    def show_job_error(self, job, code: ErrorCode) -> None:
+        # Never copy Worker stderr, command inputs or raw exceptions to this panel.
+        help_key = "transport_help" if code is ErrorCode.TRANSPORT_FAILURE else "job_help"
+        message = (
+            f"{self.text[help_key]}\n\n{job.algorithm.id} {job.algorithm.version}\n"
+            f"{code.value} — {explanation(code)}\nID {job.id}"
+        )
+        self.job_error.setToolTip(message)
+        self.job_error.setAccessibleDescription(message)
+        self.job_error.show()
+
+    def _show_job_error(self) -> None:
+        box = QMessageBox(self)
+        box.setWindowTitle(self.text["job_error"])
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(self.job_error.toolTip())
+        box.exec()
+        box.deleteLater()
 
     def show_transport_failure(self, message: str, *, process_exited: bool) -> None:
         """Controller reports a failed exchange and whether its process is reaped."""

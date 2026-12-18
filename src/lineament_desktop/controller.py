@@ -93,7 +93,8 @@ from lineament_core.science.hillshade import (
 from lineament_core.science.hillshade import VERSION as HILLSHADE_VERSION
 from lineament_core.science.slope import VERSION as SLOPE_VERSION
 from lineament_core.science.user_ranking import save_profile
-from lineament_core.wire import Cancel, encode_command
+from lineament_core.diagnostics import ErrorCode
+from lineament_core.wire import Cancel, decode_event, encode_command
 
 from .consensus_dialog import consensus_choices
 from .detection_window import detection_window
@@ -395,6 +396,7 @@ class ProjectController(QObject):
             return
         if self.root != root or kind in {"open", "upgrade"}:
             self._source_status = {}
+            self.window.clear_job_error()
         self._source_status.update(result.pop("_source_status", {}))
         backup = result.pop("_upgrade_backup", None)
         if self.root != root:
@@ -1640,6 +1642,8 @@ class ProjectController(QObject):
 
     def _start_job(self, job: Job, *, exchange_args=()) -> None:
         command = encode_command(job)
+        self.window.clear_job_error()
+        self._worker_error = None
         self._lifecycle = JobLifecycle(job)
         self._job = job
         self._buffer.clear()
@@ -1699,6 +1703,9 @@ class ProjectController(QObject):
             del self._buffer[:boundary]
             try:
                 self._lifecycle.accept_frame(frame)
+                if self._lifecycle.state is JobState.FAILED:
+                    # Only inspect the fixed diagnostic on an accepted terminal frame.
+                    self._worker_error = decode_event(frame).data
                 self.window.show_job(
                     self._lifecycle,
                     batch=self._batch_position(),
@@ -1731,6 +1738,8 @@ class ProjectController(QObject):
             self._discard_dataset_snapshot()
             self._process.deleteLater()
             self._process = None
+            self._ensemble_timer = None
+            self.window.show_job_error(self._job, ErrorCode.TRANSPORT_FAILURE)
             self._tuning_report = None
             self._review_advice_report = None
             self._osm_output = None
@@ -1763,6 +1772,8 @@ class ProjectController(QObject):
             if self._closing:
                 self._discard_consensus_preview()
                 return
+            if self._lifecycle.state is JobState.FAILED:
+                self.window.show_job_error(self._job, self._worker_error)
             if self._batch_total:
                 if self._lifecycle.result is not None:
                     self._batch_completed += 1
@@ -1811,6 +1822,7 @@ class ProjectController(QObject):
                 self._discard_consensus_preview()
         except Exception as exc:
             self._discard_consensus_preview()
+            self.window.show_job_error(self._job, ErrorCode.TRANSPORT_FAILURE)
             if self._batch_total:
                 self._finish_batch("batch_failed", str(exc))
             else:
