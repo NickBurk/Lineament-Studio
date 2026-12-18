@@ -1,4 +1,4 @@
-name: Offline Desktop acceptance
+name: Offline forest, expert revision catalog and Ensemble
 on:
   push:
     branches: ['qa/offline-desktop-worker']
@@ -30,7 +30,7 @@ jobs:
             ip -brief address
             test -z "$(ip route)"
             test -z "$(ip -6 route)"
-            strace -f -qq -e trace=connect,sendto,sendmsg,sendmmsg -o network.log .venv/bin/python -m pytest -q tests/desktop/test_bundle_smoke.py::test_smoke_desktop_creates_runs_and_reopens tests/desktop/test_classical_model_workflow.py --basetemp="$PWD/qa-files" --junitxml=offline.xml
+            strace -f -qq -e trace=connect,sendto,sendmsg,sendmmsg -o network.log .venv/bin/python -m pytest -q tests/desktop/test_offline_forest.py tests/desktop/test_review_dataset.py::test_ccr007_desktop_catalog_registers_and_exports_selected_revision tests/desktop/test_standard_ensemble.py --basetemp="$PWD/qa-files" --junitxml=offline.xml
           '
       - name: Reject outbound IP destinations and fixture marker persistence
         shell: python
