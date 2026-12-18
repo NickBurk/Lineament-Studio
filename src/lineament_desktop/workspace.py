@@ -41,6 +41,7 @@ from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import DETECTORS
 
+from .length_example import show_length_example
 from .preferences import Preferences
 
 GLOBAL_MIN_LENGTH_M = 20
@@ -739,6 +740,12 @@ class ProjectWindow(QMainWindow):
         self.hough_length.setDecimals(3)
         self.hough_length.setSpecialValueText(self.text["hough_disabled"])
         self.hough_length.setEnabled(False)
+        self.length_example = QToolButton()
+        self.length_example.setText(
+            "Сравнить длины" if language == "ru" else "Compare lengths"
+        )
+        self.length_example.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.length_example.clicked.connect(self._length_example)
         self.global_percentile = QCheckBox()
         self.global_min_votes = QSpinBox()
         self.global_min_votes.setRange(1, 2**31 - 1)
@@ -827,6 +834,8 @@ class ProjectWindow(QMainWindow):
             caption.setWordWrap(True)
             caption.setBuddy(widget)
             options.addRow(caption, widget)
+            if widget is self.hough_length:
+                options.addRow(self.length_example)
         controls = QDockWidget(self.text["processing"], self)
         controls.setObjectName("processing")
         scroll = QScrollArea(controls)
@@ -1012,6 +1021,12 @@ class ProjectWindow(QMainWindow):
         self.central.addWidget(canvas)
         self.central.setCurrentWidget(canvas)
 
+    def _length_example(self) -> None:
+        value = self.hough_length.value()
+        if not value and self.algorithm.currentData() == "canny_global":
+            value = GLOBAL_MIN_LENGTH_M
+        show_length_example(self, self.language, value, self.hough_length.whatsThis())
+
     def _algorithm_changed(self) -> None:
         self.scale_factor.setEnabled(self.algorithm.currentData() == "canny_hough")
         self.refine_lines.setEnabled(self.algorithm.currentData() == "canny_hough")
@@ -1034,6 +1049,7 @@ class ProjectWindow(QMainWindow):
         self.hough_length.setEnabled(
             self.algorithm.currentData() in {"canny_hough", "canny_global", "log_hough"}
         )
+        self.length_example.setVisible(self.hough_length.isEnabled())
         whole_dem = method == "canny_global"
         self.global_percentile.setEnabled(whole_dem)
         self.global_min_votes.setEnabled(whole_dem)
