@@ -87,11 +87,11 @@ jobs:
         if: inputs.application_sha != ''
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 5e7b2b39abecb44b9b47d8c883c14b789b4fda56
+          ref: aee1c345263a53c9401edde43f03825cef1014ec
           persist-credentials: false
           path: private-inputs
           sparse-checkout-cone-mode: false
-          sparse-checkout: /gis-wheels/windows-x64/openssl-3.5.10/candidate-50172617874/*.whl
+          sparse-checkout: /gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840/*.whl
       - name: Stage only the two manifest inputs
         if: inputs.application_sha != ''
         shell: pwsh
@@ -100,7 +100,7 @@ jobs:
           if ($pin.schema_version -ne 1 -or $pin.architecture -ne 'windows-x64' -or $pin.openssl_version -ne '3.5.10') {
             throw 'Unexpected qualified runtime.'
           }
-          $files = @(Get-ChildItem -LiteralPath 'private-inputs/gis-wheels/windows-x64/openssl-3.5.10/candidate-50172617874' -File -Filter '*.whl')
+          $files = @(Get-ChildItem -LiteralPath 'private-inputs/gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840' -File -Filter '*.whl')
           if ($files.Count -ne 2 -or @($pin.wheels.PSObject.Properties).Count -ne 2) { throw 'Unexpected GIS input set.' }
           New-Item -ItemType Directory -Path qualified-wheels | Out-Null
           foreach ($file in $files) {
