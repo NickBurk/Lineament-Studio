@@ -229,3 +229,38 @@ def test_shift_click_picks_native_candidate_and_clears_on_layer_change(tmp_path)
         canvas.close()
         canvas.deleteLater()
         app.processEvents()
+
+
+def test_same_path_relink_reframes_changed_grid_and_preserves_unchanged_zoom(tmp_path):
+    app = QApplication.instance() or QApplication([])
+    canvas = MapCanvas()
+    layer = RasterLayer(tmp_path / "рельеф.tif", "dem", visible=False)
+    metadata = {
+        "crs": rasterio.crs.CRS.from_epsg(32633).to_wkt(),
+        "transform": (2, 0, 500000, 0, -2, 5500000),
+        "width": 128,
+        "height": 64,
+    }
+    try:
+        canvas.resize(640, 480)
+        canvas.show()
+        app.processEvents()
+        canvas.set_layers((layer,), grid_metadata=metadata)
+        canvas.scale(3, 3)
+        zoom = canvas.transform()
+        canvas.set_layers((layer,), grid_metadata=dict(metadata))
+        assert canvas.transform() == zoom
+        updated = dict(metadata, width=512, height=256)
+        canvas.set_layers((layer,), grid_metadata=updated)
+        assert canvas.sceneRect() == QRectF(0, 0, 512, 256)
+        assert canvas.transform().m11() < zoom.m11()
+        canvas.scale(3, 3)
+        zoom = canvas.transform()
+        updated["transform"] = (2, 0, 600000, 0, -2, 5500000)
+        canvas.set_layers((layer,), grid_metadata=updated)
+        assert canvas.transform().m11() < zoom.m11()
+    finally:
+        canvas.shutdown()
+        canvas.close()
+        canvas.deleteLater()
+        QCoreApplication.sendPostedEvents(canvas, QEvent.Type.DeferredDelete)
