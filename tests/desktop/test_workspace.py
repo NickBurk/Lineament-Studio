@@ -310,3 +310,35 @@ def test_workspace_navigation_reuses_actions_and_keeps_context(app, language):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_hough_length_example_shares_grid_and_keeps_settings(app, language):
+    from PySide6.QtWidgets import QDialog, QLabel
+
+    from lineament_desktop.length_example import _sample
+
+    view = ProjectWindow(language)
+    try:
+        view.set_controller_ready(True)
+        view.show()
+        assert view.length_example.isHidden()
+        view.algorithm.setCurrentIndex(view.algorithm.findData("canny_global"))
+        assert not view.length_example.isHidden()
+        view.hough_length.setValue(30)
+        view.length_example.click()
+        dialog = view.findChild(QDialog)
+        assert dialog.isVisible()
+        panels = [item for item in dialog.findChildren(QLabel) if item.accessibleName()]
+        assert [p.accessibleName()[-3:] for p in panels] == ["3/3", "2/3", "1/3"]
+        images = [p.pixmap().toImage() for p in panels]
+        assert all(image.size() == images[0].size() for image in images)
+        assert len({image.pixel(30, 25) for image in images}) == 1
+        assert images[0].pixel(30, 19) != images[1].pixel(30, 19)
+        assert _sample(0)[1] == 3 and _sample(41)[1] == 0
+        dialog.reject()
+        assert view.hough_length.value() == 30
+    finally:
+        view.close()
+        view.deleteLater()
+        app.processEvents()
