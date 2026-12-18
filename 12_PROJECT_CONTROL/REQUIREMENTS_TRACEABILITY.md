@@ -61,7 +61,7 @@ Implementation/test evidence заполняются только по факти
 | DS-003 | DATASET_BUILDER | datasets | P1 | Dataset and chip source, review revision and candidate provenance (#78). | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | ML-001 | ML_ENGINE | ml | P1 | Random Forest, Extra Trees and Gradient Boosting, spatial split and held-out metrics. Independent regional validation pending. | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | ML-002 | ML_ENGINE | ml | P1 | Archive validation (#74), immutable registry with source, dataset, selected annotation digest, version, features, split and metrics (#78). No execution of model state on registration. | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | Nine workspace command groups and context switching (50272665542). Settings, full workspace depth and manual accessibility pending | `IN_PROGRESS` |
+| UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | Nine workspace groups (50272665542), Settings for startup language and workspace (50275207812). Full workspace depth and manual accessibility pending | `IN_PROGRESS` |
 | UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |
 | UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |
 | UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | #79 covers parameter initialization, positive minima, method selection and keyboard navigation. Full accessibility and workspaces pending. | `IN_PROGRESS` |
