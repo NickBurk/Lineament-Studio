@@ -345,7 +345,9 @@ def test_native_notice_substitution_is_rejected(tmp_path, monkeypatch):
         list(LICENSES["_gis_notices"](tmp_path))
 
 
-def test_identical_gis_notices_at_distinct_paths_are_deduplicated(tmp_path, monkeypatch):
+def test_identical_gis_notices_at_distinct_paths_are_deduplicated(
+    tmp_path, monkeypatch
+):
     _gis_fixture(tmp_path, monkeypatch, second=b"GDAL license\n")
     assert len(list(LICENSES["_gis_notices"](tmp_path))) == 2
 

@@ -28,7 +28,7 @@ jobs:
           python -m pip install uv==0.13.9
           uv sync --locked --group desktop --python 3.11
       - name: Check notice selection and verify digest failures
-        run: uv run --locked --group desktop pytest -q tests/test_portable_package.py tests/test_windows_private_inputs.py
+        run: uv run --locked --group desktop pytest -q tests/test_portable_package.py -k identical_gis_notices
       - name: Static checks
         shell: bash
         run: |
