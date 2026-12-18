@@ -1,6 +1,7 @@
 """Desktop controller exercises real storage and a subprocess Worker."""
 
 import faulthandler
+import sys
 import time
 
 import numpy as np
@@ -187,10 +188,26 @@ def test_missing_worker_does_not_leave_window_busy(tmp_path, monkeypatch):
     monkeypatch.setattr(QMessageBox, "exec", lambda box: shown.append(box.text()))
     window.job_error.click()
     assert shown == [detail]
+    controller._worker_command = (sys.executable, "-m", "lineament_desktop", "--worker")
+
+    def fail_refresh(kind, *args):
+        assert kind == "refresh"
+        raise OSError("Preview unavailable")
+
+    with monkeypatch.context() as retry:
+        retry.setattr(controller, "_start", fail_refresh)
+        controller.run_selected()
+        assert window.job_error.isHidden()
+        _until(lambda: not window._busy)
+        assert not window.job_error.toolTip()
+        assert controller._lifecycle.result is not None
+        message = window.statusBar().currentMessage()
+        assert "completed, but" in message and str(controller._job.id) in message
     controller.open_project(root)
     _until(lambda: not window._busy)
     assert window.job_error.isHidden()
     assert window.job_error.toolTip() == ""
+    assert len(controller.snapshot["results"]) == 1
     assert controller._process is None
     _close(window, controller)
 

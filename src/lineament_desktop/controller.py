@@ -1771,10 +1771,13 @@ class ProjectController(QObject):
         advice, self._review_advice_report = self._review_advice_report, None
         self._discard_dataset_snapshot()
         osm_output, self._osm_output = self._osm_output, None
+        completed_job = None
         try:
             if self._buffer:
                 raise ValueError("Incomplete Worker frame")
             self._lifecycle.finish(returncode)
+            if self._lifecycle.result is not None:
+                completed_job = self._job
             if self._closing:
                 self._discard_consensus_preview()
                 return
@@ -1828,6 +1831,12 @@ class ProjectController(QObject):
                 self._discard_consensus_preview()
         except Exception as exc:
             self._discard_consensus_preview()
+            if completed_job is not None and not self._batch_total:
+                self.window.finish_busy()
+                self.window.show_problem(
+                    self.window.text["result_display_failed"].format(id=completed_job.id)
+                )
+                return
             self.window.show_job_error(self._job, ErrorCode.TRANSPORT_FAILURE)
             if self._batch_total:
                 self._finish_batch("batch_failed", str(exc))
