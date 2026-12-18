@@ -287,3 +287,72 @@ def test_qt_notices_supplement_wheel_files_and_require_matching_versions(tmp_pat
     runtime.pop("shiboken6")
     with pytest.raises(ValueError, match="Review Qt notices"):
         COLLECT(runtime, tmp_path / "changed", python_license=tmp_path / "missing")
+
+
+def _gis_fixture(root, monkeypatch, *, port="gdal", digest=None, second=None):
+    text = b"GDAL license\n"
+    report = {
+        "ports": {
+            port: {
+                "notice": digest or hashlib.sha256(text).hexdigest(),
+                "version": "3.10.3",
+            },
+            "boost-uninstall": {"notice": None},
+        }
+    }
+    pins = LICENSES["_GIS_ARCHIVES"]
+    with ZipFile(root / "native-inventory.zip", "w") as inventory:
+        for package in ("rasterio", "pyogrio"):
+            inventory.writestr(f"{package}/inventory.json", json.dumps(report))
+            with ZipFile(root / f"{package}-evidence.zip", "w") as evidence:
+                evidence.writestr(f"share/{port}/copyright", text)
+                evidence.writestr("logs/build.log", "excluded")
+                if second is not None:
+                    evidence.writestr(f"host/share/{port}/copyright", second)
+    for name in pins:
+        value = hashlib.sha256((root / name).read_bytes()).hexdigest()
+        monkeypatch.setitem(pins, name, value)
+
+
+def test_native_notices_only_copy_inventory_bound_text(tmp_path, monkeypatch):
+    _gis_fixture(tmp_path, monkeypatch)
+    dest = tmp_path / "notices"
+    COLLECT({}, dest, python_license=tmp_path / "missing", gis_evidence=tmp_path)
+    index = json.loads((dest / "NOTICE_INDEX.json").read_bytes())
+    rows = index["packaged_files"]
+    assert {row["component"] for row in rows} == {
+        "vcpkg-rasterio-gdal",
+        "vcpkg-pyogrio-gdal",
+    }
+    for row in rows:
+        data = (dest / row["path"]).read_bytes()
+        assert data == b"GDAL license\n"
+        assert hashlib.sha256(data).hexdigest() == row["sha256"]
+    assert not list(dest.rglob("*.zip")) and not list(dest.rglob("*.log"))
+
+
+@pytest.mark.parametrize("name", sorted(LICENSES["_GIS_ARCHIVES"]))
+def test_native_archive_substitution_is_rejected(tmp_path, monkeypatch, name):
+    _gis_fixture(tmp_path, monkeypatch)
+    (tmp_path / name).write_bytes(b"substitution")
+    with pytest.raises(ValueError, match="Unverified GIS evidence"):
+        list(LICENSES["_gis_notices"](tmp_path))
+
+
+def test_native_notice_substitution_is_rejected(tmp_path, monkeypatch):
+    _gis_fixture(tmp_path, monkeypatch, digest="0" * 64)
+    with pytest.raises(ValueError, match="Invalid GIS notice"):
+        list(LICENSES["_gis_notices"](tmp_path))
+
+
+def test_identical_gis_notices_at_distinct_paths_are_deduplicated(
+    tmp_path, monkeypatch
+):
+    _gis_fixture(tmp_path, monkeypatch, second=b"GDAL license\n")
+    assert len(list(LICENSES["_gis_notices"](tmp_path))) == 2
+
+
+def test_conflicting_gis_notices_are_rejected(tmp_path, monkeypatch):
+    _gis_fixture(tmp_path, monkeypatch, second=b"other text")
+    with pytest.raises(ValueError, match="Ambiguous GIS notice"):
+        list(LICENSES["_gis_notices"](tmp_path))

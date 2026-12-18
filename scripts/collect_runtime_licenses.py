@@ -7,6 +7,8 @@ import platform
 import re
 import ssl
 import sys
+from io import BytesIO
+from zipfile import ZipFile
 from pathlib import Path, PureWindowsPath
 from importlib.metadata import distributions
 
@@ -81,7 +83,64 @@ def _notice_entries(item):
         yield str(entry), path
 
 
-def collect_notices(runtime, destination, *, python_license, openssl_license=None):
+# Generated evidence from the reviewed private CCR-009 archive.
+_GIS_ARCHIVES = {
+    "native-inventory.zip": "36a4fd4dccc7fc6a052a6ac4e63404834b13e13c84c30023c2d39a54f7a23a9d",
+    "pyogrio-evidence.zip": "ea03255426d77808c5211fa74a6a0e2947aad933ac403bfc6c13783c77a4ce94",
+    "rasterio-evidence.zip": "28c746e63454a097081583e2da233f9a0878136f9e937fdbac349461dda7db77",
+}
+
+
+def _gis_archive(root, name):
+    path = root / name
+    with path.open("rb") as stream:
+        data = stream.read(1024**2 + 1)
+    if len(data) > 1024**2 or hashlib.sha256(data).hexdigest() != _GIS_ARCHIVES[name]:
+        raise ValueError(f"Unverified GIS evidence: {name}")
+    return ZipFile(BytesIO(data))
+
+
+def _gis_notices(root):
+    """Select only inventory-bound copyright files, never extract ZIP paths."""
+    with _gis_archive(root, "native-inventory.zip") as inventory:
+        for package in ("rasterio", "pyogrio"):
+            report = json.loads(inventory.read(f"{package}/inventory.json"))
+            with _gis_archive(root, f"{package}-evidence.zip") as evidence:
+                if len(evidence.namelist()) != len(set(evidence.namelist())):
+                    raise ValueError("Duplicate GIS archive path")
+                notices = {}
+                for entry in evidence.infolist():
+                    parts = entry.filename.split("/")
+                    if len(parts) < 2 or parts[-1] != "copyright":
+                        continue
+                    key = parts[-2]
+                    if entry.file_size > _MAX_NOTICE_BYTES:
+                        raise ValueError("Oversized GIS notice")
+                    if key in notices:
+                        # Pyogrio includes identical host and target SQLite notices.
+                        if evidence.read(notices[key]) != evidence.read(entry):
+                            raise ValueError("Ambiguous GIS notice")
+                        continue
+                    notices[key] = entry
+                if "gdal" not in report["ports"]:
+                    raise ValueError("Missing GDAL inventory")
+                for name, port in sorted(report["ports"].items()):
+                    if name == "boost-uninstall" and not port["notice"]:
+                        # vcpkg internal uninstall helper, absent from the payload.
+                        continue
+                    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
+                        raise ValueError("Invalid GIS port name")
+                    if name not in notices:
+                        raise ValueError(f"Missing GIS notice: {package}/{name}")
+                    data = evidence.read(notices[name])
+                    if hashlib.sha256(data).hexdigest() != port["notice"]:
+                        raise ValueError(f"Invalid GIS notice: {package}/{name}")
+                    yield f"vcpkg-{package}-{name}", port["version"], data
+
+
+def collect_notices(
+    runtime, destination, *, python_license, openssl_license=None, gis_evidence=None
+):
     """Copy exact wheel, CPython and qualified OpenSSL notices."""
     destination = Path(destination)
     destination.mkdir()
@@ -97,8 +156,11 @@ def collect_notices(runtime, destination, *, python_license, openssl_license=Non
         if folded in seen:
             raise ValueError(f"Windows notice filename collision: {archive_name}")
         seen.add(folded)
-        with original.open("rb") as stream:
-            data = stream.read(_MAX_NOTICE_BYTES + 1)
+        if isinstance(original, bytes):
+            data = original
+        else:
+            with original.open("rb") as stream:
+                data = stream.read(_MAX_NOTICE_BYTES + 1)
         total += len(data)
         if (
             not data
@@ -142,6 +204,10 @@ def collect_notices(runtime, destination, *, python_license, openssl_license=Non
     if openssl_license is not None:
         copy("openssl", ssl.OPENSSL_VERSION.split()[1], "LICENSE.txt", openssl_license)
         scope += "-and-qualified-openssl"
+    if gis_evidence is not None:
+        for name, version, data in _gis_notices(gis_evidence):
+            copy(name, version, "copyright.txt", data)
+        scope += "-and-gis-build-ports"
     index = {
         "scope": scope,
         "packaged_files": entries,
@@ -172,6 +238,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--notices", type=Path)
     parser.add_argument("--openssl-license", type=Path)
+    parser.add_argument("--gis-evidence", type=Path)
     options = parser.parse_args()
     runtime = _runtime_distributions(distributions())
     if options.notices is not None:
@@ -180,6 +247,7 @@ def main():
             options.notices,
             python_license=Path(sys.base_prefix) / "LICENSE.txt",
             openssl_license=options.openssl_license,
+            gis_evidence=options.gis_evidence,
         )
     rows = []
     for name, item in sorted(runtime.items()):

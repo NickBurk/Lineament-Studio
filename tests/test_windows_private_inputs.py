@@ -9,7 +9,11 @@ def test_private_gis_inputs_have_no_expiring_public_fallback():
     workflow = (root / ".github/workflows/windows-dev-build.yml").read_text("utf-8")
     pin = json.loads((root / "packaging/windows-qualified-runtime.json").read_bytes())
     folder = f"gis-wheels/windows-x64/openssl-{pin['openssl_version']}/candidate-{pin['wheel_run_id']}"
-    assert f"sparse-checkout: /{folder}/*.whl" in workflow
+    assert "sparse-checkout: |" in workflow
+    assert f"/{folder}/*.whl" in workflow
+    for name in ("native-inventory", "rasterio-evidence", "pyogrio-evidence"):
+        assert f"/{folder}/{name}.zip" in workflow
+    assert f"'--gis-evidence', 'private-inputs/{folder}'" in workflow
     assert f"'private-inputs/{folder}'" in workflow
     assert "actions/download-artifact@" not in workflow
     assert "github.event.repository.private" in workflow
