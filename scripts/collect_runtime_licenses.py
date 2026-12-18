@@ -106,14 +106,21 @@ def _gis_notices(root):
         for package in ("rasterio", "pyogrio"):
             report = json.loads(inventory.read(f"{package}/inventory.json"))
             with _gis_archive(root, f"{package}-evidence.zip") as evidence:
+                if len(evidence.namelist()) != len(set(evidence.namelist())):
+                    raise ValueError("Duplicate GIS archive path")
                 notices = {}
                 for entry in evidence.infolist():
                     parts = entry.filename.split("/")
                     if len(parts) < 2 or parts[-1] != "copyright":
                         continue
                     key = parts[-2]
-                    if key in notices or entry.file_size > _MAX_NOTICE_BYTES:
-                        raise ValueError("Duplicate or oversized GIS notice")
+                    if entry.file_size > _MAX_NOTICE_BYTES:
+                        raise ValueError("Oversized GIS notice")
+                    if key in notices:
+                        # Pyogrio includes identical host and target SQLite notices.
+                        if evidence.read(notices[key]) != evidence.read(entry):
+                            raise ValueError("Ambiguous GIS notice")
+                        continue
                     notices[key] = entry
                 if "gdal" not in report["ports"]:
                     raise ValueError("Missing GDAL inventory")

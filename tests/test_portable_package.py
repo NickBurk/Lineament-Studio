@@ -289,7 +289,7 @@ def test_qt_notices_supplement_wheel_files_and_require_matching_versions(tmp_pat
         COLLECT(runtime, tmp_path / "changed", python_license=tmp_path / "missing")
 
 
-def _gis_fixture(root, monkeypatch, *, port="gdal", digest=None):
+def _gis_fixture(root, monkeypatch, *, port="gdal", digest=None, second=None):
     text = b"GDAL license\n"
     report = {
         "ports": {
@@ -307,6 +307,8 @@ def _gis_fixture(root, monkeypatch, *, port="gdal", digest=None):
             with ZipFile(root / f"{package}-evidence.zip", "w") as evidence:
                 evidence.writestr(f"share/{port}/copyright", text)
                 evidence.writestr("logs/build.log", "excluded")
+                if second is not None:
+                    evidence.writestr(f"host/share/{port}/copyright", second)
     for name in pins:
         value = hashlib.sha256((root / name).read_bytes()).hexdigest()
         monkeypatch.setitem(pins, name, value)
@@ -340,4 +342,15 @@ def test_native_archive_substitution_is_rejected(tmp_path, monkeypatch, name):
 def test_native_notice_substitution_is_rejected(tmp_path, monkeypatch):
     _gis_fixture(tmp_path, monkeypatch, digest="0" * 64)
     with pytest.raises(ValueError, match="Invalid GIS notice"):
+        list(LICENSES["_gis_notices"](tmp_path))
+
+
+def test_identical_gis_notices_at_distinct_paths_are_deduplicated(tmp_path, monkeypatch):
+    _gis_fixture(tmp_path, monkeypatch, second=b"GDAL license\n")
+    assert len(list(LICENSES["_gis_notices"](tmp_path))) == 2
+
+
+def test_conflicting_gis_notices_are_rejected(tmp_path, monkeypatch):
+    _gis_fixture(tmp_path, monkeypatch, second=b"other text")
+    with pytest.raises(ValueError, match="Ambiguous GIS notice"):
         list(LICENSES["_gis_notices"](tmp_path))
