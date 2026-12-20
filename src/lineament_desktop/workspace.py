@@ -43,6 +43,7 @@ from lineament_core.science.detection import DETECTORS
 
 from .length_example import show_length_example
 from .preferences import Preferences
+from .support_example import show_support_example
 
 GLOBAL_MIN_LENGTH_M = 20
 
@@ -762,6 +763,12 @@ class ProjectWindow(QMainWindow):
         self.ensemble_distance.setDecimals(3)
         self.support_sigma = QDoubleSpinBox()
         self.support_cutoff = QDoubleSpinBox()
+        self.support_example = QToolButton()
+        self.support_example.setText(
+            "Сравнить зоны LSM" if language == "ru" else "Compare LSM support"
+        )
+        self.support_example.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.support_example.clicked.connect(self._support_example)
         self.nodes_angle = QDoubleSpinBox()
         self.nodes_angle.setRange(0.01, 90)
         self.nodes_angle.setValue(15)
@@ -836,6 +843,8 @@ class ProjectWindow(QMainWindow):
             options.addRow(caption, widget)
             if widget is self.hough_length:
                 options.addRow(self.length_example)
+            if widget is self.support_cutoff:
+                options.addRow(self.support_example)
         controls = QDockWidget(self.text["processing"], self)
         controls.setObjectName("processing")
         scroll = QScrollArea(controls)
@@ -1020,6 +1029,11 @@ class ProjectWindow(QMainWindow):
     def set_map_canvas(self, canvas) -> None:
         self.central.addWidget(canvas)
         self.central.setCurrentWidget(canvas)
+
+    def _support_example(self) -> None:
+        show_support_example(
+            self, self.language, self.support_sigma.value(), self.support_cutoff.value()
+        )
 
     def _length_example(self) -> None:
         value = self.hough_length.value()
@@ -1233,6 +1247,7 @@ class ProjectWindow(QMainWindow):
         self.actions["consensus_preview"].setEnabled(ready and self.project is not None)
         self.support_sigma.setEnabled(ready and self.ensemble_available)
         self.support_cutoff.setEnabled(ready and self.ensemble_available)
+        self.support_example.setEnabled(ready and self.ensemble_available)
         self.support_full.setEnabled(ready and self.ensemble_available)
         self.ensemble_distance.setEnabled(
             ready and self.project is not None and self.dem.count() > 0
