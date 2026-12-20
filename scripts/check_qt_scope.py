@@ -1,5 +1,6 @@
-"""Limit the fresh PyInstaller staging tree to the supported Qt input plugins."""
+"""Check Qt dependencies and trim optional plugins and staged test inputs."""
 
+import stat
 from pathlib import Path
 
 # QPdfWriter lives in QtGui. The PDF input plugin and the Qt on-screen
@@ -25,6 +26,61 @@ REQUIRED = {
     "qoffscreen.dll",
 }
 
+# PyInstaller collects these third-party test inputs as data. They include
+# sample GIS layers and OpenML fixtures outside the runtime distribution.
+TEST_TREES = ("_internal/pyogrio/tests", "_internal/sklearn/datasets/tests")
+TEST_SUFFIXES = {
+    ".cpg",
+    ".dbf",
+    ".gpkg",
+    ".gz",
+    ".md",
+    ".parquet",
+    ".pbf",
+    ".prj",
+    ".py",
+    ".shp",
+    ".shx",
+    ".txt",
+}
+
+
+def _test_inputs(root):
+    for tree in TEST_TREES:
+        folder = root
+        for part in Path(tree).parts:
+            folder /= part
+            try:
+                info = folder.lstat()
+            except FileNotFoundError:
+                break
+            if not stat.S_ISDIR(info.st_mode) or _reparse(info):
+                raise ValueError(f"Unexpected test directory in bundle: {folder}")
+        else:
+            pending = [folder]
+            while pending:
+                for path in pending.pop().iterdir():
+                    info = path.lstat()
+                    if _reparse(info):
+                        raise ValueError(f"Unexpected link in bundle: {path}")
+                    if stat.S_ISDIR(info.st_mode):
+                        pending.append(path)
+                    elif (
+                        stat.S_ISREG(info.st_mode)
+                        and path.suffix.casefold() in TEST_SUFFIXES
+                        and not path.stem.casefold().startswith(
+                            ("license", "notice", "copying")
+                        )
+                    ):
+                        yield path
+                    else:
+                        raise ValueError(f"Unexpected test payload in bundle: {path}")
+
+
+def _reparse(info):
+    attributes = getattr(info, "st_file_attributes", 0)
+    return bool(attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
 
 def imports(path):
     import pefile
@@ -40,6 +96,7 @@ def imports(path):
 
 
 def plan(root, dependencies=imports):
+    test_inputs = set(_test_inputs(root))
     files = [
         path
         for path in root.rglob("*")
@@ -68,7 +125,7 @@ def plan(root, dependencies=imports):
             raise ValueError(
                 f"{path} imports excluded Qt components: {sorted(conflict)}"
             )
-    return sorted(excluded)
+    return sorted(excluded | test_inputs)
 
 
 if __name__ == "__main__":
