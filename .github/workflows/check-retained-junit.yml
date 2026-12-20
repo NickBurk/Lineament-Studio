@@ -20,7 +20,7 @@ jobs:
           import hashlib, io, os, subprocess, zipfile
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
-          artifacts = [[17338893251,"ce3152a997df87483a69fe5ccd7afd34be636143ef5955d6a07a5286e9d1015c","core-junit-ubuntu-latest"],[17339083934,"4bb96553557bb14385968310087c691574ae2adea46bf262bf5e9f703a325224","core-junit-windows-latest"],[17338598931,"ef3f12123336b4ad15eaafd2dd51e1198ac4c72c7ea5f7eec30f5447c1c94455","core-junit-ubuntu-latest"],[17339207818,"55215ddb3cfe6c4f172c9d0409be1c7614f7c24956d7fa2a3c5eec17003c3408","core-junit-windows-latest"]]
+          artifacts = [[17341904355,"b20e8fe46b2adfed6c10ce6203a6a0c0426c9349629900c00abecd52d446ed90","core-junit-ubuntu-latest"],[17343101544,"c3cbf3be19d153e476ecbdd77b5a7625aa65221c0ab59e6c02ded5906e49742a","core-junit-windows-latest"],[17342599146,"fbf1a98ac4aa9a50d32225c69db93528c9169829b87aaa78c1e1b402ea6e37e2","windows-dev-evidence-db2c1ff31a974010c0c143832e4ceebae6bbec7e"]]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
               data = subprocess.check_output(["gh", "api", path])
@@ -29,7 +29,7 @@ jobs:
               expected = {s+"-junit.xml" for s in suites} if name.startswith("core-") else {"windows-dev-junit.xml"}
               counts = {}
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                  if ident in [17338893251,17339083934,17338598931,17339207818]:
+                  if ident in [17341904355,17343101544]:
                       import json
                       outcomes = json.loads(archive.read("catalog-predecessor.json"))
                       phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
