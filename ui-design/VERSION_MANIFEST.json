@@ -1,0 +1,42 @@
+{
+  "branch": "design/ui-prototypes",
+  "algorithm": "SHA-256",
+  "versions": [
+    {
+      "version": "0.10.0",
+      "status": "DRAFT",
+      "directory": "ui-design/0.10.0/",
+      "expected_archive": "Lineament_UI_0.10.0.zip",
+      "received": false,
+      "sha256": null,
+      "bytes": null,
+      "source_baseline": "3d6847397206bfcc33dbcd7569a17f6a40400545",
+      "registry": null,
+      "approval": null
+    },
+    {
+      "version": "0.10.1",
+      "status": "PLANNED_CORRECTIONS",
+      "directory": "ui-design/0.10.1/",
+      "expected_archive": "Lineament_UI_0.10.1.zip",
+      "received": false,
+      "sha256": null,
+      "bytes": null,
+      "source_baseline": null,
+      "registry": null,
+      "approval": null
+    },
+    {
+      "version": "0.11.0",
+      "status": "IN_DEVELOPMENT",
+      "directory": "ui-design/0.11.0/",
+      "expected_archive": "Lineament_UI_0.11.0.zip",
+      "received": false,
+      "sha256": null,
+      "bytes": null,
+      "source_baseline": null,
+      "registry": null,
+      "approval": null
+    }
+  ]
+}
