@@ -343,3 +343,45 @@ def test_hough_length_example_shares_grid_and_keeps_settings(app, language):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_support_example_shares_scale_and_preserves_input(app, language):
+    from PySide6.QtWidgets import QDialog, QLabel
+
+    view = ProjectWindow(language)
+    try:
+        view.show()
+        view.set_controller_ready(True)
+        assert not view.support_example.isEnabled()
+        view.ensemble_available = True
+        view.set_controller_ready(True)
+        view.support_example.click()
+        dialog = view.findChild(QDialog)
+        assert dialog.isVisible()
+        panels = [item for item in dialog.findChildren(QLabel) if item.accessibleName()]
+        unset = "Не задано" if language == "ru" else "Unset"
+        assert panels[3].accessibleName().endswith(unset)
+        assert panels[3].pixmap().isNull()
+        assert view.support_sigma.value() == view.support_cutoff.value() == 0
+        images = [p.pixmap().toImage() for p in panels[:3]]
+        assert all(image.size() == images[0].size() for image in images)
+        assert all(image.pixelColor(90, 50).red() == 255 for image in images)
+        assert [image.pixelColor(90, 60).red() for image in images] == [35, 225, 225]
+        assert [image.pixelColor(90, 63).red() for image in images] == [0, 0, 206]
+        dialog.reject()
+        view.support_sigma.setValue(10.125)
+        view.support_cutoff.setValue(5)
+        view.support_example.click()
+        dialog = next(d for d in view.findChildren(QDialog) if d.isVisible())
+        last = [p for p in dialog.findChildren(QLabel) if p.accessibleName()][-1]
+        assert "10.125" in last.accessibleName()
+        image = last.pixmap().toImage()
+        assert image.pixelColor(90, 55).red() == 226
+        assert image.pixelColor(90, 56).red() == 0
+        dialog.reject()
+        assert (view.support_sigma.value(), view.support_cutoff.value()) == (10.125, 5)
+    finally:
+        view.close()
+        view.deleteLater()
+        app.processEvents()
