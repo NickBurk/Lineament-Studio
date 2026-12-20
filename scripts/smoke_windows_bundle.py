@@ -235,6 +235,7 @@ def main():
     assert evidence["review_dataset"] == "passed"
     assert evidence["pdf_report"] == "passed"
     assert evidence["batch_results"] == 2
+    assert evidence["gpkg_features"] > 0 and (work / "вся-цмр.gpkg").is_file()
     assert evidence["python"] == platform.python_version()
 
     # Independently inspect the bundled app's persisted output from the runner.

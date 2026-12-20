@@ -69,6 +69,19 @@ def main(arguments):
         _until(
             application, lambda: not view._busy and view.dem.count() == 1, "DEM import"
         )
+        # Exercise the same detached whole-DEM export in both distribution forms.
+        native = root.parent / "вся-цмр.gpkg"
+        view.algorithm.setCurrentIndex(view.algorithm.findData("canny_global"))
+        assert view.actions["export_global"].isEnabled()
+        controller.export_global_detection(native)
+        _until(application, lambda: not view._busy, "whole-DEM GeoPackage")
+        info = pyogrio.read_info(native)
+        assert info["features"] > 0
+        with rasterio.open(source) as dem:
+            assert dem.crs == rasterio.crs.CRS.from_user_input(info["crs"])
+        parameters = json.loads(info["dataset_metadata"]["LINEAMENT_GLOBAL_DETECTION"])
+        assert parameters["hough"]["min_votes"] == view.global_min_votes.value()
+        assert not controller.snapshot["results"]
         for expected, algorithm in enumerate(algorithms, 1):
             view.algorithm.setCurrentIndex(view.algorithm.findData(algorithm))
             view.tile.setValue(64)
@@ -179,6 +192,7 @@ def main(arguments):
                 "results": len(algorithms),
                 "preview": "passed",
                 "driver_policy": "passed",
+                "gpkg_features": int(info["features"]),
                 "review_dataset": "passed",
                 "pdf_report": "passed",
                 "batch_results": len(batch),
