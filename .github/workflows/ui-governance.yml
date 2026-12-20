@@ -1,0 +1,120 @@
+name: UI governance
+on:
+  pull_request:
+    paths:
+      - 'docs/ui/**'
+      - '05_INTERFACE/**'
+      - '01_REQUIREMENTS/**'
+      - '12_PROJECT_CONTROL/REQUIREMENTS_TRACEABILITY.md'
+      - '.github/workflows/ui-governance.yml'
+      - 'src/lineament_desktop/**'
+      - 'src/lineament_core/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: design/ui-prototypes
+          path: prototypes
+          persist-credentials: false
+          sparse-checkout: ui-design
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Read contracts and both languages without starting any job
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1
+          python -m pip install uv==0.13.9 jsonschema==4.25.1
+          uv sync --locked --group desktop --python 3.11
+          uv run --locked --group desktop python docs/ui/tools/probe.py > "$RUNNER_TEMP/actual.json"
+      - name: Audit links, drift, UI IDs and intake
+        run: |
+          python - "$RUNNER_TEMP/actual.json" <<'PY'
+          import hashlib, json, re, sys, tomllib, zipfile
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+
+          root = Path("docs/ui")
+          read = lambda p: json.loads(p.read_text(encoding="utf-8"))
+          c = read(root / "UI_PARAMETER_CATALOG.json")
+          schema = read(root / "catalog.schema.json")
+          Draft202012Validator.check_schema(schema)
+          Draft202012Validator(schema).validate(c)
+          live = read(Path(sys.argv[1]))
+          assert live["wire"] == c["wire"]
+          assert c["version_axes"]["core"] == tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          # Source hashes document the pinned baseline. Review drift in bindings and contracts.
+          for k in ("desktop", "wire", "descriptors", "bindings"):
+              if live[k] != c["evidence"][k]:
+                  raise ValueError(f"{k} changed: refresh the affected entries and check the delta")
+          trace = Path("12_PROJECT_CONTROL/REQUIREMENTS_TRACEABILITY.md").read_text()
+          ids = set()
+          for group in ("actions","local","fields","parameter_cards"):
+              for x in c[group]:
+                  assert x["id"] not in ids, x["id"]
+                  ids.add(x["id"])
+                  assert all("| " + r + " |" in trace for r in x["requirements"]), x["id"]
+                  assert all(Path(t).is_file() for t in x.get("tests", []))
+          actions = {a["action"] for a in c["actions"]}
+          fields = {a["field"] for a in c["fields"]}
+          assert len(actions) == len(c["actions"]) and len(fields) == len(c["fields"])
+          assert all(set(w["commands"]) <= actions for w in c["workspaces"])
+          for lang, d in live["desktop"].items():
+              assert actions == set(d["actions"]) and fields == set(d["controls"])
+              for a in c["actions"]:
+                  assert d["actions"][a["action"]] == [a["label"][lang],a["objectName"],a["shortcut"]]
+                  assert a["protocol"] == (c["wire"] if a["execution"]=="worker" else None)
+                  assert set(a["fields"]) <= fields
+                  for op in a["operations"]:
+                      if "@" in op:
+                          assert op in live["descriptors"] or op in c["legacy_worker"], op
+          for f in c["fields"]:
+              assert set(f["actions"]) <= actions
+              assert f["technical"] == "/evidence/desktop/en/controls/" + f["field"]
+              assert live["desktop"]["en"]["controls"][f["field"]]["value"] == f["initial"]
+          for page in root.glob("*.md"):
+              for link in re.findall(r"\]\(([^)#]+)",page.read_text()):
+                  if "://" not in link:
+                      assert (root / link).exists(), link
+          print(len(ids), "unique audit IDs, RU/EN, trace, bindings and descriptors OK")
+          base = Path("prototypes")
+          m = read(base / "ui-design/VERSION_MANIFEST.json")
+          assert m["algorithm"] == "SHA-256" and m["branch"] == "design/ui-prototypes"
+          seen = set()
+          for v in m["versions"]:
+              ver = v["version"]
+              assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+",ver) and ver not in seen
+              seen.add(ver)
+              assert v["directory"] == f"ui-design/{ver}/" and v["expected_archive"] == f"Lineament_UI_{ver}.zip"
+              folder = base / v["directory"]
+              z = folder / v["expected_archive"]
+              assert folder.is_dir() and not folder.is_symlink() and not z.is_symlink()
+              if not v["received"]:
+                  assert {p.name for p in folder.iterdir()} <= {".gitkeep"}
+                  assert all(v[k] is None for k in ("bytes","sha256","approval","registry"))
+                  print("::warning::",ver,"original absent: design ID and offline HTML checks BLOCKED")
+                  continue
+              assert z.stat().st_size == v["bytes"]
+              with z.open("rb") as f:
+                  assert hashlib.file_digest(f,"sha256").hexdigest() == v["sha256"]
+              with zipfile.ZipFile(z) as archive:
+                  assert sum(i.file_size for i in archive.infolist()) < 512 * 1024**2
+                  assert archive.testzip() is None
+              raise ValueError("Original received: require actual registry schema, links and two isolated HTML builds before acceptance")
+          assert m == c["prototype_manifest"], "Intake/version change requires reviewed SHA and approval evidence"
+          assert not any(v["status"]=="FROZEN" for v in m["versions"]), "Require Owner tag and immutable digest lock"
+          PY
