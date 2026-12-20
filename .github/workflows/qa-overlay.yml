@@ -1,4 +1,4 @@
-name: 3DEP map overlay registration after projection and reopen
+name: 3DEP overlay registration on integrated Desktop 3d6847397206
 on:
   push:
     branches: ['qa/3dep-overlay-registration']
