@@ -7,11 +7,11 @@
       "status": "DRAFT",
       "directory": "ui-design/0.10.0/",
       "expected_archive": "Lineament_UI_0.10.0.zip",
-      "received": false,
-      "sha256": null,
-      "bytes": null,
+      "received": true,
+      "sha256": "685558f01b2a998cc991e991134405739f30c69a5a757a69bfd51eb9c6c6bef4",
+      "bytes": 801878,
       "source_baseline": "3d6847397206bfcc33dbcd7569a17f6a40400545",
-      "registry": null,
+      "registry": "design/contracts/registry.json",
       "approval": null
     },
     {
