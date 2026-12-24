@@ -1,12 +1,30 @@
 # Metadata Schema
 
-## Restricted development profile (Phase 2–3)
+## Project compatibility (PROJ-007)
+
+The authoritative implementation is `SUPPORTED_PAIRS` and `MIGRATION_TARGETS`
+in `src/lineament_core/infrastructure/data/manifest.py`. Each step requires
+explicit confirmation. Verify the backup before proceeding to the next step.
+
+| Manifest | SQLite user_version | Capability introduced |
+|---|---:|---|
+| 1.1 | 2 | Legacy raster profile |
+| 2.0 | 3 | Vector results, default Project.create profile |
+| 2.1 | 4 | Guarded Canny/Hough |
+| 2.2 | 5 | Whole-DEM detection results |
+| 2.3 | 6 | Revision catalog and model registry |
+
+See [project storage](PROJECT_STORAGE.md), [CCRs](../docs/parallel/CONTRACT_CHANGE_REQUESTS.md)
+and `tests/data/test_project.py` for current behavior. Opening an earlier pair
+preserves the version. Catalog entries added in later versions are not part of
+the historical tables below.
+
+## Historical restricted development profile (Phase 2–3)
 
 `project.lspx` is UTF-8 JSON, validated before use by
-`src/lineament_core/infrastructure/data/manifest.py`. The current implementation
-accepts only `format_id=org.lineament-studio.project`, `format_version=1.1`,
-`schema_version="2"`, with exactly the fields below. This example passes the
-manifest validator; opening also requires a valid catalog and real source file.
+`src/lineament_core/infrastructure/data/manifest.py`. This example uses
+`format_id=org.lineament-studio.project`, `format_version=1.1`, `schema_version="2"`.
+It illustrates a supported legacy pair. Actual opening also requires a valid catalog and real source file.
 
 ```json
 {
@@ -79,7 +97,7 @@ model.
 
 Manifest 1.0 / catalog 1 is unsupported. Unsupported versions are rejected
 before mutation. Automatic migration from 1.0 / 1 to 1.1 / 2, rollback and full
-product migration support are not implemented. PROJ-007 remains in progress;
+product migration support are not implemented. For current PROJ-007 evidence see the requirements matrix.
 OQ-25–27 and ADR-0003 remain open/proposed. A future product profile must define
 compatibility, migration and path interoperability separately.
 
@@ -92,7 +110,7 @@ Current Hillshade result provenance is validated by
 ## Future product schema requirements
 
 These normative requirements retain their original priorities and optionality. This
-section does not formally defer them or claim they are implemented. The current
+section does not formally defer them or claim they are implemented. The historical
 Manifest 1.1 / SQLite 2 and Hillshade provenance specification above remain applicable.
 
 ### Experiment manifest
