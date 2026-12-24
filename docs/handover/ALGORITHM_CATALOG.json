@@ -119,7 +119,60 @@
       "tests": [
         "tests/science/test_slope.py"
       ],
-      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "benchmark": {
+        "sha": "ad6370b4ad26d4a6d15d30fd41c1e6fd038916c3",
+        "scope": "Linux synthetic analytic plane only, GDAL_CACHEMAX=128, 2 CPU quota, 8 GiB cgroup. See ALGORITHM_STATUS.md for reproduction.",
+        "runs": [
+          {
+            "size": 1000,
+            "sec": 0.388,
+            "cpu_sec": 0.388,
+            "rss_KiB": 149988,
+            "sampled_output_bytes": 10344,
+            "output_bytes": 10344,
+            "valid": 995995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "90b5dde478bfd5bd1dce6ab63baf0cc4897defad084f249605694d04700496f4",
+            "output": "ae2ace25924a8cf2b00c3ff1b3d368a44908963e168e9853e0cd9e1d85eb0139"
+          },
+          {
+            "size": 5000,
+            "sec": 6.067,
+            "cpu_sec": 6.043,
+            "rss_KiB": 275824,
+            "sampled_output_bytes": 169547,
+            "output_bytes": 169547,
+            "valid": 24979995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "8a6c342d190af839a3d2bc3b100689fb1f68b12568d1ed29ceed3ccbad9409a4",
+            "output": "3a9362c8273e9c256d425b8d3729b3d97ec43e07410a56c4194f74f454dff3e5"
+          },
+          {
+            "size": 10000,
+            "sec": 24.492,
+            "cpu_sec": 24.361,
+            "rss_KiB": 294952,
+            "sampled_output_bytes": 568055,
+            "output_bytes": 568055,
+            "valid": 99959995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "b6351f24ed4d9c22bc0474e12ed3ea06a0b8b8ec8d44172ce100f6fcafaf381f",
+            "output": "327b90c90caf0227489e60507c9ffd4798e3f9fc87d80e1e3af5081d6b00a708"
+          },
+          {
+            "size": 20000,
+            "sec": 94.439,
+            "cpu_sec": 94.167,
+            "rss_KiB": 292156,
+            "sampled_output_bytes": 2138728,
+            "output_bytes": 2138728,
+            "valid": 399919995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "f5f479e7b94ad293ea264dd2a93685ea81d3f931a501ac92fd0eccdb94c2a0f8",
+            "output": "464980488f624d81f3496afec1c5c0122b1e7c4eeb8c25c6d68267738579a560"
+          }
+        ]
+      },
       "validation": "Engineering fixtures only",
       "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
     },
@@ -285,7 +338,7 @@
         "tests/science/test_masked_canny.py",
         "tests/science/test_tiled_canny.py"
       ],
-      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "benchmark": "Historical synthetic evidence #69. Verify the measured revision and environment before reuse. No regional validation claim.",
       "validation": "Engineering fixtures only",
       "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
     },
@@ -447,7 +500,7 @@
         "tests/science/test_global_hough.py",
         "tests/science/test_detection.py"
       ],
-      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "benchmark": "Historical synthetic evidence #69. Verify the measured revision and environment before reuse. No regional validation claim.",
       "validation": "Engineering fixtures only",
       "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
     },
