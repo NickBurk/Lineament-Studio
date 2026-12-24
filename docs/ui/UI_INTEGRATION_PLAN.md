@@ -7,7 +7,7 @@
 | 01 | G3 | workspace, controller · окно, действия, shortcuts | Оболочка и меню, стабильные селекторы | двойной сигнал | одна команда на нажатие, test_workspace, test_controller | 2–3 |
 | 02 | 01 | workspace, preferences · 4 dock и Settings | Панели, размещение и навигация | потеря выбора/состояния задания | сменить все группы во время задания и восстановить, test_workspace | 3–5 |
 | 03 | 01–02 | workspace, preferences · RU/EN | Токены тем и переводов | обрезка, потеря фокуса | обе локали, клавиатура и 100/150/200% DPI, test_app | 3–5 |
-| 04 | 03, UI-02 решение по справке | workspace, support_example · Shift+F1, схемы | Контекстные карточки | устаревшие числа, внешние ссылки | сверка с каталогом, офлайн frozen, test_workspace | 3–5 |
+| 04 | 03, CCR-UI-02 решение по справке | workspace, support_example · Shift+F1, схемы | Контекстные карточки | устаревшие числа, внешние ссылки | сверка с каталогом, офлайн frozen, test_workspace | 3–5 |
 | 05 | 02–03 | controller, map_canvas · copy/reference, relink, migration | Разместить дерево, свойства, карту | потеря связи, смещение CRS | импорт, отказ от upgrade, reopen, overlay и relink, test_map_canvas и test_relink | 4–7 |
 | 06 | 04–05 | controller, workspace · версии и профили | Условные поля окна и постобработки | скрытая смена единиц | матрица методов, неверные комбинации, отмена, test_detection, test_global_hough | 4–7 |
 | 07 | 06 | controller, support_example · две ветви Ensemble, LSM | Показывать основания доступности | несовместимые результаты | 2/4 компонента, граница cutoff, test_support_map и test_standard_ensemble | 2–4 |

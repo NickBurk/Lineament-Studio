@@ -17,7 +17,8 @@
     "evidence",
     "local",
     "prototype_manifest",
-    "prototype_manifest_ref"
+    "prototype_manifest_ref",
+    "design_crosswalk"
   ],
   "properties": {
     "baseline": {
@@ -25,7 +26,8 @@
       "pattern": "^[0-9a-f]{40}$"
     },
     "design_id_matches": {
-      "const": 0
+      "type": "integer",
+      "minimum": 0
     },
     "version_axes": {
       "type": "object",
@@ -308,6 +310,33 @@
         "desktop",
         "descriptors"
       ]
+    },
+    "design_crosswalk": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "related_actions",
+          "requirements",
+          "trace_origin",
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "COMPATIBLE",
+              "PARTIAL",
+              "UI_ONLY",
+              "MISSING_UI",
+              "MISSING_CORE",
+              "CONFLICT",
+              "CCR_REQUIRED",
+              "OUT_OF_SCOPE"
+            ]
+          }
+        }
+      }
     }
   }
 }

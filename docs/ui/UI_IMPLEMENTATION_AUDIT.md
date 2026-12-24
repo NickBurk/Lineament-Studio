@@ -163,3 +163,22 @@
 | train_review_gradient_boost@1.0.0 |  → classical_model | forest_train |
 
 Hillshade 2.0.1 вынесен в legacy_worker. Граница инвентаризации охватывает Desktop и доступные оттуда вызовы, а также опубликованные в исследованных модулях дескрипторы. Внутренние математические функции, CLI и команды внешнего QGIS не становятся QAction автоматически.
+
+## Сопоставление команд оригинала 0.10.0
+
+125 уникальных ID. В design_crosswalk для каждого указаны область требований, статус и связанные команды. related_actions означает соседний маршрут, не автоматическую замену. 31 запись с непустыми refs, 94 без прямых связей, включая ws.smart. Для них audit_context — предложенная область проверки. 77 пар parameter_id/help_id сверены с карточками. Схемы архива не требуют полной трассировки. Внутренние 116 ключей аудита учитываются отдельно.
+
+| ID макета | Ссылка | Связанные QAction | Статус |
+|---|---|---|---|
+| cmd.detection.window.canny_hough | canny_hough@1.0.0 | run, batch, detection_window | PARTIAL |
+| cmd.detection.global | canny_hough@1.5.0 | run, batch | PARTIAL |
+| cmd.detection.window.log_hough | log_hough@1.0.0 | run, batch, detection_window | PARTIAL |
+| cmd.detection.window.lsd | lsd@1.0.0 | run, batch, detection_window | PARTIAL |
+| cmd.detection.window.edlines | edlines@1.0.0 | run, batch, detection_window | PARTIAL |
+| cmd.ensemble | standard_ensemble_export@1.0.0 | standard_ensemble | PARTIAL |
+| cmd.review.compare | compare_expert_snapshots@1.0.0 | consensus_preview | PARTIAL |
+| cmd.dataset.export | review_dataset_export@1.0.0 | dataset_export | PARTIAL |
+| cmd.report.dem | export_scientific_report@1.0.0 | scientific_report | PARTIAL |
+| cmd.report.pdf | export_scientific_report_pdf@1.0.0 | scientific_report | PARTIAL |
+| cmd.report.accepted | — | — | CCR_REQUIRED |
+| cmd.help.open | — | — | UI_ONLY |

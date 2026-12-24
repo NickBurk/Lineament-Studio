@@ -1,15 +1,15 @@
 {
   "status": "DRAFT",
   "baseline": "ad6370b4ad26d4a6d15d30fd41c1e6fd038916c3",
-  "design_id_matches": 0,
+  "design_id_matches": 10,
   "version_axes": {
     "product": "V1.0 target",
     "core": "0.1.0",
-    "ui_design": "0.10.0 DRAFT / original unavailable",
+    "ui_design": "0.10.0 DRAFT",
     "desktop_ui": null,
-    "design_system": null,
-    "help_library": null,
-    "ui_contract": null
+    "design_system": "0.10.0 DRAFT",
+    "help_library": "0.10.0 DRAFT",
+    "ui_contract": "0.10.0 DRAFT"
   },
   "wire": "1.0",
   "project_formats": {
@@ -23,7 +23,7 @@
     "Observed Desktop values are not generic Core defaults. Omitted descriptor default means no declared default. Object names may be empty.",
     "Profile rows within global.canny inherit sigma, aperture, l2_gradient from canny. Global rho step is in image pixels. No public schema is introduced.",
     "Runtime descriptors are read-only Python declarations. Job source key for Slope is source, not dem. See CCR-UI-02.",
-    "QAction IDs are local audit keys. Binding to design IDs requires original package."
+    "design_crosswalk links are review candidates, not approved bindings. Parameter values from the prototype are illustrative only."
   ],
   "workspaces": [
     {
@@ -4286,7 +4286,7 @@
             "decimals": 13,
             "help": "Metres per elevation unit, 0.000001 to 10000. Default 1 for metres. Use 0.3048 for international feet or 0.3048006096012 for US survey feet. Increasing this factor scales heights, not horizontal distances.",
             "max": 10000,
-            "min": 0.000001,
+            "min": 1e-06,
             "objectName": "",
             "step": 1,
             "value": 1,
@@ -4743,7 +4743,7 @@
             "decimals": 13,
             "help": "Метров на единицу высоты, от 0,000001 до 10000. По умолчанию 1 для метров. Для международных футов введите 0,3048, для геодезических футов США 0,3048006096012. Коэффициент меняет масштаб высот и сохраняет горизонтальные расстояния.",
             "max": 10000,
-            "min": 0.000001,
+            "min": 1e-06,
             "objectName": "",
             "step": 1,
             "value": 1,
@@ -5235,11 +5235,11 @@
         "status": "DRAFT",
         "directory": "ui-design/0.10.0/",
         "expected_archive": "Lineament_UI_0.10.0.zip",
-        "received": false,
-        "sha256": null,
-        "bytes": null,
+        "received": true,
+        "sha256": "685558f01b2a998cc991e991134405739f30c69a5a757a69bfd51eb9c6c6bef4",
+        "bytes": 801878,
         "source_baseline": "3d6847397206bfcc33dbcd7569a17f6a40400545",
-        "registry": null,
+        "registry": "design/contracts/registry.json",
         "approval": null
       },
       {
@@ -5268,5 +5268,3393 @@
       }
     ]
   },
-  "prototype_manifest_ref": "873bb681e36456383c1d289e973b929589ca74ec"
+  "prototype_manifest_ref": "1432da6103c988effc32904e19c9542f7520f271",
+  "design_registry_ids": 125,
+  "design_match_criterion": "exact operation@revision declared in both registries only, not request equivalence",
+  "design_crosswalk": [
+    {
+      "id": "ws.dashboard",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "new",
+        "open"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REL-002",
+        "NFR-DATA-001",
+        "NFR-DATA-002",
+        "NFR-PERF-001",
+        "NFR-PERF-002",
+        "NFR-PERF-003",
+        "NFR-REPRO-001",
+        "NFR-REPRO-002",
+        "NFR-COMP-001",
+        "NFR-COMP-002",
+        "NFR-UX-001",
+        "NFR-UX-002",
+        "NFR-OFF-001",
+        "NFR-SEC-001",
+        "NFR-SEC-002"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.data",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "import"
+      ],
+      "requirements": [
+        "PROJ-001",
+        "PROJ-002",
+        "PROJ-003",
+        "PROJ-004",
+        "PROJ-005",
+        "PROJ-006",
+        "PROJ-007",
+        "PROJ-008",
+        "DATA-001",
+        "DATA-002",
+        "DATA-003",
+        "DATA-004",
+        "DATA-005",
+        "DATA-006",
+        "DATA-007",
+        "DATA-008",
+        "DATA-009"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.check",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [
+        "import"
+      ],
+      "requirements": [
+        "DATA-001",
+        "DATA-002",
+        "DATA-003",
+        "DATA-004",
+        "DATA-005",
+        "DATA-006",
+        "DATA-007",
+        "DATA-008",
+        "DATA-009"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.layers",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "geology_raster",
+        "osm_import"
+      ],
+      "requirements": [
+        "DATA-001",
+        "DATA-002",
+        "DATA-003",
+        "DATA-004",
+        "DATA-005",
+        "DATA-006",
+        "DATA-007",
+        "DATA-008",
+        "DATA-009",
+        "OSM-001"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.relief",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.detect",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "DET-006",
+        "MSC-001"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.compare",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "tuning_preview"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "DET-006"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.ensemble",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "ensemble",
+        "standard_ensemble"
+      ],
+      "requirements": [
+        "ENS-001",
+        "ENS-002",
+        "MSC-001"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.filter",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "POST-001",
+        "POST-002",
+        "POST-003"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.merge",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "POST-001",
+        "POST-002",
+        "POST-003"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.match",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "ensemble",
+        "standard_ensemble"
+      ],
+      "requirements": [
+        "ENS-001",
+        "ENS-002"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.lsm",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "support"
+      ],
+      "requirements": [
+        "LSM-001",
+        "LSM-002"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.overview",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "statistics"
+      ],
+      "requirements": [
+        "STR-001",
+        "STR-002",
+        "STR-003",
+        "STR-004"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.rank",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "custom_rank",
+        "rank_profile_editor"
+      ],
+      "requirements": [
+        "RANK-001",
+        "RANK-002",
+        "RANK-003"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.review",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "review_snapshot"
+      ],
+      "requirements": [
+        "RANK-001",
+        "RANK-002",
+        "RANK-003",
+        "REV-001",
+        "REV-002",
+        "REV-003",
+        "REV-004",
+        "REV-005",
+        "REV-006"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.consensus",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "consensus_preview"
+      ],
+      "requirements": [
+        "REV-001",
+        "REV-002",
+        "REV-003",
+        "REV-004",
+        "REV-005",
+        "REV-006"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.history",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "artifact_catalog"
+      ],
+      "requirements": [
+        "REV-001",
+        "REV-002",
+        "REV-003",
+        "REV-004",
+        "REV-005",
+        "REV-006"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.final",
+      "execution": "prototype",
+      "status": "CCR_REQUIRED",
+      "related_actions": [],
+      "requirements": [
+        "STR-001",
+        "STR-002",
+        "STR-003",
+        "STR-004"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.density",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "density"
+      ],
+      "requirements": [
+        "STR-001",
+        "STR-002",
+        "STR-003",
+        "STR-004"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.nodes",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "nodes"
+      ],
+      "requirements": [
+        "STR-001",
+        "STR-002",
+        "STR-003",
+        "STR-004"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.dataset",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "dataset_export"
+      ],
+      "requirements": [
+        "DS-001",
+        "DS-002",
+        "DS-003"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.ml",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "forest_train"
+      ],
+      "requirements": [
+        "ML-001",
+        "ML-002"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.smart",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "tuning_preview"
+      ],
+      "requirements": [
+        "ENS-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "UI-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "ws.batch",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "batch"
+      ],
+      "requirements": [
+        "BAT-001"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.report",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "scientific_report"
+      ],
+      "requirements": [
+        "EXP-001",
+        "REP-001"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.settings",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "UI-001",
+        "UI-002",
+        "UI-003",
+        "UI-004",
+        "NFR-REL-001",
+        "NFR-REL-002",
+        "NFR-DATA-001",
+        "NFR-DATA-002",
+        "NFR-PERF-001",
+        "NFR-PERF-002",
+        "NFR-PERF-003",
+        "NFR-REPRO-001",
+        "NFR-REPRO-002",
+        "NFR-COMP-001",
+        "NFR-COMP-002",
+        "NFR-UX-001",
+        "NFR-UX-002",
+        "NFR-OFF-001",
+        "NFR-SEC-001",
+        "NFR-SEC-002"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.log",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [],
+      "requirements": [
+        "PROJ-001",
+        "PROJ-002",
+        "PROJ-003",
+        "PROJ-004",
+        "PROJ-005",
+        "PROJ-006",
+        "PROJ-007",
+        "PROJ-008"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.guide",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "UI-001",
+        "UI-002",
+        "UI-003",
+        "UI-004"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.library",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "UI-001",
+        "UI-002",
+        "UI-003",
+        "UI-004"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.extensions",
+      "execution": "prototype",
+      "status": "OUT_OF_SCOPE",
+      "related_actions": [],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "DET-006",
+        "QGIS-001",
+        "GEE-001"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.project",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "new",
+        "open"
+      ],
+      "requirements": [
+        "PROJ-001",
+        "PROJ-002",
+        "PROJ-003",
+        "PROJ-004",
+        "PROJ-005",
+        "PROJ-006",
+        "PROJ-007",
+        "PROJ-008"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "ws.transform",
+      "execution": "prototype",
+      "status": "MISSING_CORE",
+      "related_actions": [],
+      "requirements": [
+        "DATA-001",
+        "DATA-002",
+        "DATA-003",
+        "DATA-004",
+        "DATA-005",
+        "DATA-006",
+        "DATA-007",
+        "DATA-008",
+        "DATA-009"
+      ],
+      "trace_origin": "registry"
+    },
+    {
+      "id": "param.storage",
+      "execution": "local",
+      "prototype_key": "storage",
+      "help_id": "help.storage",
+      "draft": {
+        "units": null,
+        "default": "reference",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "reference": [
+            "Ссылка",
+            "Reference"
+          ],
+          "copy": [
+            "Копия",
+            "Copy"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "import"
+      ],
+      "requirements": [
+        "DATA-001",
+        "DATA-002",
+        "DATA-008",
+        "DATA-009",
+        "NFR-PERF-003",
+        "PROJ-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.check",
+      "execution": "local",
+      "prototype_key": "check",
+      "help_id": "help.check",
+      "draft": {
+        "units": null,
+        "default": "ok",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "ok": [
+            "Пригоден",
+            "Valid"
+          ],
+          "missing": [
+            "Файл потерян",
+            "Missing"
+          ],
+          "changed": [
+            "Изменён",
+            "Changed"
+          ],
+          "unknown": [
+            "Неизвестная CRS",
+            "Unknown CRS"
+          ],
+          "absent": [
+            "Нет CRS",
+            "No CRS"
+          ],
+          "degrees": [
+            "Градусы",
+            "Degrees"
+          ],
+          "mask": [
+            "Пропуски",
+            "NoData"
+          ]
+        }
+      },
+      "status": "UI_ONLY",
+      "related_actions": [
+        "import"
+      ],
+      "requirements": [
+        "DATA-001",
+        "DATA-002",
+        "DATA-008",
+        "DATA-009",
+        "NFR-PERF-003",
+        "PROJ-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.crs",
+      "execution": "local",
+      "prototype_key": "crs",
+      "help_id": "help.crs",
+      "draft": {
+        "units": null,
+        "default": "utm",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "utm": [
+            "EPSG 32637",
+            "EPSG 32637"
+          ],
+          "geo": [
+            "EPSG 4326",
+            "EPSG 4326"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "import"
+      ],
+      "requirements": [
+        "DATA-001",
+        "DATA-002",
+        "DATA-008",
+        "DATA-009",
+        "NFR-PERF-003",
+        "PROJ-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.resample",
+      "execution": "local",
+      "prototype_key": "resample",
+      "help_id": "help.resample",
+      "draft": {
+        "units": null,
+        "default": "linear",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "linear": [
+            "Билинейная",
+            "Bilinear"
+          ],
+          "nearest": [
+            "Ближайший сосед",
+            "Nearest"
+          ]
+        }
+      },
+      "status": "MISSING_CORE",
+      "related_actions": [],
+      "requirements": [
+        "DATA-006"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.type",
+      "execution": "local",
+      "prototype_key": "type",
+      "help_id": "help.type",
+      "draft": {
+        "units": null,
+        "default": "gpkg",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "gpkg": [
+            "GeoPackage",
+            "GeoPackage"
+          ],
+          "shp": [
+            "Shapefile",
+            "Shapefile"
+          ],
+          "tif": [
+            "GeoTIFF",
+            "GeoTIFF"
+          ],
+          "pbf": [
+            "OSM PBF",
+            "OSM PBF"
+          ],
+          "vector": [
+            "OSM vector",
+            "OSM vector"
+          ],
+          "online": [
+            "OSM онлайн",
+            "OSM online"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "geology_raster",
+        "osm_import"
+      ],
+      "requirements": [
+        "DATA-003",
+        "DATA-004",
+        "DATA-005",
+        "DATA-006",
+        "NFR-PERF-003",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "OSM-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.objects",
+      "execution": "local",
+      "prototype_key": "objects",
+      "help_id": "help.objects",
+      "draft": {
+        "units": null,
+        "default": "roads",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "roads": [
+            "Дороги",
+            "Roads"
+          ],
+          "water": [
+            "Реки",
+            "Rivers"
+          ],
+          "building": [
+            "Здания",
+            "Buildings"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "osm_online"
+      ],
+      "requirements": [
+        "NFR-OFF-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "OSM-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.date",
+      "execution": "local",
+      "prototype_key": "date",
+      "help_id": "help.date",
+      "draft": {
+        "units": null,
+        "default": "2026-12-21",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "osm_online"
+      ],
+      "requirements": [
+        "NFR-OFF-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "OSM-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.method",
+      "execution": "local",
+      "prototype_key": "method",
+      "help_id": "help.method",
+      "draft": {
+        "units": null,
+        "default": "hill",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "hill": [
+            "Отмывка Horn",
+            "Horn hillshade"
+          ],
+          "multi": [
+            "Многосторонняя отмывка",
+            "Multidirectional"
+          ],
+          "slope": [
+            "Уклон",
+            "Slope"
+          ],
+          "tpi": [
+            "TPI",
+            "TPI"
+          ],
+          "curve": [
+            "Кривизна",
+            "Curvature"
+          ],
+          "lrm": [
+            "Локальный рельеф",
+            "LRM"
+          ]
+        }
+      },
+      "compare_field": "desktop.field.algorithm",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.sun",
+      "execution": "local",
+      "prototype_key": "sun",
+      "help_id": "help.sun",
+      "draft": {
+        "units": "°",
+        "default": "315",
+        "minimum": 0.0,
+        "maximum": 360.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "compare_field": "desktop.field.azimuth",
+      "status": "CONFLICT",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.alt",
+      "execution": "local",
+      "prototype_key": "alt",
+      "help_id": "help.alt",
+      "draft": {
+        "units": "°",
+        "default": "45",
+        "minimum": 0.0,
+        "maximum": 90.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "compare_field": "desktop.field.altitude",
+      "status": "CONFLICT",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.z",
+      "execution": "local",
+      "prototype_key": "z",
+      "help_id": "help.z",
+      "draft": {
+        "units": "×",
+        "default": "1",
+        "minimum": 0.01,
+        "maximum": 100.0,
+        "step": 0.01,
+        "options": {}
+      },
+      "compare_field": "desktop.field.z_factor",
+      "status": "CONFLICT",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.vertical",
+      "execution": "local",
+      "prototype_key": "vertical",
+      "help_id": "help.vertical",
+      "draft": {
+        "units": "m",
+        "default": "1",
+        "minimum": 1e-06,
+        "maximum": 1000.0,
+        "step": 1e-06,
+        "options": {}
+      },
+      "compare_field": "desktop.field.vertical_factor",
+      "status": "CONFLICT",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.mode",
+      "execution": "local",
+      "prototype_key": "mode",
+      "help_id": "help.mode",
+      "draft": {
+        "units": null,
+        "default": "window",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "window": [
+            "Окно",
+            "Window"
+          ],
+          "guard": [
+            "Окно с маской",
+            "Masked window"
+          ],
+          "global": [
+            "Вся ЦМР",
+            "Full DEM"
+          ]
+        }
+      },
+      "compare_field": "desktop.field.algorithm",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.det",
+      "execution": "local",
+      "prototype_key": "det",
+      "help_id": "help.det",
+      "draft": {
+        "units": null,
+        "default": "canny_hough",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "canny_hough": [
+            "Canny → Hough",
+            "Canny → Hough"
+          ],
+          "log_hough": [
+            "LoG → Hough",
+            "LoG → Hough"
+          ],
+          "lsd": [
+            "LSD",
+            "LSD"
+          ],
+          "edlines": [
+            "EDLines",
+            "EDLines"
+          ]
+        }
+      },
+      "compare_field": "desktop.field.algorithm",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.scale",
+      "execution": "local",
+      "prototype_key": "scale",
+      "help_id": "help.scale",
+      "draft": {
+        "units": null,
+        "default": "1",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "1": [
+            "1×",
+            "1×"
+          ],
+          "2": [
+            "2×",
+            "2×"
+          ],
+          "4": [
+            "4×",
+            "4×"
+          ]
+        }
+      },
+      "compare_field": "desktop.field.scale_factor",
+      "status": "CONFLICT",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.col",
+      "execution": "local",
+      "prototype_key": "col",
+      "help_id": "help.col",
+      "draft": {
+        "units": "px",
+        "default": "0",
+        "minimum": 0.0,
+        "maximum": 1279.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.row",
+      "execution": "local",
+      "prototype_key": "row",
+      "help_id": "help.row",
+      "draft": {
+        "units": "px",
+        "default": "0",
+        "minimum": 0.0,
+        "maximum": 959.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.width",
+      "execution": "local",
+      "prototype_key": "width",
+      "help_id": "help.width",
+      "draft": {
+        "units": "px",
+        "default": "320",
+        "minimum": 1.0,
+        "maximum": 1280.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.height",
+      "execution": "local",
+      "prototype_key": "height",
+      "help_id": "help.height",
+      "draft": {
+        "units": "px",
+        "default": "240",
+        "minimum": 1.0,
+        "maximum": 960.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.low",
+      "execution": "local",
+      "prototype_key": "low",
+      "help_id": "help.low",
+      "draft": {
+        "units": "∇",
+        "default": "20",
+        "minimum": 0.0,
+        "maximum": 255.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.high",
+      "execution": "local",
+      "prototype_key": "high",
+      "help_id": "help.high",
+      "draft": {
+        "units": "∇",
+        "default": "60",
+        "minimum": 0.0,
+        "maximum": 255.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.globalHigh",
+      "execution": "local",
+      "prototype_key": "globalHigh",
+      "help_id": "help.globalHigh",
+      "draft": {
+        "units": "∇",
+        "default": "80",
+        "minimum": 0.0,
+        "maximum": 255.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.thresholds",
+      "execution": "local",
+      "prototype_key": "thresholds",
+      "help_id": "help.thresholds",
+      "draft": {
+        "units": null,
+        "default": "fixed",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "fixed": [
+            "Фиксированные",
+            "Fixed"
+          ],
+          "percentile": [
+            "Процентили",
+            "Percentiles"
+          ]
+        }
+      },
+      "compare_field": "desktop.field.global_percentile",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.sigma",
+      "execution": "local",
+      "prototype_key": "sigma",
+      "help_id": "help.sigma",
+      "draft": {
+        "units": "px",
+        "default": "1",
+        "minimum": 0.1,
+        "maximum": 10.0,
+        "step": 0.1,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.logSigma",
+      "execution": "local",
+      "prototype_key": "logSigma",
+      "help_id": "help.logSigma",
+      "draft": {
+        "units": "px",
+        "default": "1.2",
+        "minimum": 0.1,
+        "maximum": 10.0,
+        "step": 0.1,
+        "options": {}
+      },
+      "status": "CONFLICT",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.logThreshold",
+      "execution": "local",
+      "prototype_key": "logThreshold",
+      "help_id": "help.logThreshold",
+      "draft": {
+        "units": "Δ",
+        "default": "0.02",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "step": 0.01,
+        "options": {}
+      },
+      "status": "CONFLICT",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.votes",
+      "execution": "local",
+      "prototype_key": "votes",
+      "help_id": "help.votes",
+      "draft": {
+        "units": "N",
+        "default": "20",
+        "minimum": 1.0,
+        "maximum": 1000000.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "compare_field": "desktop.field.global_min_votes",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.pixels",
+      "execution": "local",
+      "prototype_key": "pixels",
+      "help_id": "help.pixels",
+      "draft": {
+        "units": "px",
+        "default": "20",
+        "minimum": 1.0,
+        "maximum": 100000.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.hough.window.min_length_m",
+      "execution": "local",
+      "prototype_key": "metric",
+      "help_id": "help.hough.window.min_length_m",
+      "draft": {
+        "units": "m",
+        "default": "0",
+        "minimum": 0.0,
+        "maximum": 1000000000.0,
+        "step": 0.001,
+        "options": {}
+      },
+      "compare_field": "desktop.field.hough_length",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.hough.global.min_length_m",
+      "execution": "local",
+      "prototype_key": "globalMetric",
+      "help_id": "help.hough.global.min_length_m",
+      "draft": {
+        "units": "m",
+        "default": "0",
+        "minimum": 0.0,
+        "maximum": 1000000000.0,
+        "step": 0.001,
+        "options": {}
+      },
+      "compare_field": "desktop.field.hough_length",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.len",
+      "execution": "local",
+      "prototype_key": "len",
+      "help_id": "help.len",
+      "draft": {
+        "units": "m",
+        "default": "0",
+        "minimum": 0.0,
+        "maximum": 1000000000.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.from",
+      "execution": "local",
+      "prototype_key": "from",
+      "help_id": "help.from",
+      "draft": {
+        "units": "°",
+        "default": "0",
+        "minimum": 0.0,
+        "maximum": 180.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.to",
+      "execution": "local",
+      "prototype_key": "to",
+      "help_id": "help.to",
+      "draft": {
+        "units": "°",
+        "default": "180",
+        "minimum": 0.0,
+        "maximum": 180.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.gap",
+      "execution": "local",
+      "prototype_key": "gap",
+      "help_id": "help.gap",
+      "draft": {
+        "units": "m",
+        "default": "0.2",
+        "minimum": 0.0,
+        "maximum": 500.0,
+        "step": 0.1,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.angle",
+      "execution": "local",
+      "prototype_key": "angle",
+      "help_id": "help.angle",
+      "draft": {
+        "units": "°",
+        "default": "8",
+        "minimum": 0.0,
+        "maximum": 90.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "CONFLICT",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.offset",
+      "execution": "local",
+      "prototype_key": "offset",
+      "help_id": "help.offset",
+      "draft": {
+        "units": "m",
+        "default": "0.1",
+        "minimum": 0.0,
+        "maximum": 100.0,
+        "step": 0.01,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.dup",
+      "execution": "local",
+      "prototype_key": "dup",
+      "help_id": "help.dup",
+      "draft": {
+        "units": "m",
+        "default": "0.15",
+        "minimum": 0.0,
+        "maximum": 100.0,
+        "step": 0.01,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.radius",
+      "execution": "local",
+      "prototype_key": "radius",
+      "help_id": "help.radius",
+      "draft": {
+        "units": "m",
+        "default": "90",
+        "minimum": 1.0,
+        "maximum": 5000.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "ensemble",
+        "standard_ensemble"
+      ],
+      "requirements": [
+        "ENS-001",
+        "ENS-002",
+        "MSC-001",
+        "NFR-PERF-003",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.overlap",
+      "execution": "local",
+      "prototype_key": "overlap",
+      "help_id": "help.overlap",
+      "draft": {
+        "units": "%",
+        "default": "50",
+        "minimum": 0.0,
+        "maximum": 100.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "ensemble",
+        "standard_ensemble"
+      ],
+      "requirements": [
+        "ENS-001",
+        "ENS-002",
+        "MSC-001",
+        "NFR-PERF-003",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.support",
+      "execution": "local",
+      "prototype_key": "support",
+      "help_id": "help.support",
+      "draft": {
+        "units": "m",
+        "default": "100",
+        "minimum": 1.0,
+        "maximum": 10000.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "compare_field": "desktop.field.support_sigma",
+      "status": "PARTIAL",
+      "related_actions": [
+        "support"
+      ],
+      "requirements": [
+        "LSM-001",
+        "LSM-002",
+        "NFR-PERF-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.cut",
+      "execution": "local",
+      "prototype_key": "cut",
+      "help_id": "help.cut",
+      "draft": {
+        "units": "σ",
+        "default": "3",
+        "minimum": 1.0,
+        "maximum": 10.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "compare_field": "desktop.field.support_cutoff",
+      "status": "CONFLICT",
+      "related_actions": [
+        "support"
+      ],
+      "requirements": [
+        "LSM-001",
+        "LSM-002",
+        "NFR-PERF-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.rose",
+      "execution": "local",
+      "prototype_key": "rose",
+      "help_id": "help.rose",
+      "draft": {
+        "units": null,
+        "default": "15",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "15": [
+            "15°",
+            "15°"
+          ],
+          "10": [
+            "10°",
+            "10°"
+          ],
+          "30": [
+            "30°",
+            "30°"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "statistics"
+      ],
+      "requirements": [
+        "NFR-PERF-003",
+        "RANK-001",
+        "STR-001",
+        "STR-002"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.weight",
+      "execution": "local",
+      "prototype_key": "weight",
+      "help_id": "help.weight",
+      "draft": {
+        "units": null,
+        "default": "count",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "count": [
+            "По числу",
+            "Count"
+          ],
+          "length": [
+            "По длине",
+            "Length"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "statistics"
+      ],
+      "requirements": [
+        "NFR-PERF-003",
+        "RANK-001",
+        "STR-001",
+        "STR-002"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.density",
+      "execution": "local",
+      "prototype_key": "density",
+      "help_id": "help.density",
+      "draft": {
+        "units": "m",
+        "default": "500",
+        "minimum": 10.0,
+        "maximum": 5000.0,
+        "step": 10.0,
+        "options": {}
+      },
+      "compare_field": "desktop.field.density_radius",
+      "status": "PARTIAL",
+      "related_actions": [
+        "density"
+      ],
+      "requirements": [
+        "NFR-PERF-003",
+        "STR-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.units",
+      "execution": "local",
+      "prototype_key": "units",
+      "help_id": "help.units",
+      "draft": {
+        "units": null,
+        "default": "length",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "length": [
+            "км на км²",
+            "km per km²"
+          ],
+          "count": [
+            "шт. на км²",
+            "count per km²"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "density"
+      ],
+      "requirements": [
+        "NFR-PERF-003",
+        "STR-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.profile",
+      "execution": "local",
+      "prototype_key": "profile",
+      "help_id": "help.profile",
+      "draft": {
+        "units": null,
+        "default": "G-demo",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "custom_rank",
+        "rank_profile_editor"
+      ],
+      "requirements": [
+        "NFR-PERF-003",
+        "RANK-002"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.wl",
+      "execution": "local",
+      "prototype_key": "wl",
+      "help_id": "help.wl",
+      "draft": {
+        "units": "%",
+        "default": "60",
+        "minimum": 0.0,
+        "maximum": 100.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "custom_rank",
+        "rank_profile_editor"
+      ],
+      "requirements": [
+        "NFR-PERF-003",
+        "RANK-002"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.order",
+      "execution": "local",
+      "prototype_key": "order",
+      "help_id": "help.order",
+      "draft": {
+        "units": null,
+        "default": "none",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "none": [
+            "Не определён",
+            "Unknown"
+          ],
+          "I": [
+            "I",
+            "I"
+          ],
+          "II": [
+            "II",
+            "II"
+          ],
+          "III": [
+            "III",
+            "III"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "review_snapshot"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "RANK-003",
+        "REV-001",
+        "REV-002",
+        "REV-003",
+        "REV-006"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.alttext",
+      "execution": "local",
+      "prototype_key": "alttext",
+      "help_id": "help.alttext",
+      "draft": {
+        "units": null,
+        "default": "",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "review_snapshot"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "RANK-003",
+        "REV-001",
+        "REV-002",
+        "REV-003",
+        "REV-006"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.limits",
+      "execution": "local",
+      "prototype_key": "limits",
+      "help_id": "help.limits",
+      "draft": {
+        "units": null,
+        "default": "",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "review_snapshot"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "RANK-003",
+        "REV-001",
+        "REV-002",
+        "REV-003",
+        "REV-006"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.rule",
+      "execution": "local",
+      "prototype_key": "rule",
+      "help_id": "help.rule",
+      "draft": {
+        "units": null,
+        "default": "same",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "same": [
+            "Все совпадения",
+            "Matching labels"
+          ],
+          "both": [
+            "Оба приняли",
+            "Both accepted"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "consensus_preview"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "REV-004",
+        "REV-005"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.chip",
+      "execution": "local",
+      "prototype_key": "chip",
+      "help_id": "help.chip",
+      "draft": {
+        "units": "px",
+        "default": "256",
+        "minimum": 16.0,
+        "maximum": 1024.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "dataset_export"
+      ],
+      "requirements": [
+        "DS-001",
+        "DS-002",
+        "DS-003",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.stride",
+      "execution": "local",
+      "prototype_key": "stride",
+      "help_id": "help.stride",
+      "draft": {
+        "units": "px",
+        "default": "128",
+        "minimum": 1.0,
+        "maximum": 1024.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "dataset_export"
+      ],
+      "requirements": [
+        "DS-001",
+        "DS-002",
+        "DS-003",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.buffer",
+      "execution": "local",
+      "prototype_key": "buffer",
+      "help_id": "help.buffer",
+      "draft": {
+        "units": "px",
+        "default": "16",
+        "minimum": 0.0,
+        "maximum": 500.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "dataset_export"
+      ],
+      "requirements": [
+        "DS-001",
+        "DS-002",
+        "DS-003",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.split",
+      "execution": "local",
+      "prototype_key": "split",
+      "help_id": "help.split",
+      "draft": {
+        "units": null,
+        "default": "70",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "70": [
+            "70 · 15 · 15",
+            "70 · 15 · 15"
+          ],
+          "80": [
+            "80 · 10 · 10",
+            "80 · 10 · 10"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "dataset_export"
+      ],
+      "requirements": [
+        "DS-001",
+        "DS-002",
+        "DS-003",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.model",
+      "execution": "local",
+      "prototype_key": "model",
+      "help_id": "help.model",
+      "draft": {
+        "units": null,
+        "default": "rf",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "rf": [
+            "Random Forest",
+            "Random Forest"
+          ],
+          "et": [
+            "Extra Trees",
+            "Extra Trees"
+          ],
+          "gb": [
+            "Gradient Boosting",
+            "Gradient Boosting"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "forest_train"
+      ],
+      "requirements": [
+        "ML-001",
+        "ML-002",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.goal",
+      "execution": "local",
+      "prototype_key": "goal",
+      "help_id": "help.goal",
+      "draft": {
+        "units": null,
+        "default": "general",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "general": [
+            "Региональный обзор",
+            "Regional overview"
+          ],
+          "fine": [
+            "Мелкие формы",
+            "Small features"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "tuning_preview"
+      ],
+      "requirements": [
+        "ENS-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "UI-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.failure",
+      "execution": "local",
+      "prototype_key": "failure",
+      "help_id": "help.failure",
+      "draft": {
+        "units": null,
+        "default": "ok",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "ok": [
+            "Успех",
+            "Success"
+          ],
+          "error": [
+            "Ошибка Worker",
+            "Worker error"
+          ]
+        }
+      },
+      "status": "UI_ONLY",
+      "related_actions": [
+        "batch"
+      ],
+      "requirements": [
+        "BAT-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.tile",
+      "execution": "local",
+      "prototype_key": "tile",
+      "help_id": "help.tile",
+      "draft": {
+        "units": "px",
+        "default": "1024",
+        "minimum": 128.0,
+        "maximum": 4096.0,
+        "step": 128.0,
+        "options": {}
+      },
+      "compare_field": "desktop.field.tile",
+      "status": "CONFLICT",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.ram",
+      "execution": "local",
+      "prototype_key": "ram",
+      "help_id": "help.ram",
+      "draft": {
+        "units": "GiB",
+        "default": "6",
+        "minimum": 1.0,
+        "maximum": 16.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "UI-002"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.path",
+      "execution": "local",
+      "prototype_key": "path",
+      "help_id": "help.path",
+      "draft": {
+        "units": null,
+        "default": "%TEMP%",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {}
+      },
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "UI-002"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.expert",
+      "execution": "local",
+      "prototype_key": "expert",
+      "help_id": "help.expert",
+      "draft": {
+        "units": null,
+        "default": "",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "review_snapshot"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "RANK-003",
+        "REV-001",
+        "REV-002",
+        "REV-003",
+        "REV-006"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.sourceSet",
+      "execution": "local",
+      "prototype_key": "sourceSet",
+      "help_id": "help.sourceSet",
+      "draft": {
+        "units": null,
+        "default": "",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "scientific_report"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "REP-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.other",
+      "execution": "local",
+      "prototype_key": "other",
+      "help_id": "help.other",
+      "draft": {
+        "units": null,
+        "default": "",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "consensus_preview"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "REV-004",
+        "REV-005"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.opacity",
+      "execution": "local",
+      "prototype_key": "opacity",
+      "help_id": "help.opacity",
+      "draft": {
+        "units": "%",
+        "default": "100",
+        "minimum": 0.0,
+        "maximum": 100.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "compare_field": "desktop.field.opacity",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "UI-002"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.layoutName",
+      "execution": "local",
+      "prototype_key": "layoutName",
+      "help_id": "help.layoutName",
+      "draft": {
+        "units": null,
+        "default": "",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {}
+      },
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "UI-002"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.projectName",
+      "execution": "local",
+      "prototype_key": "projectName",
+      "help_id": "help.projectName",
+      "draft": {
+        "units": null,
+        "default": "",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "new",
+        "open"
+      ],
+      "requirements": [
+        "NFR-PERF-003",
+        "PROJ-001",
+        "PROJ-002",
+        "PROJ-006"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.setName",
+      "execution": "local",
+      "prototype_key": "setName",
+      "help_id": "help.setName",
+      "draft": {
+        "units": null,
+        "default": "",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "review_snapshot"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "RANK-003",
+        "REV-001",
+        "REV-002",
+        "REV-003",
+        "REV-006"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.radiusTPI",
+      "execution": "local",
+      "prototype_key": "radiusTPI",
+      "help_id": "help.radiusTPI",
+      "draft": {
+        "units": "px",
+        "default": "14",
+        "minimum": 1.0,
+        "maximum": 100.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "compare_field": "desktop.field.tpi_radius",
+      "status": "CONFLICT",
+      "related_actions": [
+        "run"
+      ],
+      "requirements": [
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.direction",
+      "execution": "local",
+      "prototype_key": "direction",
+      "help_id": "help.direction",
+      "draft": {
+        "units": "%",
+        "default": "25",
+        "minimum": 0.0,
+        "maximum": 100.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "support"
+      ],
+      "requirements": [
+        "LSM-001",
+        "LSM-002",
+        "NFR-PERF-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.agreement",
+      "execution": "local",
+      "prototype_key": "agreement",
+      "help_id": "help.agreement",
+      "draft": {
+        "units": "%",
+        "default": "25",
+        "minimum": 0.0,
+        "maximum": 100.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "support"
+      ],
+      "requirements": [
+        "LSM-001",
+        "LSM-002",
+        "NFR-PERF-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.persist",
+      "execution": "local",
+      "prototype_key": "persist",
+      "help_id": "help.persist",
+      "draft": {
+        "units": "%",
+        "default": "25",
+        "minimum": 0.0,
+        "maximum": 100.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "support"
+      ],
+      "requirements": [
+        "LSM-001",
+        "LSM-002",
+        "NFR-PERF-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.morph",
+      "execution": "local",
+      "prototype_key": "morph",
+      "help_id": "help.morph",
+      "draft": {
+        "units": "%",
+        "default": "25",
+        "minimum": 0.0,
+        "maximum": 100.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "support"
+      ],
+      "requirements": [
+        "LSM-001",
+        "LSM-002",
+        "NFR-PERF-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.minClass",
+      "execution": "local",
+      "prototype_key": "minClass",
+      "help_id": "help.minClass",
+      "draft": {
+        "units": "m",
+        "default": "800",
+        "minimum": 0.0,
+        "maximum": 100000.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "custom_rank",
+        "rank_profile_editor"
+      ],
+      "requirements": [
+        "NFR-PERF-003",
+        "RANK-002"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.maxClass",
+      "execution": "local",
+      "prototype_key": "maxClass",
+      "help_id": "help.maxClass",
+      "draft": {
+        "units": "m",
+        "default": "1400",
+        "minimum": 0.0,
+        "maximum": 100000.0,
+        "step": 1.0,
+        "options": {}
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "custom_rank",
+        "rank_profile_editor"
+      ],
+      "requirements": [
+        "NFR-PERF-003",
+        "RANK-002"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.methodA",
+      "execution": "local",
+      "prototype_key": "methodA",
+      "help_id": "help.methodA",
+      "draft": {
+        "units": null,
+        "default": "canny_hough",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "canny_hough": [
+            "Canny → Hough",
+            "Canny → Hough"
+          ],
+          "log_hough": [
+            "LoG → Hough",
+            "LoG → Hough"
+          ],
+          "lsd": [
+            "LSD",
+            "LSD"
+          ],
+          "edlines": [
+            "EDLines",
+            "EDLines"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "tuning_preview"
+      ],
+      "requirements": [
+        "ENS-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "UI-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.methodB",
+      "execution": "local",
+      "prototype_key": "methodB",
+      "help_id": "help.methodB",
+      "draft": {
+        "units": null,
+        "default": "lsd",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "lsd": [
+            "LSD",
+            "LSD"
+          ],
+          "canny_hough": [
+            "Canny → Hough",
+            "Canny → Hough"
+          ],
+          "log_hough": [
+            "LoG → Hough",
+            "LoG → Hough"
+          ],
+          "edlines": [
+            "EDLines",
+            "EDLines"
+          ]
+        }
+      },
+      "status": "PARTIAL",
+      "related_actions": [
+        "tuning_preview"
+      ],
+      "requirements": [
+        "ENS-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "UI-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.detection.window.canny_hough",
+      "execution": "reference_only",
+      "operation": "canny_hough@1.0.0",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run",
+        "batch",
+        "detection_window"
+      ],
+      "requirements": [
+        "BAT-001",
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.detection.global",
+      "execution": "reference_only",
+      "operation": "canny_hough@1.5.0",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run",
+        "batch"
+      ],
+      "requirements": [
+        "BAT-001",
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.detection.window.log_hough",
+      "execution": "reference_only",
+      "operation": "log_hough@1.0.0",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run",
+        "batch",
+        "detection_window"
+      ],
+      "requirements": [
+        "BAT-001",
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.detection.window.lsd",
+      "execution": "reference_only",
+      "operation": "lsd@1.0.0",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run",
+        "batch",
+        "detection_window"
+      ],
+      "requirements": [
+        "BAT-001",
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.detection.window.edlines",
+      "execution": "reference_only",
+      "operation": "edlines@1.0.0",
+      "status": "PARTIAL",
+      "related_actions": [
+        "run",
+        "batch",
+        "detection_window"
+      ],
+      "requirements": [
+        "BAT-001",
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "PRE-001",
+        "PRE-002",
+        "PRE-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.ensemble",
+      "execution": "reference_only",
+      "operation": "standard_ensemble_export@1.0.0",
+      "status": "PARTIAL",
+      "related_actions": [
+        "standard_ensemble"
+      ],
+      "requirements": [
+        "ENS-001",
+        "ENS-002",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.review.compare",
+      "execution": "reference_only",
+      "operation": "compare_expert_snapshots@1.0.0",
+      "status": "PARTIAL",
+      "related_actions": [
+        "consensus_preview"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "REV-004",
+        "REV-005"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.dataset.export",
+      "execution": "reference_only",
+      "operation": "review_dataset_export@1.0.0",
+      "status": "PARTIAL",
+      "related_actions": [
+        "dataset_export"
+      ],
+      "requirements": [
+        "DS-001",
+        "DS-002",
+        "DS-003",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.report.dem",
+      "execution": "reference_only",
+      "operation": "export_scientific_report@1.0.0",
+      "status": "PARTIAL",
+      "related_actions": [
+        "scientific_report"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "REP-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.report.pdf",
+      "execution": "reference_only",
+      "operation": "export_scientific_report_pdf@1.0.0",
+      "status": "PARTIAL",
+      "related_actions": [
+        "scientific_report"
+      ],
+      "requirements": [
+        "NFR-REL-001",
+        "NFR-REPRO-001",
+        "REP-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.report.accepted",
+      "execution": "blocked_CCR",
+      "status": "CCR_REQUIRED",
+      "related_actions": [],
+      "requirements": [
+        "STR-001",
+        "REP-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "win.main",
+      "execution": "local",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "UI-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "panel.assistant",
+      "execution": "local",
+      "status": "PARTIAL",
+      "related_actions": [],
+      "requirements": [
+        "UI-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "panel.parameters",
+      "execution": "local",
+      "status": "PARTIAL",
+      "related_actions": [],
+      "requirements": [
+        "UI-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "panel.navigation",
+      "execution": "local",
+      "status": "PARTIAL",
+      "related_actions": [],
+      "requirements": [
+        "UI-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.help.open",
+      "execution": "local",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "UI-003"
+      ],
+      "trace_origin": "audit_context"
+    }
+  ]
 }

@@ -114,7 +114,59 @@ jobs:
               with zipfile.ZipFile(z) as archive:
                   assert sum(i.file_size for i in archive.infolist()) < 512 * 1024**2
                   assert archive.testzip() is None
-              raise ValueError("Original received: require actual registry schema, links and two isolated HTML builds before acceptance")
+              assert ver=="0.10.0" and v["sha256"]=="685558f01b2a998cc991e991134405739f30c69a5a757a69bfd51eb9c6c6bef4"
+              with zipfile.ZipFile(z) as archive:
+                  names=archive.namelist()
+                  assert len(names)==len(set(n.casefold() for n in names))
+                  raw={n.removeprefix('design/'):archive.read(n) for n in names}
+              meta=json.loads(raw['design-manifest.json'])
+              assert set(meta['sha256'])==set(raw)-{'design-manifest.json'}
+              for n,h in meta['sha256'].items():
+                  assert hashlib.sha256(raw[n]).hexdigest()==h,n
+              assert meta['status']==v['status']=='DRAFT' and meta['source_ref']==v['source_baseline']
+              for k in ('ui_design','help_library','design_system','ui_contract'):
+                  assert meta['versions'][k]==ver and c['version_axes'][k]==ver+' DRAFT'
+              def validated(folder,name):
+                  schema=json.loads(raw[folder+'/schema.json'])
+                  Draft202012Validator.check_schema(schema)
+                  data=json.loads(raw[folder+'/'+name+'.json'])
+                  Draft202012Validator(schema).validate(data)
+                  return data
+              lib=validated('help','library')
+              reg=validated('contracts','registry')
+              assert reg['version']==lib['library_version']==ver
+              assert reg['ref']==meta['source_ref'] and meta['versions']['worker_protocol']==reg['worker_protocol']==c['wire']
+              items={x['id']:x for x in reg['items']}
+              rows={x['id']:x for x in c['design_crosswalk']}
+              assert len(items)==len(reg['items'])==len(rows)==len(c['design_crosswalk'])==c['design_registry_ids']
+              assert items.keys()==rows.keys()
+              matches=0
+              for i,r in rows.items():
+                  x=items[i]
+                  assert set(r['related_actions'])<=actions and r['requirements']
+                  assert all('| '+k+' |' in trace for k in r['requirements']),i
+                  if x.get('refs'):
+                      assert r['requirements']==x['refs']
+                  if x.get('operation'):
+                      op=x['operation']+'@'+x['revision']
+                      assert op==r['operation'] and op in live['descriptors']
+                      assert r['related_actions']==[a['action'] for a in c['actions'] if op in a['operations']]
+                      matches+=1
+                  if i.startswith('ws.'):
+                      assert x['label']==lib['pages'][i[3:]] and all(x['label'])
+              assert matches==c['design_id_matches']
+              cards=lib['cards']
+              assert len(cards)==len({t['help_id'] for t in cards.values()})==sum(i.startswith('param.') for i in rows)
+              for k,t in cards.items():
+                  i=t['parameter_id']
+                  assert rows[i]['prototype_key']==k and t['help_id']==items[i]['help_id']==rows[i]['help_id']
+                  assert all(t[lang]['title'] and t[lang]['purpose'] for lang in ('ru','en'))
+                  assert all(t[key]==val for key,val in rows[i]['draft'].items())
+                  assert rows[i].get('compare_field') in ids|{None}
+              # Reconstruct the document independently, never execute uploaded code.
+              html=raw['prototype/index.tpl'].decode().replace('@@JSON@@',json.dumps(lib,ensure_ascii=False)).replace('@@CODE@@',raw['prototype/app.js'].decode())
+              assert html.encode()==raw['prototype/Lineament_Studio_UI_0.10.0.html']
+              print(len(items),'draft IDs,',matches,'exact operation references, HTML verified')
           assert m == c["prototype_manifest"], "Intake/version change requires reviewed SHA and approval evidence"
           assert not any(v["status"]=="FROZEN" for v in m["versions"]), "Require Owner tag and immutable digest lock"
           PY
