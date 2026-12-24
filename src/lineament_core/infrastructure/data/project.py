@@ -554,11 +554,18 @@ class Project:
             db.execute("DELETE FROM pending")
             self.checkpoint("catalog_transaction")
         self.checkpoint("catalog_committed")
-        self._cleanup(operation)
+        if item.get("file"):
+            try:
+                self._cleanup(operation)
+            except PermissionError:
+                # The receipt is durable. A locked cache link must not invite a retry.
+                logging.getLogger(__name__).warning(
+                    "Committed publication staging cleanup failed"
+                )
 
     def _cleanup(self, operation):
-        for suffix in ("stage", "manifest"):
-            internal(self.root, f"cache/{operation}.{suffix}").unlink(missing_ok=True)
+        # The temporary manifest is consumed by replace during recovery.
+        internal(self.root, f"cache/{operation}.stage").unlink(missing_ok=True)
 
     def _publish(
         self,
@@ -581,6 +588,12 @@ class Project:
         decode(after, self.root)
         operation = str(uuid4())
         stage = internal(self.root, f"cache/{operation}.stage")
+        if (
+            stage.exists()
+            or internal(self.root, f"cache/{operation}.manifest").exists()
+        ):
+            raise FileExistsError("Publication cache entry already exists")
+        owns_stage = False
         item = {"result": result, "relink": relink}
         if catalog_artifact is not None:
             item["catalog_artifact"] = catalog_artifact
@@ -590,6 +603,7 @@ class Project:
                 if source.stat().st_size > shutil.disk_usage(self.root).free:
                     raise OSError("Insufficient disk space for staged copy")
                 with source.open("rb") as inp, stage.open("xb") as out:
+                    owns_stage = True
                     copy_stream(inp, out, cancelled)
                     out.flush()
                     os.fsync(out.fileno())
@@ -644,7 +658,7 @@ class Project:
                     logging.getLogger(__name__).warning(
                         "Prepared transaction outcome unknown; staging retained"
                     )
-            if intent_state in ("NOT_STARTED", "ROLLED_BACK"):
+            if owns_stage and intent_state in ("NOT_STARTED", "ROLLED_BACK"):
                 try:
                     self._cleanup(operation)
                 except Exception:
