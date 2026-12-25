@@ -1,0 +1,101 @@
+name: Verify downloaded development payload for 443d5a0
+on:
+  push:
+    branches: ['qa/installed-101-443d5a0']
+    paths: ['.github/workflows/installed-101.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      UV_PYTHON: '3.11.18'
+      UV_MANAGED_PYTHON: 'true'
+      PYTHONUTF8: '1'
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ee68297b3974ad8e01af1d946f7281b04c98a533
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Verify the two original archives and the installed build identity
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib, json, os, shutil, subprocess, zipfile
+          from pathlib import Path
+          def digest(path):
+              with path.open("rb") as stream:
+                  return hashlib.file_digest(stream, "sha256").hexdigest()
+          root = Path(os.environ["RUNNER_TEMP"]) / "Тест поставки"
+          root.mkdir()
+          sha = "443d5a0705a6714ed6f6836305060e6b7bc2bd57"
+          assert not os.environ.get("PYTHONOPTIMIZE")
+          for ident, expected, name, target in [
+              (17795896305, "f8c9cf633b156ad0f0f60c4d9a9293e48c6ef988868fb3941242dd80a2ea1bb7", "LineamentStudio-Windows-x64-development-443d5a0705a6.zip", "portable.zip"),
+              (17795172891, "7fb79c9b6bc1e63f627ba69f82c0c75e8a57b8f643393eaac03e01f43051fef3", "LineamentStudio-Windows-x64-Setup-development.exe","setup.exe")
+          ]:
+              package = root / str(ident)
+              with package.open("xb") as stream:
+                  subprocess.run(["gh","api",f"/repos/NickBurk/Lineament-Studio/actions/artifacts/{ident}/zip"],stdout=stream,check=True)
+              assert digest(package) == expected
+              with zipfile.ZipFile(package) as z:
+                  assert len(z.namelist()) == len(set(z.namelist()))
+                  expected_files = {name, name+".sha256"}
+                  if target == "setup.exe":
+                      expected_files.add("installer-evidence.json")
+                      evidence = json.loads(z.read("installer-evidence.json"))
+                  assert set(z.namelist()) == expected_files
+                  check, filename = z.read(name+".sha256").decode("ascii").split()
+                  with z.open(name) as src, (root / target).open("xb") as dst:
+                      shutil.copyfileobj(src,dst)
+                  assert filename == name and digest(root / target) == check.lower()
+                  print(name, check)
+          assert evidence["commit"] == sha and evidence["installer_sha256"] == digest(root/"setup.exe")
+          with zipfile.ZipFile(root/"portable.zip") as z:
+              names = z.namelist()
+              assert len(names)==len({n.casefold() for n in names})
+              assert all(n.startswith("LineamentStudio/") and not set(["..",".",""]).intersection(n.split("/")) and ":" not in n and chr(92) not in n for n in names)
+              build = json.loads(z.read("LineamentStudio/BUILD.json"))
+              assert build["commit"]==sha and build["profile"]=="development" and build["uv_lock_sha256"]==digest(Path("uv.lock"))
+              assert json.loads(z.read("LineamentStudio/SBOM.cdx.json"))["bomFormat"]=="CycloneDX"
+              z.extractall(root)
+      - name: Install outside checkout, compare all files and test the installed Qt and Worker
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install uv==0.13.9
+          uv python install $env:UV_PYTHON
+          uv sync --locked --group desktop
+          $python = (Resolve-Path .venv/Scripts/python.exe).Path
+          $root = Join-Path $env:RUNNER_TEMP 'Тест поставки'
+          $portable = Join-Path $root 'LineamentStudio'
+          $target = Join-Path $root 'Установленная программа'
+          $work = Join-Path $root 'Геология'
+          $setup = Start-Process -FilePath "$root/setup.exe" -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/MERGETASKS="!desktopicon"',"/DIR=""$target""") -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw 'Install failed' }
+          & $python -I scripts/check_installed_payload.py $portable $target
+          $hello = & "$portable/LineamentStudio.exe" --worker --probe | ConvertFrom-Json
+          if ($hello.supported_versions -notcontains '1.0') { throw 'Portable probe failed' }
+          & $python scripts/smoke_windows_bundle.py "$target/LineamentStudio.exe" $work
+          function Get-UserInventory {
+            Get-ChildItem -LiteralPath $work -Recurse -File | Sort-Object FullName | ForEach-Object {
+              "$($_.FullName) $((Get-FileHash -LiteralPath $_.FullName).Hash)"
+            }
+          }
+          $before = @(Get-UserInventory)
+          if (!$before.Count -or !(Test-Path "$work/проект/project.lspx")) { throw 'Missing real user project' }
+          $remove = @(Get-ChildItem -LiteralPath $target -Filter 'unins*.exe')
+          if ($remove.Count -ne 1) { throw 'Unexpected uninstallers' }
+          $u = Start-Process -FilePath $remove[0].FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
+          if ($u.ExitCode -ne 0 -or (Test-Path "$target/LineamentStudio.exe")) { throw 'Silent uninstall failed' }
+          if (Compare-Object $before @(Get-UserInventory)) { throw 'User files changed' }
+          & $python -c "from lineament_core.infrastructure.data.project import Project; import sys; p=Project.open(sys.argv[1]); assert len(p.snapshot()['results'])==8; p.close()" "$work/проект"
+          Write-Host "Verified user files after uninstall: $($before.Count), results: 8"
