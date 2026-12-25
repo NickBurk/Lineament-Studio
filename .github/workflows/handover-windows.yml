@@ -1,0 +1,59 @@
+name: Clean Windows development setup for 2a7cac0
+on:
+  push:
+    branches: ['qa/opencode-clean-2a7cac0']
+    paths: ['.github/workflows/handover-windows.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2a7cac082400f864115d4410c269d4b2be720aa7
+          path: 'Разработка проекта'
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Run documented PowerShell setup and check a real Qt event loop and Worker
+        shell: pwsh
+        working-directory: 'Разработка проекта'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((git rev-parse HEAD) -cne '2a7cac082400f864115d4410c269d4b2be720aa7') { throw 'Wrong ref' }
+          if (Test-Path .venv) { throw 'Expected a fresh environment' }
+          if (!(Test-Path docs/handover/START_HERE.md)) { throw 'Missing start page' }
+          python -m pip install uv==0.13.9
+          ./scripts/setup_handover.ps1
+          $python = (Resolve-Path .venv/Scripts/python.exe).Path
+          $hello = & $python -m lineament_desktop --worker --probe | ConvertFrom-Json
+          if ($hello.supported_versions -notcontains '1.0') { throw 'No Wire 1.0' }
+          Write-Host 'Wire 1.0 accepted'
+          @'
+          from PySide6.QtCore import QTimer
+          from PySide6.QtWidgets import QApplication
+          from lineament_desktop.workspace import ProjectWindow
+          from lineament_desktop.controller import ProjectController
+          app = QApplication([])
+          window = ProjectWindow("ru")
+          controller = ProjectController(window)
+          window.show()
+          observed = []
+          def observe():
+              observed.append((window.isVisible(),len(window.actions)))
+              window.close()
+          QTimer.singleShot(400,observe)
+          QTimer.singleShot(10000,lambda:app.exit(2))
+          code = app.exec()
+          controller.shutdown()
+          assert code == 0 and observed == [(True,32)] and not window.isVisible()
+          print("RU offscreen Qt, 32 actions, normal exit")
+          '@ | & $python -
+          if (git status --porcelain) { throw 'Unexpected changes after setup' }
