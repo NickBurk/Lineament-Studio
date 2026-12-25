@@ -444,12 +444,24 @@ class ProjectController(QObject):
                 == (MASKED_DESCRIPTOR.algorithm.id, MASKED_DESCRIPTOR.algorithm.version)
                 else provenance["algorithm"]
             )
+            details = ()
+            if provenance["algorithm"] in DETECTORS:
+                details = (
+                    ("candidate_count", str(info["feature_count"])),
+                    ("result_id", result["id"]),
+                )
             if (provenance["algorithm"], provenance["algorithm_version"]) == (
                 GLOBAL_DETECTION_RESULT.algorithm.id,
                 GLOBAL_DETECTION_RESULT.algorithm.version,
             ):
                 label = "canny_global"
-            layers.append(self._display(self.window.text[label], info))
+                details += (
+                    (
+                        "global_min_votes",
+                        str(provenance["parameters"]["hough"]["min_votes"]),
+                    ),
+                )
+            layers.append(self._display(self.window.text[label], info, details))
             rasters.append(
                 RasterLayer(
                     self.root / result["path"], result["provenance"]["algorithm"]
@@ -1448,7 +1460,7 @@ class ProjectController(QObject):
             )
 
     @staticmethod
-    def _display(label, metadata):
+    def _display(label, metadata, details=()):
         return LayerDisplay(
             label,
             metadata.get("crs"),
@@ -1456,6 +1468,7 @@ class ProjectController(QObject):
             metadata.get("vertical_unit"),
             str(metadata.get("nodata")) if metadata.get("nodata") is not None else None,
             metadata.get("dtype"),
+            details,
         )
 
     def _require_idle_project(self) -> None:
@@ -1782,7 +1795,15 @@ class ProjectController(QObject):
                 self._discard_consensus_preview()
                 return
             if self._lifecycle.state is JobState.FAILED:
-                self.window.show_job_error(self._job, self._worker_error)
+                self.window.show_job_error(
+                    self._job,
+                    self._worker_error,
+                    whole_dem=self._job.algorithm
+                    in (
+                        GLOBAL_DETECTION_RESULT.algorithm,
+                        GLOBAL_DETECTION_EXPORT.algorithm,
+                    ),
+                )
             if self._batch_total:
                 if self._lifecycle.result is not None:
                     self._batch_completed += 1
