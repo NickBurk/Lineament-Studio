@@ -4,6 +4,7 @@ A controller supplies display records after validating the project in the Worker
 Intent signals do no IO. Keep actions disabled until a controller is connected.
 """
 
+from collections import Counter
 from dataclasses import dataclass
 
 from PySide6.QtCore import Qt, Signal
@@ -1130,21 +1131,17 @@ class ProjectWindow(QMainWindow):
         self.layers.clear()
         self.layers.blockSignals(True)
         self.properties.setRowCount(0)
-        multiple = (
-            sum("global_min_votes" in dict(layer.details) for layer in layers) > 1
-        )
+        result_counts = Counter(layer.label for layer in layers if layer.details)
         for layer in layers:
             label = layer.label
             details = dict(layer.details)
-            if "global_min_votes" in details:
-                if multiple:
-                    label += (
-                        f" · {self.text['votes_short']} {details['global_min_votes']}"
-                    )
-                if details["candidate_count"] == "0":
-                    label += f" · {self.text['no_candidates']}"
-                if multiple:
-                    label += f" · {details['result_id'][:8]}"
+            repeated = "result_id" in details and result_counts[label] > 1
+            if repeated and "global_min_votes" in details:
+                label += f" · {self.text['votes_short']} {details['global_min_votes']}"
+            if details.get("candidate_count") == "0":
+                label += f" · {self.text['no_candidates']}"
+            if repeated:
+                label += f" · {details['result_id'][:8]}"
             item = QTreeWidgetItem([label])
             if layer.details:
                 item.setToolTip(

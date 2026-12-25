@@ -445,18 +445,21 @@ class ProjectController(QObject):
                 else provenance["algorithm"]
             )
             details = ()
+            if provenance["algorithm"] in DETECTORS:
+                details = (
+                    ("candidate_count", str(info["feature_count"])),
+                    ("result_id", result["id"]),
+                )
             if (provenance["algorithm"], provenance["algorithm_version"]) == (
                 GLOBAL_DETECTION_RESULT.algorithm.id,
                 GLOBAL_DETECTION_RESULT.algorithm.version,
             ):
                 label = "canny_global"
-                details = (
-                    ("candidate_count", str(info["feature_count"])),
+                details += (
                     (
                         "global_min_votes",
                         str(provenance["parameters"]["hough"]["min_votes"]),
                     ),
-                    ("result_id", result["id"]),
                 )
             layers.append(self._display(self.window.text[label], info, details))
             rasters.append(

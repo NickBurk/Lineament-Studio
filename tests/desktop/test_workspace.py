@@ -417,3 +417,28 @@ def test_global_failure_guidance_is_conditional_and_redacted(app, language):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+@pytest.mark.parametrize("language", ["en", "ru"])
+def test_empty_window_result_is_distinct_from_missing_preview(app, language):
+    view = ProjectWindow(language)
+    try:
+        labels = (view.text["lsd"], view.text["edlines"])
+        layers = tuple(
+            LayerDisplay(
+                label,
+                details=(("candidate_count", str(n)), ("result_id", str(uuid4()))),
+            )
+            for label, n in zip(labels, (0, 3), strict=True)
+        )
+        view.show_project(ProjectRef(uuid4()), "Линии", layers)
+        empty = view.layers.topLevelItem(0)
+        nonempty = view.layers.topLevelItem(1)
+        assert view.text["no_candidates"] in empty.text(0)
+        assert nonempty.text(0) == labels[1]
+        assert view.text["global_min_votes"] not in empty.toolTip(0)
+        assert view.text["candidate_count"] in nonempty.toolTip(0)
+    finally:
+        view.close()
+        view.deleteLater()
+        app.processEvents()
