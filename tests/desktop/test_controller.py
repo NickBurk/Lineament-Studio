@@ -804,6 +804,38 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(
             saved["id"]: saved,
             global_result["id"]: global_result,
         }
+        reopened.algorithm.setCurrentIndex(reopened.algorithm.findData("canny_global"))
+        reopened.global_min_votes.setValue(100_000)
+        second.run_selected()
+        _until(lambda: not reopened._busy)
+        assert len(second.snapshot["results"]) == 3
+        labels = set()
+        for i, record in enumerate(second.snapshot["results"], start=1):
+            if record["id"] == saved["id"]:
+                continue
+            item = reopened.layers.topLevelItem(i)
+            labels.add(item.text(0))
+            assert record["id"][:8] in item.text(0)
+            assert record["id"] in item.toolTip(0)
+            reopened.layers.setCurrentItem(item)
+            assert second._selected_vector() == record["id"]
+            properties = {
+                reopened.properties.item(row, 0).text(): reopened.properties.item(
+                    row, 1
+                ).text()
+                for row in range(reopened.properties.rowCount())
+            }
+            assert record["id"] in properties.values()
+            count = record["provenance"]["output"]["feature_count"]
+            assert properties[reopened.text["candidate_count"]] == str(count)
+            if record["id"] == global_result["id"]:
+                assert properties[reopened.text["global_min_votes"]] == "21"
+                assert count > 0
+            else:
+                assert properties[reopened.text["global_min_votes"]] == "100000"
+                assert count == 0
+                assert reopened.text["no_candidates"] in item.text(0)
+        assert len(labels) == 2
     finally:
         _close(reopened, second)
     assert app is QApplication.instance()

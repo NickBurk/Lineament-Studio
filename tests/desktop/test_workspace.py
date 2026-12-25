@@ -385,3 +385,35 @@ def test_support_example_shares_scale_and_preserves_input(app, language):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+@pytest.mark.parametrize("language", ["en", "ru"])
+def test_global_failure_guidance_is_conditional_and_redacted(app, language):
+    from lineament_core.application import Job
+    from lineament_core.diagnostics import ErrorCode
+    from lineament_core.infrastructure.data.exchange_jobs import GLOBAL_DETECTION_RESULT
+
+    view = ProjectWindow(language)
+    try:
+        job = Job(
+            uuid4(),
+            ProjectRef(uuid4()),
+            GLOBAL_DETECTION_RESULT.algorithm,
+            {},
+            {"private": "do-not-display"},
+            "standard",
+        )
+        hint = view.text["global_min_votes_help"]
+        view.show_job_error(job, ErrorCode.EXECUTION_FAILED, whole_dem=True)
+        detail = view.job_error.toolTip()
+        assert hint in detail and "do-not-display" not in detail
+        assert detail == view.job_error.accessibleDescription()
+        assert str(job.id) in detail and "execution_failed" in detail
+        view.show_job_error(job, ErrorCode.TRANSPORT_FAILURE, whole_dem=True)
+        assert hint not in view.job_error.toolTip()
+        view.show_job_error(job, ErrorCode.EXECUTION_FAILED)
+        assert hint not in view.job_error.toolTip()
+    finally:
+        view.close()
+        view.deleteLater()
+        app.processEvents()

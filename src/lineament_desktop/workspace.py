@@ -275,6 +275,10 @@ _TEXT = {
         "hough_length": "Hough minimum length (m)",
         "global_percentile": "Whole-DEM Canny percentiles",
         "global_percentile_help": "Off by default. Use the 20th and 80th percentiles of positive gradients across the DEM. Off uses fixed thresholds of 20 and 80. If the peak limit is reached, increase the minimum Hough votes.",
+        "candidate_count": "Candidate lines",
+        "result_id": "Result ID",
+        "no_candidates": "no candidates",
+        "votes_short": "min. votes",
         "global_min_votes": "Whole-DEM Hough minimum votes",
         "global_min_votes_help": "From 1 to 2147483647 votes, default 20. Increase the threshold if detection reaches the Hough peak limit. Higher values can exclude weaker lines.",
         "hough_disabled": "Off",
@@ -538,6 +542,10 @@ _TEXT = {
         "hough_length": "Минимальная длина Hough (м)",
         "global_percentile": "Процентили Canny для всей ЦМР",
         "global_percentile_help": "По умолчанию выключено. Использовать 20-й и 80-й процентили положительных градиентов по всей ЦМР. При выключенной опции пороги фиксированы на уровнях 20 и 80. Если достигнут лимит пиков, увеличьте минимум голосов Hough.",
+        "candidate_count": "Линии-кандидаты",
+        "result_id": "ID результата",
+        "no_candidates": "кандидатов нет",
+        "votes_short": "мин. голосов",
         "global_min_votes": "Минимум голосов Hough для всей ЦМР",
         "global_min_votes_help": "От 1 до 2147483647 голосов, по умолчанию 20. Увеличьте порог, если детекция достигает лимита пиков Hough. Более высокий порог может исключить слабые линии.",
         "hough_disabled": "Выкл.",
@@ -587,6 +595,7 @@ class LayerDisplay:
     vertical_unit: str | None = None
     nodata: str | None = None
     dtype: str | None = None
+    details: tuple[tuple[str, str], ...] = ()
 
 
 class ProjectWindow(QMainWindow):
@@ -1121,8 +1130,29 @@ class ProjectWindow(QMainWindow):
         self.layers.clear()
         self.layers.blockSignals(True)
         self.properties.setRowCount(0)
+        multiple = (
+            sum("global_min_votes" in dict(layer.details) for layer in layers) > 1
+        )
         for layer in layers:
-            item = QTreeWidgetItem([layer.label])
+            label = layer.label
+            details = dict(layer.details)
+            if "global_min_votes" in details:
+                if multiple:
+                    label += (
+                        f" · {self.text['votes_short']} {details['global_min_votes']}"
+                    )
+                if details["candidate_count"] == "0":
+                    label += f" · {self.text['no_candidates']}"
+                if multiple:
+                    label += f" · {details['result_id'][:8]}"
+            item = QTreeWidgetItem([label])
+            if layer.details:
+                item.setToolTip(
+                    0,
+                    "\n".join(
+                        f"{self.text[key]} — {value}" for key, value in layer.details
+                    ),
+                )
             item.setData(0, Qt.ItemDataRole.UserRole, layer)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(0, Qt.CheckState.Checked)
@@ -1161,7 +1191,7 @@ class ProjectWindow(QMainWindow):
         self.job_error.setToolTip("")
         self.job_error.setAccessibleDescription("")
 
-    def show_job_error(self, job, code: ErrorCode) -> None:
+    def show_job_error(self, job, code: ErrorCode, *, whole_dem=False) -> None:
         # Never copy Worker stderr, command inputs or raw exceptions to this panel.
         help_key = (
             "transport_help" if code is ErrorCode.TRANSPORT_FAILURE else "job_help"
@@ -1170,6 +1200,8 @@ class ProjectWindow(QMainWindow):
             f"{self.text[help_key]}\n\n{job.algorithm.id} {job.algorithm.version}\n"
             f"{code.value} — {explanation(code)}\nID {job.id}"
         )
+        if whole_dem and code is ErrorCode.EXECUTION_FAILED:
+            message += "\n\n" + self.text["global_min_votes_help"]
         self.job_error.setToolTip(message)
         self.job_error.setAccessibleDescription(message)
         self.job_error.show()
@@ -1290,6 +1322,7 @@ class ProjectWindow(QMainWindow):
             ("vertical", layer.vertical_unit),
             ("nodata", layer.nodata),
             ("dtype", layer.dtype),
+            *layer.details,
         )
         for row, (key, value) in enumerate(fields):
             self.properties.insertRow(row)
