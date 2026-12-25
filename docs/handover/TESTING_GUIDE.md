@@ -1,14 +1,14 @@
 # Тесты и доказательства
 
-Сначала тест изменения и отрицательный случай. Например,
+Сначала обновите окружение по [инструкции](ENVIRONMENT_SETUP.md) для текущего кода, включая изменения в src. Тестовый pythonpath может скрыть отсутствие установленного пакета. Затем тест изменения и отрицательный случай. Например,
 
 ```powershell
-uv run --locked --group desktop pytest -q tests/test_portable_package.py -k installed_payload
-uv run --locked --group desktop pytest -q tests/desktop/test_app.py tests/gis/test_runtime.py
-uv run --locked --group desktop pytest -q tests/integration/test_worker.py tests/data/test_project.py
-uv run --locked --group desktop pytest -q tests/science/test_slope.py tests/science/test_global_hough.py
-uv run --locked ruff check .
-uv run --locked ruff format --check .
+uv run --no-sync pytest -q tests/test_portable_package.py -k installed_payload
+uv run --no-sync pytest -q tests/desktop/test_app.py tests/gis/test_runtime.py
+uv run --no-sync pytest -q tests/integration/test_worker.py tests/data/test_project.py
+uv run --no-sync pytest -q tests/science/test_slope.py tests/science/test_global_hough.py
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
 git diff --check
 ```
 

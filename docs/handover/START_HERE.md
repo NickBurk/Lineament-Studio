@@ -9,13 +9,13 @@ Windows x64 GIS для исследователя. Из высот GeoTIFF ст�
 3. Для чистого компьютера см. [инструкцию](ENVIRONMENT_SETUP.md). Из корня с uv 0.13.9:
 
 ```powershell
-uv sync --locked --group desktop --python 3.11
-uv run --locked --group desktop python -m lineament_desktop --lang ru
-uv run --locked --group desktop pytest -q tests/test_portable_package.py
+uv sync --locked --group desktop --python 3.11.18 --no-editable --reinstall-package lineament-core
+uv run --no-sync python -m lineament_desktop --lang ru
+uv run --no-sync pytest -q tests/test_portable_package.py
 .\.venv\Scripts\python.exe scripts/check_handover.py
 ```
 
-Закрой окно перед тестами. Приложение не требует AI. При отсутствии python в PATH используй .venv\Scripts\python.exe. Инструменты сборки подключаются отдельно.
+После изменений в src или смены ветки повтори установку обычного wheel первой командой. Закрой окно перед тестами. Приложение не требует AI. При отсутствии python в PATH используй .venv\Scripts\python.exe. Инструменты сборки подключаются отдельно.
 
 **Первое действие:** проверить #101, Windows install/uninstall и независимое ревью. Не повторять подтверждённый CI. При блокировке продолжить анализ нативного состава LS-AUD-008, затем целостность проектов и тесты реальных ЦМР. #100 отделён от реализации.
 

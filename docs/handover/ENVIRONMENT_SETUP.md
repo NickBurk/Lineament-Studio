@@ -26,11 +26,13 @@ Get-Content -Encoding utf8 docs/handover/START_HERE.md
 Если сценарии запрещены политикой, используйте команды вручную, не ослабляйте политику:
 
 ```powershell
-uv sync --locked --group desktop --python 3.11
+uv sync --locked --group desktop --python 3.11.18 --no-editable --reinstall-package lineament-core
 .\.venv\Scripts\python.exe scripts/check_handover.py
-.\.venv\Scripts\python.exe -c "import rasterio, pyogrio, cv2, PySide6; print(rasterio.__gdal_version__,pyogrio.__gdal_version__)"
+.\.venv\Scripts\python.exe -I -c "import lineament_core, lineament_desktop; import rasterio, pyogrio, cv2, PySide6; print(rasterio.__gdal_version__,pyogrio.__gdal_version__)"
 .\.venv\Scripts\python.exe -m pytest -q tests/desktop/test_app.py tests/test_portable_package.py
 ```
+
+При первой установке нужен интернет для загрузки CPython 3.11.18 и пакетов. В рабочем каталоге с кириллицей editable-установка на Windows 3.11.9 завершалась без ошибки, но модуль Desktop не находился ([испытание](https://github.com/NickBurk/Lineament-Studio/actions/runs/51701604012)). Скрипт устанавливает обычный wheel в .venv и проверяет импорт в изолированном режиме. После изменения исходников или переключения ветки снова выполните setup_handover.ps1 перед запуском. Обычный uv run с синхронизацией может вернуть editable. Для уже подготовленного окружения используйте uv run --no-sync или прямой вызов интерпретатора.
 
 4. Запускайте из обычного PowerShell, без OSGeo4W и посторонних GDAL_DATA, PROJ_LIB или Qt plugin paths. GIS-библиотеки приходят с зависимостями. Не копируйте DLL из QGIS. При ошибке импорта запишите версии и первую ошибку, проверьте x64 и Microsoft Visual C++ Redistributable. Окно запускается командой:
 

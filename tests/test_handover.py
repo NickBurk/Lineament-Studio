@@ -15,3 +15,18 @@ def test_table_excludes_broad_or_ambiguous_mappings(tmp_path):
         encoding="utf-8",
     )
     assert list(table(source)) == [["NFR-UX-002", "example"], ["STR-001", "exact"]]
+
+
+def test_windows_setup_checks_installed_packages_without_source_injection():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    command = "uv sync --locked --group desktop --python 3.11.18 --no-editable --reinstall-package lineament-core"
+    script = (root / "scripts/setup_handover.ps1").read_text(encoding="utf-8")
+    assert command in script
+    assert script.index("-I -c") < script.index("if ($Smoke)")
+    assert "import lineament_core, lineament_desktop" in script
+    for name in ("START_HERE", "ENVIRONMENT_SETUP"):
+        assert command in (root / f"docs/handover/{name}.md").read_text(
+            encoding="utf-8"
+        )

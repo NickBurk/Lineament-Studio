@@ -9,7 +9,7 @@ if (git status --porcelain) { throw 'Dirty checkout' }
 $sha = git rev-parse HEAD
 $qa = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory $qa
-uv sync --locked --group desktop --group build --python 3.11
+uv sync --locked --group desktop --python 3.11.18 --no-editable --reinstall-package lineament-core --group build
 $py = (Resolve-Path .venv/Scripts/python.exe).Path
 & $py -m pytest tests/desktop tests/integration/test_worker.py
 & $py -m PyInstaller --noconfirm --clean --onedir --console --name LineamentStudio --collect-all rasterio --collect-all pyogrio packaging/launch.py
