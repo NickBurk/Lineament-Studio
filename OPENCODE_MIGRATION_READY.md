@@ -29,3 +29,7 @@
 Исходный срез передачи `a620383a6985d238cad70dfc96195ed9e6cd9beb`. Содержимое инструкций и проверок на нём испытано через отдельный git clone --no-local с пустой .venv, Linux, CPython 3.11.18, uv 0.13.9. Проверяющий скрипт нашёл 78 требований, 27 профилей, 15 Skills. Проверены импорты GIS, Qt, OpenCV, Worker hello 1.0, видимое окно ProjectWindow RU offscreen с 32 действиями и штатным закрытием через Qt event loop. 26 тестов (handover, portable, Desktop entry point, GIS runtime и private pins) прошли без ошибок и пропусков. Ruff check и format для новых Python-файлов прошли.
 
 OpenCode CLI 2.6.7 debug config и debug agents прочитали проект, 7 primary с запретом subagent. Проверен YAML frontmatter. Агентские сессии, провайдер и действия slash-команд не запускались. Не подтверждены чистая Windows, PowerShell-автоматизация и полная RC-сборка. Коммит записи результата следует за проверенным срезом. Точный HEAD выдачи — HANDOVER_SHA.txt внутри архива и страница PR.
+
+## UI 0.11.0 · REVIEW
+
+[Хеши и порядок проверки](docs/handover/UI_STATUS.md). Оригинальный ZIP приложен к архиву передачи отдельно от приложения. Утверждение и заморозка отсутствуют.
