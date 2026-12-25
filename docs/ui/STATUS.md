@@ -1,11 +1,11 @@
-# G1–G3 · DRAFT · техническая проверка
+# G1–G3 · 0.11.0 REVIEW · техническая проверка
 
-Рабочая ветка feature/ui-design-governance. [Регистрация](https://github.com/NickBurk/Lineament-Studio/tree/1432da6103c988effc32904e19c9542f7520f271/ui-design) на независимой ветке design/ui-prototypes. Исходная точка макета `3d6847397206bfcc33dbcd7569a17f6a40400545`. Исследованный integration/phase-2-3-baseline `ad6370b4ad26d4a6d15d30fd41c1e6fd038916c3`. [Изменения](https://github.com/NickBurk/Lineament-Studio/compare/3d6847397206bfcc33dbcd7569a17f6a40400545...ad6370b4ad26d4a6d15d30fd41c1e6fd038916c3) ограничены примером σ/отсечения LSM в support_example.py и workspace.py, тестом test_workspace.py, руководством RU и матрицей требований. Изменений Core в интервале нет. [Core CI](https://github.com/NickBurk/Lineament-Studio/actions/runs/50695794521) и [проверка архивов](https://github.com/NickBurk/Lineament-Studio/actions/runs/50697062629) на этом merge дали 988 тестов на каждой платформе без failures, errors и skips. Это граница доказательства для реализации приложения.
+Рабочая ветка feature/ui-design-governance. [Регистрация](https://github.com/NickBurk/Lineament-Studio/tree/f4a491c69c0046ed0a43de008660284bdf13fcce/ui-design) на независимой ветке design/ui-prototypes. Исходная точка макета `3d6847397206bfcc33dbcd7569a17f6a40400545`. Исследованный integration/phase-2-3-baseline `ad6370b4ad26d4a6d15d30fd41c1e6fd038916c3`. [Изменения](https://github.com/NickBurk/Lineament-Studio/compare/3d6847397206bfcc33dbcd7569a17f6a40400545...ad6370b4ad26d4a6d15d30fd41c1e6fd038916c3) ограничены примером σ/отсечения LSM в support_example.py и workspace.py, тестом test_workspace.py, руководством RU и матрицей требований. Изменений Core в интервале нет. [Core CI](https://github.com/NickBurk/Lineament-Studio/actions/runs/50695794521) и [проверка архивов](https://github.com/NickBurk/Lineament-Studio/actions/runs/50697062629) на этом merge дали 988 тестов на каждой платформе без failures, errors и skips. Это граница доказательства для реализации приложения.
 
 | Этап | Получено | Осталось |
 |---|---|---|
 | G1 | Отдельная ветка, каталоги, [реестр](https://github.com/NickBurk/Lineament-Studio/blob/design/ui-prototypes/ui-design/VERSION_MANIFEST.json), контроль входящих файлов | Оригинал зарегистрирован. Права на включение в продукт не проверены |
-| G2 | [Аудит](UI_IMPLEMENTATION_AUDIT.md), [совместимость](UI_CORE_COMPATIBILITY.md), [каталог](UI_PARAMETER_CATALOG.json), [разрывы](UI_CONTRACT_GAPS.md), [дизайнеру](DESIGNER_FEEDBACK.md) | 125 ID проверены, 10 точных ссылок на operation@revision. Требуется устранение расхождений, затем проверка интеграции |
+| G2 | [Аудит](UI_IMPLEMENTATION_AUDIT.md), [совместимость](UI_CORE_COMPATIBILITY.md), [каталог](UI_PARAMETER_CATALOG.json), [разрывы](UI_CONTRACT_GAPS.md), [дизайнеру](DESIGNER_FEEDBACK.md) | 137 ID проверены, 10 точных ссылок на operation@revision. Требуется устранение расхождений, затем проверка интеграции |
 | G3 | [План](UI_INTEGRATION_PLAN.md), оценки, зависимости и критерии | Требуется утверждение дизайн-базиса до UI-INT. Переход не начат |
 
 ## Независимые версии
@@ -14,11 +14,11 @@
 |---|---|
 | Product | V1.0 цель, выпуск не присвоен |
 | Core | lineament-core 0.1.0 из pyproject.toml |
-| UI Design | 0.10.0 DRAFT, 0.10.1 план исправлений, 0.11.0 в работе |
+| UI Design | 0.10.0 DRAFT, 0.10.1 план исправлений, 0.11.0 REVIEW (внутри DRAFT) |
 | Desktop UI | отдельный номер не установлен, точный SHA приложения |
-| Design System | 0.10.0 DRAFT по design-manifest.json |
-| Help Library | 0.10.0 DRAFT по design-manifest.json |
-| UI Contract | 0.10.0 DRAFT по design-manifest.json, схема аудита не является API |
+| Design System | 0.11.0 DRAFT по design-manifest.json |
+| Help Library | 0.11.0 DRAFT по design-manifest.json |
+| UI Contract | 0.11.0 DRAFT по design-manifest.json, схема аудита не является API |
 
 Wire 1.0. Сохраняются пары Manifest/SQLite 1.1/2, 2.0/3, 2.1/4, 2.2/5, 2.3/6. Версии алгоритмов задаются пооперационно. Номер макета не меняет ни одну другую ось. Только после решения Owner по точному SHA и хешу архива, проверки schema, ресурсов и воспроизводимости создать аннотированный тег ui-design/vX.Y.Z на утверждённом коммите design/ui-prototypes. Закрепить тег, SHA и хеши в проверяемой ссылке интеграции. Не двигать тег. Любая правка получает отдельную версию.
 
@@ -39,3 +39,22 @@ Wire 1.0. Сохраняются пары Manifest/SQLite 1.1/2, 2.0/3, 2.1/4, 2
 Две отдельные копии, Python 3.12.14, `python -I -S design/prototype/build.py`. Оба дерева после сборки совпали с исходным, SHA-256 HTML `c9a64da414f70b9e3888530dfddfb87d013573cf2951f1de63e048ec7f48692b`. Запуск сборщика без сетевой изоляции после чтения исходника. Chromium 156.0.8078.79 заблокировал file:// (ERR_BLOCKED_BY_ADMINISTRATOR). В рабочей копии теста использован системный Chromium offline, Playwright подставлял исходный HTML по http://localhost/ и отклонял прочие запросы. T01–T07 прошли, pageerror отсутствуют. Это проверки симуляции, не Qt или Windows.
 
 UI governance проверяет реестр хранения, закреплённый хеш оригинала, schema, связи и воспроизводит HTML из шаблона, справки и JS без исполнения кода ZIP. Изменения хранения отдельно не запускают workflow основной ветки. Новая версия и FROZEN требуют отдельного рассмотрения. Сборка Desktop не изменена.
+
+## Кандидат 0.11.0 · REVIEW
+
+[Оригинал](https://github.com/NickBurk/Lineament-Studio/blob/919ba86efc6a40d7c27d3072c8b215b018148f79/ui-design/0.11.0/Lineament_UI_0.11.0.zip) 176934 байта, SHA-256 `49a42cab2c2899afa45aaa827013dd0a4e0c9a640e90ffca196ead8f240818a2` вычислен по Git. Проверены CRC, пути, отсутствие симлинков и дублей, все 36 внутренних хешей, обе схемы JSON, воспроизводимость HTML (SHA-256 `60a318a0517443e6a36f31ed49de230d9fa7c4d3c6d42e0ba71efaff037f33b2`). Внутренний статус DRAFT сохранён. Семь Git blob из contracts/core-blobs.txt совпали с Core на ad6370b, MASTER_TZ и оба списка FR/NFR совпали после удаления краевых пробельных символов. Отдельный оригинал 0.10.1 отсутствует.
+
+Playwright / Linux Chromium headless, 1366×768. Политика среды блокирует file:// (ERR_BLOCKED_BY_ADMINISTRATOR). Временный адаптер заменил только URL на локальный HTTP 127.0.0.1. check.py, routes.py, regression.py и actions.py завершились с кодом 0. Объём ограничен реализованными assertions.
+
+| Тест | Что воспроизведено | Осталось |
+|---|---|---|
+| T01 | F1 сохраняет ввод, фокус 78 карточек RU/EN | Перестановка, Qt и все способы ввода |
+| T02 | Стандартная длина, окно и границы, градусы, guard | **Расхождения** LoG и global с маской воспроизведены отдельно, см. [обратную связь](DESIGNER_FEEDBACK.md) |
+| T03 | Независимая отмена, ID, устаревание снимка | История при реальном обмене |
+| T04 | В выгрузке только B, кнопка заблокирована | Проверка пространственного разделения ML |
+| T05 | 1 линия 1016 м, пустой выбор, выгрузка | Идентичность реальной геометрии и итоговый отчёт |
+| T06 | Два профиля после reload, CSS детекции | Реальные DPI, мониторы и все панели |
+| T07 | Ошибка симуляции сохранила DEMO-64 | Реальный Worker, отмена и восстановление |
+| T08 | Не выполнен | Windows 10 offline, 16 ГБ, Portable и Installer |
+
+Дополнительно T10–17 в пределах сценариев пакета. В каждом языке проверены 32 назначения меню, синтаксис 183 обработчиков, клики 70 команд без ошибок JS. Четыре команды disabled, часть файловых действий исключена. Функциональный результат всех команд этим не доказан. APPROVED и FROZEN отложены до исправления контрактных расхождений, проверки оставшихся сценариев и отдельного решения Owner.

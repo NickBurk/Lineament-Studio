@@ -5,11 +5,11 @@
   "version_axes": {
     "product": "V1.0 target",
     "core": "0.1.0",
-    "ui_design": "0.10.0 DRAFT",
+    "ui_design": "0.11.0 DRAFT",
     "desktop_ui": null,
-    "design_system": "0.10.0 DRAFT",
-    "help_library": "0.10.0 DRAFT",
-    "ui_contract": "0.10.0 DRAFT"
+    "design_system": "0.11.0 DRAFT",
+    "help_library": "0.11.0 DRAFT",
+    "ui_contract": "0.11.0 DRAFT"
   },
   "wire": "1.0",
   "project_formats": {
@@ -5256,20 +5256,23 @@
       },
       {
         "version": "0.11.0",
-        "status": "IN_DEVELOPMENT",
+        "status": "REVIEW",
         "directory": "ui-design/0.11.0/",
         "expected_archive": "Lineament_UI_0.11.0.zip",
-        "received": false,
-        "sha256": null,
-        "bytes": null,
-        "source_baseline": null,
-        "registry": null,
-        "approval": null
+        "received": true,
+        "sha256": "49a42cab2c2899afa45aaa827013dd0a4e0c9a640e90ffca196ead8f240818a2",
+        "bytes": 176934,
+        "source_baseline": "3d6847397206bfcc33dbcd7569a17f6a40400545",
+        "registry": "design/contracts/registry.json",
+        "approval": null,
+        "original_commit": "919ba86efc6a40d7c27d3072c8b215b018148f79",
+        "embedded_status": "DRAFT"
       }
-    ]
+    ],
+    "candidate": "0.11.0"
   },
-  "prototype_manifest_ref": "1432da6103c988effc32904e19c9542f7520f271",
-  "design_registry_ids": 125,
+  "prototype_manifest_ref": "f4a491c69c0046ed0a43de008660284bdf13fcce",
+  "design_registry_ids": 137,
   "design_match_criterion": "exact operation@revision declared in both registries only, not request equivalence",
   "design_crosswalk": [
     {
@@ -8655,6 +8658,205 @@
         "UI-003"
       ],
       "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.menu.post",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "POST-001",
+        "POST-002",
+        "POST-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.review.endpoint",
+      "execution": "prototype",
+      "status": "CCR_REQUIRED",
+      "related_actions": [],
+      "requirements": [
+        "RANK-001",
+        "RANK-002",
+        "RANK-003",
+        "REV-001",
+        "REV-002",
+        "REV-003",
+        "REV-004",
+        "REV-005",
+        "REV-006"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.str.disk",
+      "execution": "prototype",
+      "status": "CCR_REQUIRED",
+      "related_actions": [],
+      "requirements": [
+        "STR-001",
+        "STR-002",
+        "STR-003",
+        "STR-004"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.export.viewport",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "EXP-001",
+        "REP-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.detection.guide",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "UI-001",
+        "UI-002",
+        "UI-003",
+        "UI-004"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.session.backup",
+      "execution": "prototype",
+      "status": "CCR_REQUIRED",
+      "related_actions": [],
+      "requirements": [
+        "PROJ-001",
+        "PROJ-002",
+        "PROJ-003",
+        "PROJ-004",
+        "PROJ-005",
+        "PROJ-006",
+        "PROJ-007",
+        "PROJ-008"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.states",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "PROJ-001",
+        "PROJ-002",
+        "PROJ-003",
+        "PROJ-004",
+        "PROJ-005",
+        "PROJ-006",
+        "PROJ-007",
+        "PROJ-008"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.ensemble.matrix",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "ENS-001",
+        "ENS-002",
+        "MSC-001"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.match.example",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "ENS-001",
+        "ENS-002"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.review.original",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "RANK-001",
+        "RANK-002",
+        "RANK-003",
+        "REV-001",
+        "REV-002",
+        "REV-003",
+        "REV-004",
+        "REV-005",
+        "REV-006"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "cmd.post.pairs",
+      "execution": "prototype",
+      "status": "UI_ONLY",
+      "related_actions": [],
+      "requirements": [
+        "POST-001",
+        "POST-002",
+        "POST-003"
+      ],
+      "trace_origin": "audit_context"
+    },
+    {
+      "id": "param.component",
+      "help_id": "help.component",
+      "execution": "prototype",
+      "status": "PARTIAL",
+      "related_actions": [
+        "support"
+      ],
+      "requirements": [
+        "LSM-001",
+        "LSM-002"
+      ],
+      "trace_origin": "audit_context",
+      "prototype_key": "component",
+      "draft": {
+        "units": null,
+        "default": "all",
+        "minimum": null,
+        "maximum": null,
+        "step": null,
+        "options": {
+          "all": [
+            "Сумма",
+            "Composite"
+          ],
+          "direction": [
+            "Освещение I",
+            "Lighting I"
+          ],
+          "agreement": [
+            "Методы D",
+            "Methods D"
+          ],
+          "persist": [
+            "Масштабы S",
+            "Scales S"
+          ],
+          "morph": [
+            "Морфометрия M",
+            "Morphometry M"
+          ]
+        }
+      },
+      "compare_field": null
     }
   ]
 }

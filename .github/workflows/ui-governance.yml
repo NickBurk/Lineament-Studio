@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: design/ui-prototypes
+          ref: f4a491c69c0046ed0a43de008660284bdf13fcce
           path: prototypes
           persist-credentials: false
           sparse-checkout: ui-design
@@ -94,6 +94,7 @@ jobs:
           base = Path("prototypes")
           m = read(base / "ui-design/VERSION_MANIFEST.json")
           assert m["algorithm"] == "SHA-256" and m["branch"] == "design/ui-prototypes"
+          assert m == c['prototype_manifest'] and m['candidate']=='0.11.0'
           seen = set()
           for v in m["versions"]:
               ver = v["version"]
@@ -114,7 +115,9 @@ jobs:
               with zipfile.ZipFile(z) as archive:
                   assert sum(i.file_size for i in archive.infolist()) < 512 * 1024**2
                   assert archive.testzip() is None
-              assert ver=="0.10.0" and v["sha256"]=="685558f01b2a998cc991e991134405739f30c69a5a757a69bfd51eb9c6c6bef4"
+              current = ver == m['candidate']
+              assert v['sha256']=={'0.10.0':'685558f01b2a998cc991e991134405739f30c69a5a757a69bfd51eb9c6c6bef4','0.11.0':'49a42cab2c2899afa45aaa827013dd0a4e0c9a640e90ffca196ead8f240818a2'}[ver]
+              assert all(n.startswith('design/') and '..' not in Path(n).parts and chr(92) not in n for n in archive.namelist())
               with zipfile.ZipFile(z) as archive:
                   names=archive.namelist()
                   assert len(names)==len(set(n.casefold() for n in names))
@@ -123,9 +126,11 @@ jobs:
               assert set(meta['sha256'])==set(raw)-{'design-manifest.json'}
               for n,h in meta['sha256'].items():
                   assert hashlib.sha256(raw[n]).hexdigest()==h,n
-              assert meta['status']==v['status']=='DRAFT' and meta['source_ref']==v['source_baseline']
+              assert meta['status']=='DRAFT' and v['approval'] is None
+              assert v['status']==('REVIEW' if current else 'DRAFT')
+              assert meta['registry_base' if current else 'source_ref']==v['source_baseline']
               for k in ('ui_design','help_library','design_system','ui_contract'):
-                  assert meta['versions'][k]==ver and c['version_axes'][k]==ver+' DRAFT'
+                  assert meta['versions'][k]==ver and (not current or c['version_axes'][k]==ver+' DRAFT')
               def validated(folder,name):
                   schema=json.loads(raw[folder+'/schema.json'])
                   Draft202012Validator.check_schema(schema)
@@ -135,10 +140,19 @@ jobs:
               lib=validated('help','library')
               reg=validated('contracts','registry')
               assert reg['version']==lib['library_version']==ver
-              assert reg['ref']==meta['source_ref'] and meta['versions']['worker_protocol']==reg['worker_protocol']==c['wire']
+              assert reg['ref']==v['source_baseline'] and reg['worker_protocol']==c['wire']
+              if not current:
+                  assert meta['versions']['worker_protocol']==c['wire']
+                  previous=reg['items']
+              else:
+                  assert all(x in reg['items'] for x in previous)
+                  for name in ('MASTER_TZ.md','FUNCTIONAL_REQUIREMENTS.md','NON_FUNCTIONAL_REQUIREMENTS.md'):
+                      file=Path(name) if name=='MASTER_TZ.md' else Path('01_REQUIREMENTS')/name
+                      assert raw['contracts/'+name].decode().strip()==file.read_text().strip()
               items={x['id']:x for x in reg['items']}
-              rows={x['id']:x for x in c['design_crosswalk']}
-              assert len(items)==len(reg['items'])==len(rows)==len(c['design_crosswalk'])==c['design_registry_ids']
+              rows={x['id']:x for x in c['design_crosswalk'] if current or x['id'] in items}
+              assert len(items)==len(reg['items'])==len(rows)==(137 if current else 125)
+              assert len(c['design_crosswalk'])==c['design_registry_ids']==137
               assert items.keys()==rows.keys()
               matches=0
               for i,r in rows.items():
@@ -165,7 +179,11 @@ jobs:
                   assert rows[i].get('compare_field') in ids|{None}
               # Reconstruct the document independently, never execute uploaded code.
               html=raw['prototype/index.tpl'].decode().replace('@@JSON@@',json.dumps(lib,ensure_ascii=False)).replace('@@CODE@@',raw['prototype/app.js'].decode())
-              assert html.encode()==raw['prototype/Lineament_Studio_UI_0.10.0.html']
+              if current:
+                  app=raw['prototype/app.js'].decode().replace('@@EXT@@',raw['prototype/desktop.js'].decode())
+                  data=json.dumps(lib,ensure_ascii=False,separators=(',',':')).replace('</','<'+chr(92)+'/')
+                  html=raw['prototype/index.tpl'].decode().replace('@@STYLE@@',raw['system/desktop.css'].decode()).replace('@@APP@@',app).replace('@@LIB@@',data)
+              assert html.encode()==raw[f'prototype/Lineament_Studio_UI_{ver}.html']
               print(len(items),'draft IDs,',matches,'exact operation references, HTML verified')
           assert m == c["prototype_manifest"], "Intake/version change requires reviewed SHA and approval evidence"
           assert not any(v["status"]=="FROZEN" for v in m["versions"]), "Require Owner tag and immutable digest lock"

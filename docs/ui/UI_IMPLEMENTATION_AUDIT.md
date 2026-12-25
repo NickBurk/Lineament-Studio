@@ -182,3 +182,15 @@ Hillshade 2.0.1 вынесен в legacy_worker. Граница инвентар
 | cmd.report.pdf | export_scientific_report_pdf@1.0.0 | scientific_report | PARTIAL |
 | cmd.report.accepted | — | — | CCR_REQUIRED |
 | cmd.help.open | — | — | UI_ONLY |
+
+## Изменения 0.11.0
+
+137 ID, включая 78 параметров, 32 страницы, 23 команды, 3 панели, 1 окно. Все прежние строки сохранены. Новые команды не декларируют operation. Указанные ниже действия относятся к демо, не к дополнительным QAction. Связи с FR/NFR по каждому ID приведены в [каталоге](UI_PARAMETER_CATALOG.json).
+
+| Новые ID | Граница |
+|---|---|
+| cmd.menu.post, cmd.detection.guide, cmd.states | Навигация и объяснения без Worker |
+| cmd.ensemble.matrix, cmd.match.example, cmd.post.pairs | Учебное сравнение без пересчёта Core |
+| cmd.review.original, cmd.export.viewport | Просмотр оригинала и снимок вида, без публикации результата |
+| cmd.review.endpoint, cmd.str.disk, cmd.session.backup | Для переноса семантики нужен контракт |
+| param.component | Частичное соответствие LSM, локальный выбор представления |
