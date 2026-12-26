@@ -633,6 +633,7 @@ class ProjectWindow(QMainWindow):
         self._controller_ready = False
         self.relink_available = False
         self.source_available = True
+        self.batch_sources_available = True
         self._busy = False
         self.vector_selected = False
         self.review_candidate_fid: int | None = None
@@ -1203,6 +1204,12 @@ class ProjectWindow(QMainWindow):
 
     def _update_actions(self) -> None:
         ready = self._controller_ready and not self._busy
+        can_process = (
+            ready
+            and self.project is not None
+            and self.dem.count() > 0
+            and self.source_available
+        )
         self.actions["new"].setEnabled(ready)
         self.actions["open"].setEnabled(ready)
         self.actions["upgrade"].setEnabled(ready)
@@ -1212,14 +1219,9 @@ class ProjectWindow(QMainWindow):
         )
         self.actions["relink"].setEnabled(ready and self.relink_available)
         self.actions["export"].setEnabled(ready and self.vector_selected)
-        self.actions["export_global"].setEnabled(
-            ready and self.project is not None and self.dem.count() > 0
-        )
+        self.actions["export_global"].setEnabled(can_process)
         self.actions["export_guarded"].setEnabled(
-            ready
-            and self.project is not None
-            and self.dem.count() > 0
-            and self.algorithm.currentData() == "canny_guarded"
+            can_process and self.algorithm.currentData() == "canny_guarded"
         )
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
         self.actions["support"].setEnabled(ready and self.ensemble_available)
@@ -1235,9 +1237,7 @@ class ProjectWindow(QMainWindow):
         self.actions["review_advice"].setEnabled(ready and self.vector_selected)
         self.actions["dataset_export"].setEnabled(ready and self.project is not None)
         self.actions["artifact_catalog"].setEnabled(ready and self.project is not None)
-        self.actions["tuning_preview"].setEnabled(
-            ready and self.project is not None and self.dem.count() > 0
-        )
+        self.actions["tuning_preview"].setEnabled(can_process)
         self.actions["scientific_report"].setEnabled(ready and self.ensemble_available)
         for action in ("osm_import", "osm_open", "osm_online"):
             self.actions[action].setEnabled(
@@ -1252,24 +1252,13 @@ class ProjectWindow(QMainWindow):
         self.ensemble_distance.setEnabled(
             ready and self.project is not None and self.dem.count() > 0
         )
-        self.actions["standard_ensemble"].setEnabled(
-            ready and self.project is not None and self.dem.count() > 0
-        )
+        self.actions["standard_ensemble"].setEnabled(can_process)
         self.actions["detection_window"].setEnabled(
-            ready
-            and self.project is not None
-            and self.dem.count() > 0
-            and self.source_available
-            and self.algorithm.currentData() in DETECTORS
+            can_process and self.algorithm.currentData() in DETECTORS
         )
-        self.actions["run"].setEnabled(
-            ready
-            and self.project is not None
-            and self.dem.count() > 0
-            and self.source_available
-        )
+        self.actions["run"].setEnabled(can_process)
         self.actions["batch"].setEnabled(
-            ready and self.project is not None and self.dem.count() > 1
+            can_process and self.dem.count() > 1 and self.batch_sources_available
         )
         self.actions["cancel"].setEnabled(
             self._controller_ready and self._cancellable and not self._cancel_sent
