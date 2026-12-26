@@ -1,0 +1,215 @@
+name: UI governance
+on:
+  pull_request:
+    paths:
+      - 'docs/ui/**'
+      - '05_INTERFACE/**'
+      - '01_REQUIREMENTS/**'
+      - '12_PROJECT_CONTROL/REQUIREMENTS_TRACEABILITY.md'
+      - '.github/workflows/ui-governance.yml'
+      - 'src/lineament_desktop/**'
+      - 'src/lineament_core/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 27189bc36ddbb3f6b14d4a0f5ec8b72e3135e3c7
+          path: prototypes
+          persist-credentials: false
+          sparse-checkout: ui-design
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Read contracts and both languages without starting any job
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1
+          python -m pip install uv==0.13.9 jsonschema==4.25.1
+          uv sync --locked --group desktop --python 3.11
+          uv run --locked --group desktop python docs/ui/tools/probe.py > "$RUNNER_TEMP/actual.json"
+      - name: Audit links, drift, UI IDs and intake
+        run: |
+          python - "$RUNNER_TEMP/actual.json" <<'PY'
+          import hashlib, json, re, sys, tomllib, zipfile
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+
+          root = Path("docs/ui")
+          read = lambda p: json.loads(p.read_text(encoding="utf-8"))
+          c = read(root / "UI_PARAMETER_CATALOG.json")
+          schema = read(root / "catalog.schema.json")
+          Draft202012Validator.check_schema(schema)
+          Draft202012Validator(schema).validate(c)
+          live = read(Path(sys.argv[1]))
+          assert live["wire"] == c["wire"]
+          assert c["version_axes"]["core"] == tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          # Source hashes document the pinned baseline. Review drift in bindings and contracts.
+          for k in ("desktop", "wire", "descriptors", "bindings"):
+              if live[k] != c["evidence"][k]:
+                  raise ValueError(f"{k} changed: refresh the affected entries and check the delta")
+          trace = Path("12_PROJECT_CONTROL/REQUIREMENTS_TRACEABILITY.md").read_text()
+          ids = set()
+          for group in ("actions","local","fields","parameter_cards"):
+              for x in c[group]:
+                  assert x["id"] not in ids, x["id"]
+                  ids.add(x["id"])
+                  assert all("| " + r + " |" in trace for r in x["requirements"]), x["id"]
+                  assert all(Path(t).is_file() for t in x.get("tests", []))
+          actions = {a["action"] for a in c["actions"]}
+          fields = {a["field"] for a in c["fields"]}
+          assert len(actions) == len(c["actions"]) and len(fields) == len(c["fields"])
+          assert all(set(w["commands"]) <= actions for w in c["workspaces"])
+          for lang, d in live["desktop"].items():
+              assert actions == set(d["actions"]) and fields == set(d["controls"])
+              for a in c["actions"]:
+                  assert d["actions"][a["action"]] == [a["label"][lang],a["objectName"],a["shortcut"]]
+                  assert a["protocol"] == (c["wire"] if a["execution"]=="worker" else None)
+                  assert set(a["fields"]) <= fields
+                  for op in a["operations"]:
+                      if "@" in op:
+                          assert op in live["descriptors"] or op in c["legacy_worker"], op
+          for f in c["fields"]:
+              assert set(f["actions"]) <= actions
+              assert f["technical"] == "/evidence/desktop/en/controls/" + f["field"]
+              assert live["desktop"]["en"]["controls"][f["field"]]["value"] == f["initial"]
+          for page in root.glob("*.md"):
+              for link in re.findall(r"\]\(([^)#]+)",page.read_text()):
+                  if "://" not in link:
+                      assert (root / link).exists(), link
+          print(len(ids), "unique audit IDs, RU/EN, trace, bindings and descriptors OK")
+          base = Path("prototypes")
+          m = read(base / "ui-design/VERSION_MANIFEST.json")
+          assert m["algorithm"] == "SHA-256" and m["branch"] == "design/ui-prototypes"
+          assert m == c['prototype_manifest'] and m['candidate']=='0.11.1'
+          seen = set()
+          for v in m["versions"]:
+              ver = v["version"]
+              assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+",ver) and ver not in seen
+              seen.add(ver)
+              assert v["directory"] == f"ui-design/{ver}/" and v["expected_archive"] == f"Lineament_UI_{ver}.zip"
+              folder = base / v["directory"]
+              z = folder / v["expected_archive"]
+              assert folder.is_dir() and not folder.is_symlink() and not z.is_symlink()
+              if not v["received"]:
+                  assert {p.name for p in folder.iterdir()} <= {".gitkeep"}
+                  assert all(v[k] is None for k in ("bytes","sha256","approval","registry"))
+                  print("::warning::",ver,"original absent: design ID and offline HTML checks BLOCKED")
+                  continue
+              assert z.stat().st_size == v["bytes"]
+              with z.open("rb") as f:
+                  assert hashlib.file_digest(f,"sha256").hexdigest() == v["sha256"]
+              with zipfile.ZipFile(z) as archive:
+                  assert sum(i.file_size for i in archive.infolist()) < 512 * 1024**2
+                  assert archive.testzip() is None
+              modern = ver != '0.10.0'
+              current = ver == m['candidate']
+              assert v['sha256']=={'0.10.0':'685558f01b2a998cc991e991134405739f30c69a5a757a69bfd51eb9c6c6bef4','0.11.0':'49a42cab2c2899afa45aaa827013dd0a4e0c9a640e90ffca196ead8f240818a2','0.11.1':'e7ff13ffafc08d747856e9121272a14eec23466b8a0559db65099160d61dd558'}[ver]
+              assert all(n.startswith('design/') and '..' not in Path(n).parts and chr(92) not in n for n in archive.namelist())
+              with zipfile.ZipFile(z) as archive:
+                  names=archive.namelist()
+                  assert len(names)==len(set(n.casefold() for n in names))
+                  raw={n.removeprefix('design/'):archive.read(n) for n in names}
+              meta=json.loads(raw['design-manifest.json'])
+              assert set(meta['sha256'])==set(raw)-{'design-manifest.json'}
+              for n,h in meta['sha256'].items():
+                  assert hashlib.sha256(raw[n]).hexdigest()==h,n
+              assert meta['status']=='DRAFT' and v['approval'] is None
+              assert v['status']==('REVIEW' if modern else 'DRAFT')
+              assert meta['registry_base' if modern else 'source_ref']==v['source_baseline']
+              for k in ('ui_design','help_library','design_system','ui_contract'):
+                  expected='0.11.0' if current and k=='design_system' else ver
+                  assert meta['versions'][k]==expected and (not current or c['version_axes'][k]==expected+' DRAFT')
+              def validated(folder,name):
+                  schema=json.loads(raw[folder+'/schema.json'])
+                  Draft202012Validator.check_schema(schema)
+                  data=json.loads(raw[folder+'/'+name+'.json'])
+                  Draft202012Validator(schema).validate(data)
+                  return data
+              lib=validated('help','library')
+              reg=validated('contracts','registry')
+              assert reg['version']==lib['library_version']==ver
+              assert reg['ref']==v['source_baseline'] and reg['worker_protocol']==c['wire']
+              if not modern:
+                  assert meta['versions']['worker_protocol']==c['wire']
+                  previous=reg['items']
+              else:
+                  if current:
+                      assert meta['core_read_only'].split()[0]==reg['review_baseline']==c['baseline']
+                      assert old_ids <= {x['id'] for x in reg['items']}
+                  else:
+                      assert all(x in reg['items'] for x in previous)
+                      old_ids={x['id'] for x in reg['items']}
+                  for name in ('MASTER_TZ.md','FUNCTIONAL_REQUIREMENTS.md','NON_FUNCTIONAL_REQUIREMENTS.md'):
+                      file=Path(name) if name=='MASTER_TZ.md' else Path('01_REQUIREMENTS')/name
+                      assert raw['contracts/'+name].decode().strip()==file.read_text().strip()
+              items={x['id']:x for x in reg['items']}
+              rows={x['id']:x for x in c['design_crosswalk'] if current or x['id'] in items}
+              assert len(items)==len(reg['items'])==len(rows)=={'0.10.0':125,'0.11.0':137,'0.11.1':145}[ver]
+              assert len(c['design_crosswalk'])==c['design_registry_ids']==145
+              assert items.keys()==rows.keys()
+              matches=0
+              for i,r in rows.items():
+                  x=items[i]
+                  assert set(r['related_actions'])<=actions and r['requirements']
+                  assert all('| '+k+' |' in trace for k in r['requirements']),i
+                  if current:
+                      refs=x['refs']
+                      assert len(refs)==len(set(refs))>0 and r['requirements']==refs
+                      assert r['related_actions']==x.get('related_actions', [])
+                      assert r['execution']==x['execution']
+                      review=r['trace_review']
+                      direct,context,proposed=(set(review[k]) for k in ('direct','context_only','proposed'))
+                      assert direct.isdisjoint(context) and direct|context==set(refs)
+                      assert proposed.isdisjoint(refs)
+                      assert all('| '+k+' |' in trace for k in proposed)
+                  elif x.get('refs'):
+                      assert r['requirements']==x['refs']
+                  if x.get('operation'):
+                      op=x['operation']+'@'+x['revision']
+                      assert op==r['operation'] and op in live['descriptors']
+                      assert r['related_actions']==[a['action'] for a in c['actions'] if op in a['operations']]
+                      matches+=1
+                  if i.startswith('ws.'):
+                      assert x['label']==lib['pages'][i[3:]] and all(x['label'])
+              assert matches==c['design_id_matches']
+              if not modern:
+                  prior_cards={}
+              cards=lib['cards']
+              assert len(cards)==len({t['help_id'] for t in cards.values()})==sum(i.startswith('param.') for i in rows)
+              for k,t in cards.items():
+                  i=t['parameter_id']
+                  assert rows[i]['prototype_key']==k and t['help_id']==items[i]['help_id']==rows[i]['help_id']
+                  assert all(t[lang]['title'] and t[lang]['purpose'] for lang in ('ru','en'))
+                  if current:
+                      assert all(t[key]==val for key,val in rows[i]['draft'].items())
+                  elif modern and k in prior_cards:
+                      assert all(t[key]==val for key,val in prior_cards[k].items())
+                  else:
+                      prior_cards[k]={field:t[field] for field in rows[i]['draft']}
+                  assert rows[i].get('compare_field') in ids|{None}
+              # Reconstruct the document independently, never execute uploaded code.
+              html=raw['prototype/index.tpl'].decode().replace('@@JSON@@',json.dumps(lib,ensure_ascii=False)).replace('@@CODE@@',raw['prototype/app.js'].decode())
+              if modern:
+                  app=raw['prototype/app.js'].decode().replace('@@EXT@@',raw['prototype/desktop.js'].decode())
+                  data=json.dumps(lib,ensure_ascii=False,separators=(',',':')).replace('</','<'+chr(92)+'/')
+                  html=raw['prototype/index.tpl'].decode().replace('@@STYLE@@',raw['system/desktop.css'].decode()).replace('@@APP@@',app).replace('@@LIB@@',data)
+              assert html.encode()==raw[f'prototype/Lineament_Studio_UI_{ver}.html']
+              print(len(items),'draft IDs,',matches,'exact operation references, HTML verified')
+          assert seen=={"0.10.0","0.10.1","0.11.0","0.11.1"}
+          assert m == c["prototype_manifest"], "Intake/version change requires reviewed SHA and approval evidence"
+          assert not any(v["status"]=="FROZEN" for v in m["versions"]), "Require Owner tag and immutable digest lock"
+          PY
