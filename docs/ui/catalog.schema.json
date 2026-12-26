@@ -320,7 +320,8 @@
           "related_actions",
           "requirements",
           "trace_origin",
-          "status"
+          "status",
+          "trace_review"
         ],
         "properties": {
           "status": {
@@ -334,6 +335,41 @@
               "CCR_REQUIRED",
               "OUT_OF_SCOPE"
             ]
+          },
+          "trace_review": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "direct",
+              "context_only",
+              "proposed"
+            ],
+            "properties": {
+              "direct": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "context_only": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "proposed": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
           }
         }
       }

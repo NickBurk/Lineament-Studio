@@ -5,11 +5,11 @@
   "version_axes": {
     "product": "V1.0 target",
     "core": "0.1.0",
-    "ui_design": "0.11.0 DRAFT",
+    "ui_design": "0.11.1 DRAFT",
     "desktop_ui": null,
     "design_system": "0.11.0 DRAFT",
-    "help_library": "0.11.0 DRAFT",
-    "ui_contract": "0.11.0 DRAFT"
+    "help_library": "0.11.1 DRAFT",
+    "ui_contract": "0.11.1 DRAFT"
   },
   "wire": "1.0",
   "project_formats": {
@@ -23,7 +23,8 @@
     "Observed Desktop values are not generic Core defaults. Omitted descriptor default means no declared default. Object names may be empty.",
     "Profile rows within global.canny inherit sigma, aperture, l2_gradient from canny. Global rho step is in image pixels. No public schema is introduced.",
     "Runtime descriptors are read-only Python declarations. Job source key for Slope is source, not dem. See CCR-UI-02.",
-    "design_crosswalk links are review candidates, not approved bindings. Parameter values from the prototype are illustrative only."
+    "design_crosswalk links are review candidates, not approved bindings. Parameter values from the prototype are illustrative only.",
+    "requirements = original 0.11.1 refs. trace_review.direct = task-specific subset. context_only = inherited, indirect or too broad. proposed = uncovered direct links to review. No FR is accepted by association."
   ],
   "workspaces": [
     {
@@ -5267,12 +5268,26 @@
         "approval": null,
         "original_commit": "919ba86efc6a40d7c27d3072c8b215b018148f79",
         "embedded_status": "DRAFT"
+      },
+      {
+        "version": "0.11.1",
+        "status": "REVIEW",
+        "directory": "ui-design/0.11.1/",
+        "expected_archive": "Lineament_UI_0.11.1.zip",
+        "received": true,
+        "sha256": "e7ff13ffafc08d747856e9121272a14eec23466b8a0559db65099160d61dd558",
+        "bytes": 230642,
+        "source_baseline": "3d6847397206bfcc33dbcd7569a17f6a40400545",
+        "registry": "design/contracts/registry.json",
+        "approval": null,
+        "original_commit": "529553982d0465d0a3a9d950410b3556150a3787",
+        "embedded_status": "DRAFT"
       }
     ],
-    "candidate": "0.11.0"
+    "candidate": "0.11.1"
   },
-  "prototype_manifest_ref": "f4a491c69c0046ed0a43de008660284bdf13fcce",
-  "design_registry_ids": 137,
+  "prototype_manifest_ref": "27189bc36ddbb3f6b14d4a0f5ec8b72e3135e3c7",
+  "design_registry_ids": 145,
   "design_match_criterion": "exact operation@revision declared in both registries only, not request equivalence",
   "design_crosswalk": [
     {
@@ -5301,7 +5316,32 @@
         "NFR-SEC-001",
         "NFR-SEC-002"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [],
+        "context_only": [
+          "NFR-COMP-001",
+          "NFR-COMP-002",
+          "NFR-DATA-001",
+          "NFR-DATA-002",
+          "NFR-OFF-001",
+          "NFR-PERF-001",
+          "NFR-PERF-002",
+          "NFR-PERF-003",
+          "NFR-REL-001",
+          "NFR-REL-002",
+          "NFR-REPRO-001",
+          "NFR-REPRO-002",
+          "NFR-SEC-001",
+          "NFR-SEC-002",
+          "NFR-UX-001",
+          "NFR-UX-002"
+        ],
+        "proposed": [
+          "PROJ-001",
+          "UI-001"
+        ]
+      }
     },
     {
       "id": "ws.data",
@@ -5329,7 +5369,31 @@
         "DATA-008",
         "DATA-009"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "DATA-001",
+          "PROJ-003"
+        ],
+        "context_only": [
+          "DATA-002",
+          "DATA-003",
+          "DATA-004",
+          "DATA-005",
+          "DATA-006",
+          "DATA-007",
+          "DATA-008",
+          "DATA-009",
+          "PROJ-001",
+          "PROJ-002",
+          "PROJ-004",
+          "PROJ-005",
+          "PROJ-006",
+          "PROJ-007",
+          "PROJ-008"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.check",
@@ -5349,7 +5413,25 @@
         "DATA-008",
         "DATA-009"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "DATA-002",
+          "DATA-008",
+          "DATA-009"
+        ],
+        "context_only": [
+          "DATA-001",
+          "DATA-003",
+          "DATA-004",
+          "DATA-005",
+          "DATA-006",
+          "DATA-007"
+        ],
+        "proposed": [
+          "PROJ-008"
+        ]
+      }
     },
     {
       "id": "ws.layers",
@@ -5371,7 +5453,24 @@
         "DATA-009",
         "OSM-001"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "DATA-003",
+          "DATA-004",
+          "DATA-005",
+          "OSM-001"
+        ],
+        "context_only": [
+          "DATA-001",
+          "DATA-002",
+          "DATA-006",
+          "DATA-007",
+          "DATA-008",
+          "DATA-009"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.relief",
@@ -5385,7 +5484,16 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
     },
     {
       "id": "ws.detect",
@@ -5403,7 +5511,21 @@
         "DET-006",
         "MSC-001"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001"
+        ],
+        "context_only": [
+          "DET-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.compare",
@@ -5420,7 +5542,22 @@
         "DET-005",
         "DET-006"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005"
+        ],
+        "context_only": [
+          "DET-006"
+        ],
+        "proposed": [
+          "UI-003"
+        ]
+      }
     },
     {
       "id": "ws.ensemble",
@@ -5435,7 +5572,16 @@
         "ENS-002",
         "MSC-001"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "ENS-001",
+          "ENS-002",
+          "MSC-001"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
     },
     {
       "id": "ws.filter",
@@ -5449,7 +5595,17 @@
         "POST-002",
         "POST-003"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "POST-001"
+        ],
+        "context_only": [
+          "POST-002",
+          "POST-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.merge",
@@ -5463,7 +5619,17 @@
         "POST-002",
         "POST-003"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "POST-003"
+        ],
+        "context_only": [
+          "POST-001",
+          "POST-002"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.match",
@@ -5477,7 +5643,16 @@
         "ENS-001",
         "ENS-002"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "ENS-002"
+        ],
+        "context_only": [
+          "ENS-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.lsm",
@@ -5490,7 +5665,15 @@
         "LSM-001",
         "LSM-002"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "LSM-001",
+          "LSM-002"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
     },
     {
       "id": "ws.overview",
@@ -5505,7 +5688,18 @@
         "STR-003",
         "STR-004"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "STR-001",
+          "STR-002"
+        ],
+        "context_only": [
+          "STR-003",
+          "STR-004"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.rank",
@@ -5520,7 +5714,16 @@
         "RANK-002",
         "RANK-003"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "RANK-001",
+          "RANK-002",
+          "RANK-003"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
     },
     {
       "id": "ws.review",
@@ -5540,7 +5743,23 @@
         "REV-005",
         "REV-006"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "RANK-003",
+          "REV-001",
+          "REV-002",
+          "REV-003"
+        ],
+        "context_only": [
+          "RANK-001",
+          "RANK-002",
+          "REV-004",
+          "REV-005",
+          "REV-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.consensus",
@@ -5557,7 +5776,20 @@
         "REV-005",
         "REV-006"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "REV-004",
+          "REV-005"
+        ],
+        "context_only": [
+          "REV-001",
+          "REV-002",
+          "REV-003",
+          "REV-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.history",
@@ -5574,7 +5806,20 @@
         "REV-005",
         "REV-006"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "REV-003"
+        ],
+        "context_only": [
+          "REV-001",
+          "REV-002",
+          "REV-004",
+          "REV-005",
+          "REV-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.final",
@@ -5587,7 +5832,22 @@
         "STR-003",
         "STR-004"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "STR-001",
+          "STR-002"
+        ],
+        "context_only": [
+          "STR-003",
+          "STR-004"
+        ],
+        "proposed": [
+          "REP-001",
+          "REV-002",
+          "REV-005"
+        ]
+      }
     },
     {
       "id": "ws.density",
@@ -5602,7 +5862,18 @@
         "STR-003",
         "STR-004"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "STR-003"
+        ],
+        "context_only": [
+          "STR-001",
+          "STR-002",
+          "STR-004"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.nodes",
@@ -5617,7 +5888,18 @@
         "STR-003",
         "STR-004"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "STR-004"
+        ],
+        "context_only": [
+          "STR-001",
+          "STR-002",
+          "STR-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.dataset",
@@ -5631,7 +5913,16 @@
         "DS-002",
         "DS-003"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "DS-001",
+          "DS-002",
+          "DS-003"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
     },
     {
       "id": "ws.ml",
@@ -5644,7 +5935,15 @@
         "ML-001",
         "ML-002"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "ML-001",
+          "ML-002"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
     },
     {
       "id": "ws.smart",
@@ -5659,7 +5958,20 @@
         "NFR-REPRO-001",
         "UI-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "ENS-001"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "UI-001"
+        ],
+        "proposed": [
+          "UI-003"
+        ]
+      }
     },
     {
       "id": "ws.batch",
@@ -5671,7 +5983,14 @@
       "requirements": [
         "BAT-001"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "BAT-001"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
     },
     {
       "id": "ws.report",
@@ -5684,7 +6003,15 @@
         "EXP-001",
         "REP-001"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "EXP-001",
+          "REP-001"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
     },
     {
       "id": "ws.settings",
@@ -5713,7 +6040,34 @@
         "NFR-SEC-001",
         "NFR-SEC-002"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "NFR-UX-002",
+          "UI-001"
+        ],
+        "context_only": [
+          "NFR-COMP-001",
+          "NFR-COMP-002",
+          "NFR-DATA-001",
+          "NFR-DATA-002",
+          "NFR-OFF-001",
+          "NFR-PERF-001",
+          "NFR-PERF-002",
+          "NFR-PERF-003",
+          "NFR-REL-001",
+          "NFR-REL-002",
+          "NFR-REPRO-001",
+          "NFR-REPRO-002",
+          "NFR-SEC-001",
+          "NFR-SEC-002",
+          "NFR-UX-001",
+          "UI-002",
+          "UI-003",
+          "UI-004"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.log",
@@ -5730,7 +6084,24 @@
         "PROJ-007",
         "PROJ-008"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "PROJ-005"
+        ],
+        "context_only": [
+          "PROJ-001",
+          "PROJ-002",
+          "PROJ-003",
+          "PROJ-004",
+          "PROJ-006",
+          "PROJ-007",
+          "PROJ-008"
+        ],
+        "proposed": [
+          "NFR-UX-001"
+        ]
+      }
     },
     {
       "id": "ws.guide",
@@ -5743,7 +6114,18 @@
         "UI-003",
         "UI-004"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "UI-001"
+        ],
+        "context_only": [
+          "UI-002",
+          "UI-003",
+          "UI-004"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.library",
@@ -5756,7 +6138,18 @@
         "UI-003",
         "UI-004"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "UI-002",
+          "UI-003"
+        ],
+        "context_only": [
+          "UI-001",
+          "UI-004"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.extensions",
@@ -5773,7 +6166,22 @@
         "QGIS-001",
         "GEE-001"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "DET-006",
+          "GEE-001",
+          "QGIS-001"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.project",
@@ -5793,7 +6201,22 @@
         "PROJ-007",
         "PROJ-008"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "PROJ-001",
+          "PROJ-002",
+          "PROJ-004",
+          "PROJ-006",
+          "PROJ-007",
+          "PROJ-008"
+        ],
+        "context_only": [
+          "PROJ-003",
+          "PROJ-005"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "ws.transform",
@@ -5811,7 +6234,23 @@
         "DATA-008",
         "DATA-009"
       ],
-      "trace_origin": "registry"
+      "trace_origin": "registry",
+      "trace_review": {
+        "direct": [
+          "DATA-006"
+        ],
+        "context_only": [
+          "DATA-001",
+          "DATA-002",
+          "DATA-003",
+          "DATA-004",
+          "DATA-005",
+          "DATA-007",
+          "DATA-008",
+          "DATA-009"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.storage",
@@ -5847,7 +6286,20 @@
         "NFR-PERF-003",
         "PROJ-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "PROJ-003"
+        ],
+        "context_only": [
+          "DATA-001",
+          "DATA-002",
+          "DATA-008",
+          "DATA-009",
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.check",
@@ -5886,8 +6338,12 @@
             "Degrees"
           ],
           "mask": [
-            "Пропуски",
-            "NoData"
+            "Смешанные NoData",
+            "Mixed NoData"
+          ],
+          "empty": [
+            "Только NoData",
+            "All NoData"
           ]
         }
       },
@@ -5903,7 +6359,22 @@
         "NFR-PERF-003",
         "PROJ-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DATA-002",
+          "DATA-008"
+        ],
+        "context_only": [
+          "DATA-001",
+          "DATA-009",
+          "NFR-PERF-003",
+          "PROJ-003"
+        ],
+        "proposed": [
+          "PROJ-008"
+        ]
+      }
     },
     {
       "id": "param.crs",
@@ -5939,7 +6410,20 @@
         "NFR-PERF-003",
         "PROJ-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DATA-002",
+          "DATA-009"
+        ],
+        "context_only": [
+          "DATA-001",
+          "DATA-008",
+          "NFR-PERF-003",
+          "PROJ-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.resample",
@@ -5968,7 +6452,14 @@
       "requirements": [
         "DATA-006"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DATA-006"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
     },
     {
       "id": "param.type",
@@ -6023,7 +6514,22 @@
         "NFR-REPRO-001",
         "OSM-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DATA-003",
+          "DATA-004",
+          "DATA-005"
+        ],
+        "context_only": [
+          "DATA-006",
+          "NFR-PERF-003",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "OSM-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.objects",
@@ -6061,7 +6567,18 @@
         "NFR-REPRO-001",
         "OSM-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "OSM-001"
+        ],
+        "context_only": [
+          "NFR-OFF-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.date",
@@ -6086,7 +6603,18 @@
         "NFR-REPRO-001",
         "OSM-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "OSM-001"
+        ],
+        "context_only": [
+          "NFR-OFF-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.method",
@@ -6147,7 +6675,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.sun",
@@ -6155,15 +6704,15 @@
       "prototype_key": "sun",
       "help_id": "help.sun",
       "draft": {
-        "units": "°",
+        "units": "deg",
         "default": "315",
-        "minimum": 0.0,
-        "maximum": 360.0,
-        "step": 1.0,
+        "minimum": 0,
+        "maximum": 359.99,
+        "step": 0.01,
         "options": {}
       },
       "compare_field": "desktop.field.azimuth",
-      "status": "CONFLICT",
+      "status": "PARTIAL",
       "related_actions": [
         "run"
       ],
@@ -6183,7 +6732,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "PRE-001"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.alt",
@@ -6191,15 +6761,15 @@
       "prototype_key": "alt",
       "help_id": "help.alt",
       "draft": {
-        "units": "°",
+        "units": "deg",
         "default": "45",
-        "minimum": 0.0,
-        "maximum": 90.0,
-        "step": 1.0,
+        "minimum": 0.01,
+        "maximum": 90,
+        "step": 0.01,
         "options": {}
       },
       "compare_field": "desktop.field.altitude",
-      "status": "CONFLICT",
+      "status": "PARTIAL",
       "related_actions": [
         "run"
       ],
@@ -6219,7 +6789,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "PRE-001",
+          "PRE-002"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.z",
@@ -6227,15 +6818,15 @@
       "prototype_key": "z",
       "help_id": "help.z",
       "draft": {
-        "units": "×",
+        "units": "factor",
         "default": "1",
-        "minimum": 0.01,
-        "maximum": 100.0,
-        "step": 0.01,
+        "minimum": 0.001,
+        "maximum": 1000,
+        "step": 0.001,
         "options": {}
       },
       "compare_field": "desktop.field.z_factor",
-      "status": "CONFLICT",
+      "status": "PARTIAL",
       "related_actions": [
         "run"
       ],
@@ -6255,7 +6846,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "PRE-001",
+          "PRE-002"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.vertical",
@@ -6263,15 +6875,15 @@
       "prototype_key": "vertical",
       "help_id": "help.vertical",
       "draft": {
-        "units": "m",
+        "units": "m/unit",
         "default": "1",
         "minimum": 1e-06,
-        "maximum": 1000.0,
-        "step": 1e-06,
+        "maximum": 10000,
+        "step": 1e-13,
         "options": {}
       },
       "compare_field": "desktop.field.vertical_factor",
-      "status": "CONFLICT",
+      "status": "PARTIAL",
       "related_actions": [
         "run"
       ],
@@ -6291,7 +6903,30 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003"
+        ],
+        "proposed": [
+          "DATA-002"
+        ]
+      }
     },
     {
       "id": "param.mode",
@@ -6340,7 +6975,30 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-005"
+        ],
+        "context_only": [
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": [
+          "DATA-007"
+        ]
+      }
     },
     {
       "id": "param.det",
@@ -6393,7 +7051,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005"
+        ],
+        "context_only": [
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.scale",
@@ -6402,11 +7081,15 @@
       "help_id": "help.scale",
       "draft": {
         "units": null,
-        "default": "1",
+        "default": "0",
         "minimum": null,
         "maximum": null,
         "step": null,
         "options": {
+          "0": [
+            "Отключено",
+            "Off"
+          ],
           "1": [
             "1×",
             "1×"
@@ -6415,14 +7098,66 @@
             "2×",
             "2×"
           ],
+          "3": [
+            "3×",
+            "3×"
+          ],
           "4": [
             "4×",
             "4×"
+          ],
+          "5": [
+            "5×",
+            "5×"
+          ],
+          "6": [
+            "6×",
+            "6×"
+          ],
+          "7": [
+            "7×",
+            "7×"
+          ],
+          "8": [
+            "8×",
+            "8×"
+          ],
+          "9": [
+            "9×",
+            "9×"
+          ],
+          "10": [
+            "10×",
+            "10×"
+          ],
+          "11": [
+            "11×",
+            "11×"
+          ],
+          "12": [
+            "12×",
+            "12×"
+          ],
+          "13": [
+            "13×",
+            "13×"
+          ],
+          "14": [
+            "14×",
+            "14×"
+          ],
+          "15": [
+            "15×",
+            "15×"
+          ],
+          "16": [
+            "16×",
+            "16×"
           ]
         }
       },
       "compare_field": "desktop.field.scale_factor",
-      "status": "CONFLICT",
+      "status": "PARTIAL",
       "related_actions": [
         "run"
       ],
@@ -6442,7 +7177,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "MSC-001"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.col",
@@ -6477,7 +7233,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005"
+        ],
+        "context_only": [
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.row",
@@ -6512,7 +7289,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005"
+        ],
+        "context_only": [
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.width",
@@ -6547,7 +7345,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005"
+        ],
+        "context_only": [
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.height",
@@ -6582,7 +7401,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005"
+        ],
+        "context_only": [
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.low",
@@ -6617,7 +7457,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001"
+        ],
+        "context_only": [
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.high",
@@ -6652,7 +7513,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001"
+        ],
+        "context_only": [
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.globalHigh",
@@ -6687,7 +7569,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001"
+        ],
+        "context_only": [
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.thresholds",
@@ -6732,7 +7635,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001"
+        ],
+        "context_only": [
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.sigma",
@@ -6767,7 +7691,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001"
+        ],
+        "context_only": [
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.logSigma",
@@ -6777,12 +7722,12 @@
       "draft": {
         "units": "px",
         "default": "1.2",
-        "minimum": 0.1,
-        "maximum": 10.0,
-        "step": 0.1,
+        "minimum": 0.5,
+        "maximum": 16,
+        "step": "any",
         "options": {}
       },
-      "status": "CONFLICT",
+      "status": "PARTIAL",
       "related_actions": [
         "run"
       ],
@@ -6802,7 +7747,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-002"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.logThreshold",
@@ -6812,12 +7778,12 @@
       "draft": {
         "units": "Δ",
         "default": "0.02",
-        "minimum": 0.0,
-        "maximum": 1.0,
-        "step": 0.01,
+        "minimum": 0,
+        "maximum": null,
+        "step": "any",
         "options": {}
       },
-      "status": "CONFLICT",
+      "status": "PARTIAL",
       "related_actions": [
         "run"
       ],
@@ -6837,7 +7803,29 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "validation": "finite, strictly positive for execution. Zero is not a valid job input.",
+      "trace_review": {
+        "direct": [
+          "DET-002"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.votes",
@@ -6845,11 +7833,11 @@
       "prototype_key": "votes",
       "help_id": "help.votes",
       "draft": {
-        "units": "N",
+        "units": "votes",
         "default": "20",
-        "minimum": 1.0,
-        "maximum": 1000000.0,
-        "step": 1.0,
+        "minimum": 1,
+        "maximum": 2147483647,
+        "step": 1,
         "options": {}
       },
       "compare_field": "desktop.field.global_min_votes",
@@ -6873,7 +7861,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-005"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.pixels",
@@ -6908,7 +7917,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-003",
+          "DET-004",
+          "DET-005"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.hough.window.min_length_m",
@@ -6944,7 +7974,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-005"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.hough.global.min_length_m",
@@ -6980,7 +8031,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-005"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.len",
@@ -7015,7 +8087,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "POST-001"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.from",
@@ -7050,7 +8143,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "POST-001"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.to",
@@ -7085,7 +8199,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "POST-001"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.gap",
@@ -7120,7 +8255,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "POST-003"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.angle",
@@ -7131,11 +8287,11 @@
         "units": "°",
         "default": "8",
         "minimum": 0.0,
-        "maximum": 90.0,
-        "step": 1.0,
+        "maximum": 89.99,
+        "step": 0.01,
         "options": {}
       },
-      "status": "CONFLICT",
+      "status": "PARTIAL",
       "related_actions": [
         "run"
       ],
@@ -7155,7 +8311,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "POST-003"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.offset",
@@ -7190,7 +8367,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "POST-003"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.dup",
@@ -7225,7 +8423,28 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "POST-003"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.radius",
@@ -7253,7 +8472,20 @@
         "NFR-REL-001",
         "NFR-REPRO-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "ENS-002"
+        ],
+        "context_only": [
+          "ENS-001",
+          "MSC-001",
+          "NFR-PERF-003",
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.overlap",
@@ -7281,7 +8513,20 @@
         "NFR-REL-001",
         "NFR-REPRO-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "ENS-002"
+        ],
+        "context_only": [
+          "ENS-001",
+          "MSC-001",
+          "NFR-PERF-003",
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.support",
@@ -7290,10 +8535,10 @@
       "help_id": "help.support",
       "draft": {
         "units": "m",
-        "default": "100",
-        "minimum": 1.0,
-        "maximum": 10000.0,
-        "step": 1.0,
+        "default": "0",
+        "minimum": 0,
+        "maximum": 1000000000,
+        "step": 0.001,
         "options": {}
       },
       "compare_field": "desktop.field.support_sigma",
@@ -7306,7 +8551,18 @@
         "LSM-002",
         "NFR-PERF-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "validation": "finite, strictly positive for execution. Zero is not a valid job input.",
+      "trace_review": {
+        "direct": [
+          "LSM-001"
+        ],
+        "context_only": [
+          "LSM-002",
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.cut",
@@ -7314,15 +8570,15 @@
       "prototype_key": "cut",
       "help_id": "help.cut",
       "draft": {
-        "units": "σ",
-        "default": "3",
-        "minimum": 1.0,
-        "maximum": 10.0,
-        "step": 1.0,
+        "units": "m",
+        "default": "0",
+        "minimum": 0,
+        "maximum": 1000000000,
+        "step": 0.001,
         "options": {}
       },
       "compare_field": "desktop.field.support_cutoff",
-      "status": "CONFLICT",
+      "status": "PARTIAL",
       "related_actions": [
         "support"
       ],
@@ -7331,7 +8587,18 @@
         "LSM-002",
         "NFR-PERF-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "validation": "finite, strictly positive for execution. Zero is not a valid job input.",
+      "trace_review": {
+        "direct": [
+          "LSM-001"
+        ],
+        "context_only": [
+          "LSM-002",
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.rose",
@@ -7369,7 +8636,18 @@
         "STR-001",
         "STR-002"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "STR-002"
+        ],
+        "context_only": [
+          "NFR-PERF-003",
+          "RANK-001",
+          "STR-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.weight",
@@ -7403,7 +8681,18 @@
         "STR-001",
         "STR-002"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "STR-002"
+        ],
+        "context_only": [
+          "NFR-PERF-003",
+          "RANK-001",
+          "STR-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.density",
@@ -7427,7 +8716,16 @@
         "NFR-PERF-003",
         "STR-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "STR-003"
+        ],
+        "context_only": [
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.units",
@@ -7459,7 +8757,16 @@
         "NFR-PERF-003",
         "STR-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "STR-003"
+        ],
+        "context_only": [
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.profile",
@@ -7483,7 +8790,16 @@
         "NFR-PERF-003",
         "RANK-002"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "RANK-002"
+        ],
+        "context_only": [
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.wl",
@@ -7507,7 +8823,16 @@
         "NFR-PERF-003",
         "RANK-002"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "RANK-002"
+        ],
+        "context_only": [
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.order",
@@ -7552,7 +8877,21 @@
         "REV-003",
         "REV-006"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "RANK-003"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "REV-001",
+          "REV-002",
+          "REV-003",
+          "REV-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.alttext",
@@ -7580,7 +8919,21 @@
         "REV-003",
         "REV-006"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REV-002"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "RANK-003",
+          "REV-001",
+          "REV-003",
+          "REV-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.limits",
@@ -7608,7 +8961,21 @@
         "REV-003",
         "REV-006"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REV-002"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "RANK-003",
+          "REV-001",
+          "REV-003",
+          "REV-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.rule",
@@ -7642,7 +9009,18 @@
         "REV-004",
         "REV-005"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REV-005"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "REV-004"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.chip",
@@ -7668,7 +9046,19 @@
         "NFR-REL-001",
         "NFR-REPRO-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DS-001"
+        ],
+        "context_only": [
+          "DS-002",
+          "DS-003",
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.stride",
@@ -7694,7 +9084,19 @@
         "NFR-REL-001",
         "NFR-REPRO-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DS-001"
+        ],
+        "context_only": [
+          "DS-002",
+          "DS-003",
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.buffer",
@@ -7720,7 +9122,19 @@
         "NFR-REL-001",
         "NFR-REPRO-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DS-002"
+        ],
+        "context_only": [
+          "DS-001",
+          "DS-003",
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.split",
@@ -7755,7 +9169,19 @@
         "NFR-REL-001",
         "NFR-REPRO-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DS-002"
+        ],
+        "context_only": [
+          "DS-001",
+          "DS-003",
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.model",
@@ -7793,7 +9219,18 @@
         "NFR-REL-001",
         "NFR-REPRO-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "ML-001"
+        ],
+        "context_only": [
+          "ML-002",
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.goal",
@@ -7827,7 +9264,19 @@
         "NFR-REPRO-001",
         "UI-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [],
+        "context_only": [
+          "ENS-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "UI-001"
+        ],
+        "proposed": [
+          "UI-003"
+        ]
+      }
     },
     {
       "id": "param.failure",
@@ -7860,7 +9309,19 @@
         "NFR-REL-001",
         "NFR-REPRO-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "NFR-REL-001"
+        ],
+        "context_only": [
+          "BAT-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": [
+          "UI-004"
+        ]
+      }
     },
     {
       "id": "param.tile",
@@ -7896,7 +9357,30 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": [
+          "DATA-007",
+          "NFR-PERF-002"
+        ]
+      }
     },
     {
       "id": "param.ram",
@@ -7916,7 +9400,16 @@
       "requirements": [
         "UI-002"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [],
+        "context_only": [
+          "UI-002"
+        ],
+        "proposed": [
+          "NFR-PERF-001"
+        ]
+      }
     },
     {
       "id": "param.path",
@@ -7936,7 +9429,16 @@
       "requirements": [
         "UI-002"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [],
+        "context_only": [
+          "UI-002"
+        ],
+        "proposed": [
+          "NFR-DATA-002"
+        ]
+      }
     },
     {
       "id": "param.expert",
@@ -7964,7 +9466,21 @@
         "REV-003",
         "REV-006"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REV-001"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "RANK-003",
+          "REV-002",
+          "REV-003",
+          "REV-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.sourceSet",
@@ -7988,7 +9504,20 @@
         "NFR-REPRO-001",
         "REP-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "REP-001"
+        ],
+        "proposed": [
+          "DS-003",
+          "REV-001",
+          "REV-002"
+        ]
+      }
     },
     {
       "id": "param.other",
@@ -8013,7 +9542,18 @@
         "REV-004",
         "REV-005"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REV-004"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "REV-005"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.opacity",
@@ -8034,7 +9574,16 @@
       "requirements": [
         "UI-002"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [],
+        "context_only": [
+          "UI-002"
+        ],
+        "proposed": [
+          "UI-001"
+        ]
+      }
     },
     {
       "id": "param.layoutName",
@@ -8054,7 +9603,16 @@
       "requirements": [
         "UI-002"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [],
+        "context_only": [
+          "UI-002"
+        ],
+        "proposed": [
+          "UI-001"
+        ]
+      }
     },
     {
       "id": "param.projectName",
@@ -8080,7 +9638,18 @@
         "PROJ-002",
         "PROJ-006"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "PROJ-001"
+        ],
+        "context_only": [
+          "NFR-PERF-003",
+          "PROJ-002",
+          "PROJ-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.setName",
@@ -8108,7 +9677,21 @@
         "REV-003",
         "REV-006"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REV-001"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "RANK-003",
+          "REV-002",
+          "REV-003",
+          "REV-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.radiusTPI",
@@ -8116,15 +9699,15 @@
       "prototype_key": "radiusTPI",
       "help_id": "help.radiusTPI",
       "draft": {
-        "units": "px",
-        "default": "14",
-        "minimum": 1.0,
-        "maximum": 100.0,
-        "step": 1.0,
+        "units": "m",
+        "default": "0",
+        "minimum": 0,
+        "maximum": 1000000000,
+        "step": 0.001,
         "options": {}
       },
       "compare_field": "desktop.field.tpi_radius",
-      "status": "CONFLICT",
+      "status": "PARTIAL",
       "related_actions": [
         "run"
       ],
@@ -8144,7 +9727,29 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "validation": "finite, strictly positive for execution. Zero is not a valid job input.",
+      "trace_review": {
+        "direct": [
+          "PRE-003"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.direction",
@@ -8168,7 +9773,17 @@
         "LSM-002",
         "NFR-PERF-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "LSM-001"
+        ],
+        "context_only": [
+          "LSM-002",
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.agreement",
@@ -8192,7 +9807,17 @@
         "LSM-002",
         "NFR-PERF-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "LSM-001"
+        ],
+        "context_only": [
+          "LSM-002",
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.persist",
@@ -8216,7 +9841,17 @@
         "LSM-002",
         "NFR-PERF-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "LSM-001"
+        ],
+        "context_only": [
+          "LSM-002",
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.morph",
@@ -8240,7 +9875,17 @@
         "LSM-002",
         "NFR-PERF-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "LSM-001"
+        ],
+        "context_only": [
+          "LSM-002",
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.minClass",
@@ -8264,7 +9909,16 @@
         "NFR-PERF-003",
         "RANK-002"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "RANK-002"
+        ],
+        "context_only": [
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.maxClass",
@@ -8288,7 +9942,16 @@
         "NFR-PERF-003",
         "RANK-002"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "RANK-002"
+        ],
+        "context_only": [
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.methodA",
@@ -8330,7 +9993,20 @@
         "NFR-REPRO-001",
         "UI-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "ENS-001"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "UI-001"
+        ],
+        "proposed": [
+          "UI-003"
+        ]
+      }
     },
     {
       "id": "param.methodB",
@@ -8372,7 +10048,20 @@
         "NFR-REPRO-001",
         "UI-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "ENS-001"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "UI-001"
+        ],
+        "proposed": [
+          "UI-003"
+        ]
+      }
     },
     {
       "id": "cmd.detection.window.canny_hough",
@@ -8401,7 +10090,29 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-005"
+        ],
+        "context_only": [
+          "BAT-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.detection.global",
@@ -8429,7 +10140,29 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-005"
+        ],
+        "context_only": [
+          "BAT-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.detection.window.log_hough",
@@ -8458,7 +10191,29 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-002",
+          "DET-005"
+        ],
+        "context_only": [
+          "BAT-001",
+          "DET-001",
+          "DET-003",
+          "DET-004",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.detection.window.lsd",
@@ -8487,7 +10242,29 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-003"
+        ],
+        "context_only": [
+          "BAT-001",
+          "DET-001",
+          "DET-002",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.detection.window.edlines",
@@ -8516,7 +10293,29 @@
         "PRE-002",
         "PRE-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DET-004"
+        ],
+        "context_only": [
+          "BAT-001",
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.ensemble",
@@ -8533,7 +10332,19 @@
         "NFR-REL-001",
         "NFR-REPRO-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "ENS-001",
+          "ENS-002"
+        ],
+        "context_only": [
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.review.compare",
@@ -8549,7 +10360,18 @@
         "REV-004",
         "REV-005"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REV-004",
+          "REV-005"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.dataset.export",
@@ -8566,7 +10388,19 @@
         "NFR-REL-001",
         "NFR-REPRO-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "DS-001",
+          "DS-003"
+        ],
+        "context_only": [
+          "DS-002",
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.report.dem",
@@ -8581,7 +10415,17 @@
         "NFR-REPRO-001",
         "REP-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REP-001"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.report.pdf",
@@ -8596,7 +10440,17 @@
         "NFR-REPRO-001",
         "REP-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REP-001"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.report.accepted",
@@ -8607,7 +10461,18 @@
         "STR-001",
         "REP-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REP-001",
+          "STR-001"
+        ],
+        "context_only": [],
+        "proposed": [
+          "REV-002",
+          "REV-005"
+        ]
+      }
     },
     {
       "id": "win.main",
@@ -8617,7 +10482,14 @@
       "requirements": [
         "UI-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "UI-001"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
     },
     {
       "id": "panel.assistant",
@@ -8627,7 +10499,16 @@
       "requirements": [
         "UI-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "UI-003"
+        ],
+        "context_only": [],
+        "proposed": [
+          "UI-002"
+        ]
+      }
     },
     {
       "id": "panel.parameters",
@@ -8637,7 +10518,16 @@
       "requirements": [
         "UI-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "UI-001"
+        ],
+        "context_only": [],
+        "proposed": [
+          "UI-002"
+        ]
+      }
     },
     {
       "id": "panel.navigation",
@@ -8647,7 +10537,14 @@
       "requirements": [
         "UI-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "UI-001"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.help.open",
@@ -8657,7 +10554,16 @@
       "requirements": [
         "UI-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [],
+        "context_only": [
+          "UI-003"
+        ],
+        "proposed": [
+          "UI-002"
+        ]
+      }
     },
     {
       "id": "cmd.menu.post",
@@ -8669,7 +10575,17 @@
         "POST-002",
         "POST-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "POST-001",
+          "POST-003"
+        ],
+        "context_only": [
+          "POST-002"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.review.endpoint",
@@ -8687,7 +10603,23 @@
         "REV-005",
         "REV-006"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REV-003"
+        ],
+        "context_only": [
+          "RANK-001",
+          "RANK-002",
+          "RANK-003",
+          "REV-001",
+          "REV-002",
+          "REV-004",
+          "REV-005",
+          "REV-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.str.disk",
@@ -8700,7 +10632,18 @@
         "STR-003",
         "STR-004"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "STR-003"
+        ],
+        "context_only": [
+          "STR-001",
+          "STR-002",
+          "STR-004"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.export.viewport",
@@ -8711,7 +10654,16 @@
         "EXP-001",
         "REP-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "EXP-001"
+        ],
+        "context_only": [
+          "REP-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.detection.guide",
@@ -8724,7 +10676,18 @@
         "UI-003",
         "UI-004"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "UI-002",
+          "UI-003"
+        ],
+        "context_only": [
+          "UI-001",
+          "UI-004"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.session.backup",
@@ -8741,7 +10704,21 @@
         "PROJ-007",
         "PROJ-008"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [],
+        "context_only": [
+          "PROJ-001",
+          "PROJ-002",
+          "PROJ-003",
+          "PROJ-004",
+          "PROJ-005",
+          "PROJ-006",
+          "PROJ-007",
+          "PROJ-008"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.states",
@@ -8758,7 +10735,23 @@
         "PROJ-007",
         "PROJ-008"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [],
+        "context_only": [
+          "PROJ-001",
+          "PROJ-002",
+          "PROJ-003",
+          "PROJ-004",
+          "PROJ-005",
+          "PROJ-006",
+          "PROJ-007",
+          "PROJ-008"
+        ],
+        "proposed": [
+          "UI-004"
+        ]
+      }
     },
     {
       "id": "cmd.ensemble.matrix",
@@ -8770,7 +10763,17 @@
         "ENS-002",
         "MSC-001"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "ENS-001"
+        ],
+        "context_only": [
+          "ENS-002",
+          "MSC-001"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.match.example",
@@ -8781,7 +10784,18 @@
         "ENS-001",
         "ENS-002"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "ENS-002"
+        ],
+        "context_only": [
+          "ENS-001"
+        ],
+        "proposed": [
+          "UI-003"
+        ]
+      }
     },
     {
       "id": "cmd.review.original",
@@ -8799,7 +10813,23 @@
         "REV-005",
         "REV-006"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "REV-003"
+        ],
+        "context_only": [
+          "RANK-001",
+          "RANK-002",
+          "RANK-003",
+          "REV-001",
+          "REV-002",
+          "REV-004",
+          "REV-005",
+          "REV-006"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "cmd.post.pairs",
@@ -8811,7 +10841,17 @@
         "POST-002",
         "POST-003"
       ],
-      "trace_origin": "audit_context"
+      "trace_origin": "audit_context",
+      "trace_review": {
+        "direct": [
+          "POST-003"
+        ],
+        "context_only": [
+          "POST-001",
+          "POST-002"
+        ],
+        "proposed": []
+      }
     },
     {
       "id": "param.component",
@@ -8856,7 +10896,281 @@
           ]
         }
       },
-      "compare_field": null
+      "compare_field": null,
+      "trace_review": {
+        "direct": [
+          "LSM-001",
+          "LSM-002"
+        ],
+        "context_only": [],
+        "proposed": []
+      }
+    },
+    {
+      "id": "cmd.guarded",
+      "status": "PARTIAL",
+      "execution": "reference_only",
+      "related_actions": [
+        "run"
+      ],
+      "trace_origin": "catalog proposal",
+      "requirements": [
+        "PRE-001",
+        "PRE-002",
+        "PRE-003",
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-005"
+        ],
+        "context_only": [
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
+    },
+    {
+      "id": "cmd.refine",
+      "status": "PARTIAL",
+      "execution": "reference_only",
+      "related_actions": [
+        "run"
+      ],
+      "trace_origin": "catalog proposal",
+      "requirements": [
+        "PRE-001",
+        "PRE-002",
+        "PRE-003",
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_review": {
+        "direct": [
+          "POST-001",
+          "POST-003"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "MSC-001",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-002",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
+    },
+    {
+      "id": "cmd.scale",
+      "status": "PARTIAL",
+      "execution": "reference_only",
+      "related_actions": [
+        "run"
+      ],
+      "trace_origin": "catalog proposal",
+      "requirements": [
+        "PRE-001",
+        "PRE-002",
+        "PRE-003",
+        "DET-001",
+        "DET-002",
+        "DET-003",
+        "DET-004",
+        "DET-005",
+        "POST-001",
+        "POST-002",
+        "POST-003",
+        "MSC-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_review": {
+        "direct": [
+          "MSC-001"
+        ],
+        "context_only": [
+          "DET-001",
+          "DET-002",
+          "DET-003",
+          "DET-004",
+          "DET-005",
+          "NFR-REL-001",
+          "NFR-REPRO-001",
+          "POST-001",
+          "POST-002",
+          "POST-003",
+          "PRE-001",
+          "PRE-002",
+          "PRE-003"
+        ],
+        "proposed": []
+      }
+    },
+    {
+      "id": "cmd.upgrade",
+      "status": "PARTIAL",
+      "execution": "reference_only",
+      "related_actions": [
+        "upgrade"
+      ],
+      "trace_origin": "catalog proposal",
+      "requirements": [
+        "PROJ-007",
+        "NFR-PERF-003"
+      ],
+      "trace_review": {
+        "direct": [
+          "PROJ-007"
+        ],
+        "context_only": [
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
+    },
+    {
+      "id": "cmd.relink",
+      "status": "PARTIAL",
+      "execution": "reference_only",
+      "related_actions": [
+        "relink"
+      ],
+      "trace_origin": "catalog proposal",
+      "requirements": [
+        "PROJ-004",
+        "PROJ-008",
+        "NFR-PERF-003"
+      ],
+      "trace_review": {
+        "direct": [
+          "PROJ-004",
+          "PROJ-008"
+        ],
+        "context_only": [
+          "NFR-PERF-003"
+        ],
+        "proposed": []
+      }
+    },
+    {
+      "id": "cmd.catalog",
+      "status": "PARTIAL",
+      "execution": "reference_only",
+      "related_actions": [
+        "artifact_catalog"
+      ],
+      "trace_origin": "catalog proposal",
+      "requirements": [
+        "REV-003",
+        "REV-006",
+        "ML-002",
+        "NFR-PERF-003"
+      ],
+      "trace_review": {
+        "direct": [
+          "ML-002",
+          "REV-003"
+        ],
+        "context_only": [
+          "NFR-PERF-003",
+          "REV-006"
+        ],
+        "proposed": []
+      }
+    },
+    {
+      "id": "cmd.export_guarded",
+      "status": "PARTIAL",
+      "execution": "reference_only",
+      "related_actions": [
+        "export_guarded"
+      ],
+      "trace_origin": "catalog proposal",
+      "requirements": [
+        "DET-001",
+        "EXP-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "EXP-001"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": [
+          "DET-005"
+        ]
+      }
+    },
+    {
+      "id": "cmd.export_global",
+      "status": "PARTIAL",
+      "execution": "reference_only",
+      "related_actions": [
+        "export_global"
+      ],
+      "trace_origin": "catalog proposal",
+      "requirements": [
+        "DET-001",
+        "DET-005",
+        "EXP-001",
+        "NFR-REL-001",
+        "NFR-REPRO-001"
+      ],
+      "trace_review": {
+        "direct": [
+          "DET-001",
+          "DET-005",
+          "EXP-001"
+        ],
+        "context_only": [
+          "NFR-REL-001",
+          "NFR-REPRO-001"
+        ],
+        "proposed": []
+      }
     }
   ]
 }
