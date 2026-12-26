@@ -1,0 +1,70 @@
+name: Verify Portable SBOM and bundled notice inventory
+on:
+  push:
+    branches: ['qa/installed-101-443d5a0']
+    paths: ['.github/workflows/portable-inventory.yml']
+permissions:
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Compare retained Portable payload to its CycloneDX and license inventories
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib, json, os, shutil, subprocess
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+
+          assert not os.environ.get("PYTHONOPTIMIZE")
+          sha = "443d5a0705a6714ed6f6836305060e6b7bc2bd57"
+          artifact = Path("artifact.zip")
+          with artifact.open("xb") as target:
+              subprocess.run(["gh","api","/repos/NickBurk/Lineament-Studio/actions/artifacts/17795896305/zip"],stdout=target,check=True)
+          with artifact.open("rb") as stream:
+              assert hashlib.file_digest(stream, "sha256").hexdigest()=="f8c9cf633b156ad0f0f60c4d9a9293e48c6ef988868fb3941242dd80a2ea1bb7"
+          with ZipFile(artifact) as outer, outer.open("LineamentStudio-Windows-x64-development-443d5a0705a6.zip") as stream, open("portable.zip","xb") as target:
+              shutil.copyfileobj(stream, target)
+          with ZipFile("portable.zip") as archive:
+              root = "LineamentStudio/"
+              paths = {p.removeprefix(root) for p in archive.namelist()}
+              assert len(paths)==len(archive.namelist())
+              def read(p):
+                  return json.loads(archive.read(root+p))
+              def digest(p):
+                  with archive.open(root+p) as stream:
+                      return hashlib.file_digest(stream, "sha256").hexdigest()
+              bom=read("SBOM.cdx.json")
+              build=read("BUILD.json")
+              assert build["commit"]==sha and bom["specVersion"]=="1.5" and bom["bomFormat"]=="CycloneDX"
+              assert bom["metadata"]["component"]["bom-ref"]=="lineament-studio@"+sha
+              assert bom["metadata"]["component"]["version"]==build["version"]
+              assert len({c["bom-ref"] for c in bom["components"]})==len(bom["components"])
+              libraries={c["name"]:c["version"] for c in bom["components"] if c["type"]=="library"}
+              licenses=read("LICENSES.json")
+              assert libraries=={c["name"]:c["version"] for c in licenses}
+              assert len(libraries)==len(licenses)
+              native={c["name"]:c for c in bom["components"] if c["type"]=="file"}
+              assert len(native)+len(libraries)==len(bom["components"])
+              assert set(native)=={p for p in paths if PurePosixPath(p).suffix.lower() in (".exe",".dll",".pyd") or PurePosixPath(p).name.lower()=="proj.db"}
+              for path, entry in native.items():
+                  assert entry["hashes"]==[{"alg":"SHA-256","content":digest(path)}]
+              prefix="THIRD_PARTY_NOTICES/"
+              index=read(prefix+"NOTICE_INDEX.json")
+              files=index["packaged_files"]
+              listed={prefix+row["path"] for row in files}
+              assert len(listed)==len(files)
+              assert listed=={p for p in paths if p.startswith(prefix)}-{prefix+"NOTICE_INDEX.json"}
+              for entry in files:
+                  assert digest(prefix+entry["path"])==entry["sha256"]
+                  if entry["component"] in libraries:
+                      assert libraries[entry["component"]]==entry["version"]
+              missing=set(index["components_without_notice_documents"])
+              covered={entry["component"] for entry in files}
+              assert not covered.intersection(missing)
+              assert set(libraries)<=covered|missing
+              print("INVENTORY",sha,"libraries",len(libraries),"native",len(native),"notices",len(files))
+              print("GAPS",json.dumps({"no_notice":sorted(missing),"undeclared":[c["name"] for c in licenses if c["license"]=="UNDECLARED"],"no_native_version":sum(not c.get("version") for c in native.values()),"scope":index["scope"]}))
