@@ -18,9 +18,25 @@ def table(file):
             yield [item.strip() for item in line.split("|")[1:-1]]
 
 
+def check_ui(review, instructions):
+    """Catch stale checkout pins and mismatched archive versions before handoff."""
+    version = review["candidate"]
+    require(re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", version), "UI version")
+    path = f"ui-design/{version}/Lineament_UI_{version}.zip"
+    for field in ("audit_commit", "design_commit", "original_commit"):
+        pin = review[field]
+        require(re.fullmatch(r"[a-f0-9]{40}", pin) and pin in instructions, field)
+    require(f"blob/{review['original_commit']}/{path}" in instructions, "UI original")
+    for field in ("archive_sha256", "catalog_sha256"):
+        require(re.fullmatch(r"[a-f0-9]{64}", review[field]), field)
+    require(f'$expected = "{review["archive_sha256"]}"' in instructions, "UI digest")
+    require(f"{version} · {review['status']}" in instructions, "UI status")
+
+
 def check(root=ROOT):
     data = root / "docs/handover"
     manifest = json.loads((data / "HANDOVER_MANIFEST.json").read_bytes())
+    check_ui(manifest["ui_review"], (data / "UI_STATUS.md").read_text(encoding="utf-8"))
     for name in manifest["documents"]:
         require((data / name).is_file(), name)
     for page in [*data.glob("*.md"), root / "OPENCODE_MIGRATION_READY.md"]:

@@ -30,3 +30,23 @@ def test_windows_setup_checks_installed_packages_without_source_injection():
         assert command in (root / f"docs/handover/{name}.md").read_text(
             encoding="utf-8"
         )
+
+
+def test_ui_instructions_reject_stale_pins():
+    import json
+    from pathlib import Path
+
+    import pytest
+
+    from scripts.check_handover import check_ui
+
+    root = Path(__file__).resolve().parents[1] / "docs/handover"
+    review = json.loads((root / "HANDOVER_MANIFEST.json").read_bytes())["ui_review"]
+    instructions = (root / "UI_STATUS.md").read_text(encoding="utf-8")
+    for field in ("audit_commit", "design_commit", "original_commit", "archive_sha256"):
+        with pytest.raises(ValueError):
+            check_ui(
+                review, instructions.replace(review[field], "0" * len(review[field]))
+            )
+    with pytest.raises(ValueError):
+        check_ui(review, instructions.replace("REVIEW", "APPROVED"))
