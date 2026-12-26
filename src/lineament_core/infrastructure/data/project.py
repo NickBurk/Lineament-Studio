@@ -512,9 +512,16 @@ class Project:
             self.checkpoint("artifact_promoted")
         if current != after:
             temp = internal(self.root, f"cache/{operation}.manifest")
-            if temp.exists():
-                temp.unlink()
-            write(temp, after)
+            try:
+                write(temp, after)
+            except FileExistsError:
+                # A crash can leave a partial manifest. Its name alone cannot
+                # establish ownership. Replay the durable bytes exclusively.
+                logging.getLogger(__name__).warning(
+                    "Occupied manifest cache entry retained during recovery"
+                )
+                temp = internal(self.root, f"cache/{uuid4()}.manifest")
+                write(temp, after)
             self.checkpoint("manifest_staged")
             temp.replace(internal(self.root, "project.lspx"))
         self.checkpoint("manifest_installed")
@@ -556,16 +563,26 @@ class Project:
         self.checkpoint("catalog_committed")
         if item.get("file"):
             try:
-                self._cleanup(operation)
-            except PermissionError:
-                # The receipt is durable. A locked cache link must not invite a retry.
+                # After replay, only the promoted hard link is ours to remove.
+                self._cleanup(operation, final.stat())
+            except OSError:
+                # The receipt is durable. A failed unlink must not invite a retry.
                 logging.getLogger(__name__).warning(
                     "Committed publication staging cleanup failed"
                 )
 
-    def _cleanup(self, operation):
-        # The temporary manifest is consumed by replace during recovery.
-        internal(self.root, f"cache/{operation}.stage").unlink(missing_ok=True)
+    def _cleanup(self, operation, expected):
+        path = internal(self.root, f"cache/{operation}.stage")
+        try:
+            current = path.lstat()
+        except FileNotFoundError:
+            return
+        if not current.st_ino or not os.path.samestat(current, expected):
+            logging.getLogger(__name__).warning(
+                "Unrelated publication cache entry retained"
+            )
+            return
+        path.unlink(missing_ok=True)
 
     def _publish(
         self,
@@ -593,7 +610,7 @@ class Project:
             or internal(self.root, f"cache/{operation}.manifest").exists()
         ):
             raise FileExistsError("Publication cache entry already exists")
-        owns_stage = False
+        stage_identity = None
         item = {"result": result, "relink": relink}
         if catalog_artifact is not None:
             item["catalog_artifact"] = catalog_artifact
@@ -603,7 +620,7 @@ class Project:
                 if source.stat().st_size > shutil.disk_usage(self.root).free:
                     raise OSError("Insufficient disk space for staged copy")
                 with source.open("rb") as inp, stage.open("xb") as out:
-                    owns_stage = True
+                    stage_identity = os.fstat(out.fileno())
                     copy_stream(inp, out, cancelled)
                     out.flush()
                     os.fsync(out.fileno())
@@ -658,9 +675,12 @@ class Project:
                     logging.getLogger(__name__).warning(
                         "Prepared transaction outcome unknown; staging retained"
                     )
-            if owns_stage and intent_state in ("NOT_STARTED", "ROLLED_BACK"):
+            if stage_identity is not None and intent_state in (
+                "NOT_STARTED",
+                "ROLLED_BACK",
+            ):
                 try:
-                    self._cleanup(operation)
+                    self._cleanup(operation, stage_identity)
                 except Exception:
                     logging.getLogger(__name__).warning(
                         "Operation staging cleanup failed"

@@ -620,7 +620,7 @@ def test_cleanup_failure_preserves_cancellation(seeded, monkeypatch, caplog):
         if point == "before_prepared_commit":
             requested = True
 
-    def cannot_cleanup(operation):
+    def cannot_cleanup(operation, expected):
         raise OSError("private cleanup detail")
 
     project.checkpoint = request
@@ -720,4 +720,52 @@ def test_stage_created_by_another_writer_is_not_rolled_back(seeded, monkeypatch)
         _compute(project, key)
     (other,) = cache.glob("*.stage")
     assert other.read_bytes() == b"other writer"
+    assert not Project.open(project.root).snapshot()["results"]
+
+
+@pytest.mark.parametrize("suffix", ["manifest", "stage"])
+def test_resume_preserves_reused_cache_name_after_promotion(seeded, suffix, caplog):
+    project, _, key = seeded
+
+    def stop(point):
+        if point == "artifact_promoted":
+            raise RuntimeError("interrupted")
+
+    project.checkpoint = stop
+    with pytest.raises(RuntimeError, match="interrupted"):
+        _compute(project, key)
+    (stage,) = (project.root / "cache").glob("*.stage")
+    path = stage.with_suffix("." + suffix)
+    if suffix == "stage":
+        # The promoted result still owns the original bytes via the other link.
+        stage.unlink()
+    with path.open("xb") as stream:
+        stream.write(b"other writer")
+    state = Project.open(project.root).snapshot()
+    assert path.read_bytes() == b"other writer"
+    assert "cache" in caplog.text
+    (saved,) = state["results"]
+    assert checksum(project.root / saved["path"]) == saved["checksum"]
+    assert Project.open(project.root).snapshot() == state
+    assert path.read_bytes() == b"other writer"
+
+
+def test_rollback_keeps_unrelated_replacement_of_staged_copy(seeded, caplog):
+    project, _, key = seeded
+    cache = project.root / "cache"
+
+    def interrupt(point):
+        if point == "staged":
+            (path,) = cache.glob("*.stage")
+            path.rename(cache / "moved")
+            with path.open("xb") as stream:
+                stream.write(b"other writer")
+            raise RuntimeError("interrupted")
+
+    project.checkpoint = interrupt
+    with pytest.raises(RuntimeError, match="interrupted"):
+        _compute(project, key)
+    (retained,) = cache.glob("*.stage")
+    assert retained.read_bytes() == b"other writer"
+    assert "cache" in caplog.text
     assert not Project.open(project.root).snapshot()["results"]
