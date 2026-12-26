@@ -20,7 +20,7 @@ jobs:
           import hashlib, io, os, subprocess, zipfile
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
-          artifacts = [[17815953279, "aeaacbb74f07574b6418bab540f3946f81460c93ebfd5c8a04cdbf7ba972bd0b", "core-junit-windows-latest"], [17815653581, "d3603f4678d0b7e42856e5d14a4907ccbdcee07a8ea557fe867a7bd67223ebe6", "core-junit-ubuntu-latest"], [17817180387, "666e199319a11b9050f296e8abd324733dff28d7c11942e47cf3f597e2bb4f72", "core-junit-windows-latest"], [17816632229, "57b677e67f791378567d6a1efc5aa04ecb07a8bd37f32fe9be1c2329acc40938", "core-junit-ubuntu-latest"], [17817130173, "35495501e8eafea605aca7a77b84fbc004361b22e269473661e0293b5e582077", "windows-dev-evidence-bbf2be0e614beb162edf19b7608bab28fb4948b2"]]
+          artifacts = [[17854086909, "0dc9701fdfd438e912846b29ae788c0c9974cc87d141119ecc4669993e760969", "core-junit-windows-latest"], [17853932199, "e648475c8140a6758bad191cc5f7ce5dbe5a065567994da50bc8b1b7b74b78a9", "core-junit-ubuntu-latest"], [17853533111, "055da6745f465441fcdee141f76c0c20fcc96087103189af7694d7e58e03dfba", "core-junit-ubuntu-latest"], [17853363908, "af86e90452c0acb803445d174182b0fedf7b265346755bf6cce393f165b60bf3", "core-junit-windows-latest"], [17854640902, "26293ff96bf8cb97e4167d11db35542aa68b6c1cfb71503fa86c406709d74ab2", "core-junit-windows-latest"], [17853023905, "686f64e54535f4329a496026c83719f8d0b034f69edd24a52c5141d94b8a734f", "core-junit-ubuntu-latest"], [17854273318, "79652b4189c2af73ecbbdb279f96b59eea54d0fb7e9b9f75af836c25bdcb7979", "core-junit-windows-latest"], [17853437823, "14d1846c3739d54a2968ae792bcb7dbccf220f76886f71e1147bf0216061791e", "core-junit-ubuntu-latest"]]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
               data = subprocess.check_output(["gh", "api", path])
@@ -29,7 +29,7 @@ jobs:
               expected = {s+"-junit.xml" for s in suites} if name.startswith("core-") else {"windows-dev-junit.xml"}
               counts = {}
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                  if ident in [17815953279, 17815653581, 17817180387, 17816632229]:
+                  if ident in [17854086909, 17853932199, 17853533111, 17853363908, 17854640902, 17853023905, 17854273318, 17853437823]:
                       import json
                       outcomes = json.loads(archive.read("catalog-predecessor.json"))
                       phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
