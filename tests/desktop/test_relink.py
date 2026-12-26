@@ -1,12 +1,12 @@
 """Locate and replace a missing Reference DEM through the live Qt controller."""
 
+import time
 from pathlib import Path
 from uuid import uuid4
 
 import numpy as np
 import rasterio
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
-from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 from rasterio.transform import Affine
 
@@ -37,10 +37,12 @@ def _dem(path, offset=0):
 
 
 def _wait(window):
-    for _ in range(1500):
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
         if not window._busy:
             return
-        QTest.qWait(20)
+        QCoreApplication.processEvents()
+        time.sleep(0.01)  # Yield the GIL to the project executor.
     raise AssertionError(window.statusBar().currentMessage())
 
 
@@ -184,6 +186,112 @@ def test_shutdown_discards_completed_relink_confirmation(tmp_path, monkeypatch):
             assert project.snapshot() == before
         finally:
             project.close()
+    finally:
+        controller.shutdown()
+        window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
+
+
+def test_relink_second_dem_preserves_job_input_and_excludes_old_detections(
+    tmp_path, monkeypatch
+):
+    app = QApplication.instance() or QApplication([])
+    first = tmp_path / "dem.tif"
+    second = tmp_path / "второй" / first.name
+    second.parent.mkdir()
+    _dem(first)
+    _dem(second, 20)
+    root = tmp_path / "project"
+    project = Project.create(root)
+    try:
+        first_id = project.add_dem(first, "reference")
+        second_id = project.add_dem(second, "reference")
+    finally:
+        project.close()
+    located = tmp_path / "новый путь" / first.name
+    located.parent.mkdir()
+    second.rename(located)
+    window = ProjectWindow("ru")
+    controller = ProjectController(window)
+    try:
+        controller.open_project(root)
+        _wait(window)
+        window.dem.setCurrentIndex(window.dem.findData(second_id))
+        assert not window.actions["run"].isEnabled()
+        assert window.actions["relink"].isEnabled()
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_guarded"))
+        for key in (
+            "export_global",
+            "export_guarded",
+            "standard_ensemble",
+            "tuning_preview",
+            "batch",
+        ):
+            assert not window.actions[key].isEnabled(), key
+        window.dem.setCurrentIndex(window.dem.findData(first_id))
+        assert window.actions["run"].isEnabled()
+        assert not window.actions["batch"].isEnabled()
+        window.dem.setCurrentIndex(window.dem.findData(second_id))
+        selected = []
+        window.dem.currentIndexChanged.connect(
+            lambda _: selected.append(window.dem.currentData())
+        )
+        monkeypatch.setattr(
+            QFileDialog, "getOpenFileName", lambda *_, **__: (str(located), "")
+        )
+        window.actions["relink"].trigger()
+        _wait(window)
+        assert window.dem.currentData() == second_id
+        assert first_id not in selected
+        assert window.actions["batch"].isEnabled()
+        assert window.actions["export_guarded"].isEnabled()
+        assert window.actions["run"].isEnabled()
+        window.algorithm.setCurrentIndex(window.algorithm.findData("canny_hough"))
+        controller.run_selected()
+        _wait(window)
+        (saved,) = controller.snapshot["results"]
+        assert saved["source_id"] == second_id
+        assert window.dem.currentData() == second_id
+        assert window.actions["ensemble"].isEnabled()
+        replacement = tmp_path / "замена.tif"
+        _dem(replacement, 30)
+        monkeypatch.setattr(
+            QFileDialog, "getOpenFileName", lambda *_, **__: (str(replacement), "")
+        )
+        monkeypatch.setattr(
+            QMessageBox, "question", lambda *_, **__: QMessageBox.StandardButton.Yes
+        )
+        window.actions["relink"].trigger()
+        _wait(window)
+        assert window.dem.currentData() == second_id
+        updated = next(
+            a for a in controller.snapshot["assets"] if a["asset_id"] == second_id
+        )
+        assert Path(updated["uri"]) == replacement
+        assert not window.actions["ensemble"].isEnabled()
+        assert window.actions["standard_ensemble"].isEnabled()
+        assert controller.snapshot["results"] == [saved]
+        window.layers.setCurrentItem(window.layers.topLevelItem(2))
+        assert window.actions["export"].isEnabled()
+
+        # Returning to identical bytes creates another revision, not the original.
+        monkeypatch.setattr(
+            QFileDialog, "getOpenFileName", lambda *_, **__: (str(located), "")
+        )
+        window.actions["relink"].trigger()
+        _wait(window)
+        controller.open_project(root)
+        _wait(window)
+        window.dem.setCurrentIndex(window.dem.findData(second_id))
+        restored = next(
+            a for a in controller.snapshot["assets"] if a["asset_id"] == second_id
+        )
+        assert restored["checksum"] == saved["provenance"]["source_checksum"]
+        assert restored["source_version_id"] != saved["provenance"]["source_version_id"]
+        assert not window.actions["ensemble"].isEnabled()
+        assert controller.snapshot["results"] == [saved]
+        assert app is QApplication.instance()
     finally:
         controller.shutdown()
         window.close()

@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from time import monotonic
 from uuid import UUID, uuid4
 
-from PySide6.QtCore import QObject, QProcess, Qt, QTimer
+from PySide6.QtCore import QObject, QProcess, QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
 from lineament_core.application import Job
@@ -415,7 +415,7 @@ class ProjectController(QObject):
         project = ProjectRef(UUID(snapshot["project_id"]))
         layers = []
         rasters = []
-        self.window.dem.clear()
+        choices = []
         for asset in snapshot["assets"]:
             status = self._source_status.get(asset["asset_id"], "available")
             available = status == "available"
@@ -434,7 +434,16 @@ class ProjectController(QObject):
                     visible=available,
                 )
             )
-            self.window.dem.addItem(name, asset["asset_id"])
+            choices.append((name, asset["asset_id"]))
+        # Rebuilding the list must not redirect a subsequent job to the first DEM.
+        dem = self.window.dem
+        selected = dem.currentData()
+        with QSignalBlocker(dem):
+            dem.clear()
+            for name, asset_id in choices:
+                dem.addItem(name, asset_id)
+            if selected is not None and (index := dem.findData(selected)) >= 0:
+                dem.setCurrentIndex(index)
         for result in snapshot["results"]:
             provenance = result["provenance"]
             info = provenance["output"]
@@ -502,9 +511,16 @@ class ProjectController(QObject):
         self.window.relink_available = (
             asset is not None and asset["storage_mode"] == "reference"
         )
-        self.window.ensemble_available = self.snapshot is not None and any(
+        self.window.batch_sources_available = self.snapshot is not None and all(
+            self._source_status.get(item["asset_id"], "available") == "available"
+            for item in self.snapshot["assets"]
+        )
+        # Match the source identity filter in science.ensemble.read_detection_runs.
+        self.window.ensemble_available = asset is not None and any(
             row["source_id"] == source_id
             and row["provenance"]["algorithm"] in DETECTORS
+            and row["provenance"]["source_version_id"] == asset["source_version_id"]
+            and row["provenance"]["source_checksum"] == asset["checksum"]
             for row in self.snapshot["results"]
         )
         self.window._update_actions()
