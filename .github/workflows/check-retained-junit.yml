@@ -20,7 +20,7 @@ jobs:
           import hashlib, io, os, subprocess, zipfile
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
-          artifacts = [[17881220222, "700ec6dc430c37c95ab4d95992aba1fa43d3dfbdc2dc3ef9bbd9cda62bb84b23", "core-junit-ubuntu-latest"], [17880683339, "1ca7c3424662a91de051270d5f55a461b4548dafec624ee8848e059225c29b1b", "core-junit-windows-latest"], [17881136048, "473d13aebdb33d637d6879887f23e780d8080cf81c43056e916820f1c6a0c411", "core-junit-ubuntu-latest"], [17880788862, "e1d1789d424130da07d5152741e3595ac9e08bbe73d930c24d0cc5f6a0d5f104", "core-junit-windows-latest"], [17880372576, "e3a43685aefb69bc6dc7c62e83cd8a227c15391b964e9623b74f8b4bd697ee55", "windows-dev-evidence-98fc89dd56420e5c04480cb2b279e7f59db65a45"]]
+          artifacts = [[17881142232, "04a347a9f6eeed2548684fe36df52f5da73dc1bf0fbaca5d67bf92cea68bfda4", "core-junit-ubuntu-latest"], [17880653742, "dfbcea0919059d90ea02ecb3a749ad7d7e5329b5fb6ed8b8b2aef02933ec6d4c", "core-junit-windows-latest"], [17881650305, "6d74ea3b61ba3bc3ce8d3035809d81f2c992c1df101078f2407ecc338afb87f3", "core-junit-windows-latest"], [17881425359, "749af5266014f4c5e3af31517d0c2e57bf270fe32861ac33029d8b24b4ef3ddb", "core-junit-ubuntu-latest"], [17880872114, "22e347277efea485e8832a65dad0ffb50f6ce3f3da456f63afaf43fd8ff9a2ba", "windows-dev-evidence-a1da326cef8313a673f20e883878d6ea3d053f97"]]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
               data = subprocess.check_output(["gh", "api", path])
@@ -28,8 +28,9 @@ jobs:
                   raise ValueError(f"{ident} unexpected digest")
               expected = {s+"-junit.xml" for s in suites} if name.startswith("core-") else {"windows-dev-junit.xml"}
               counts = {}
+              identities = set()
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                  if ident in [17881220222, 17880683339, 17881136048, 17880788862]:
+                  if ident in [17881142232, 17880653742, 17881650305, 17881425359]:
                       import json
                       outcomes = json.loads(archive.read("catalog-predecessor.json"))
                       phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
@@ -55,7 +56,8 @@ jobs:
                               raise ValueError(f"{ident} {key} {field}")
                       if any(c.tag in ("failure", "error", "skipped") for case in cases for c in case):
                           raise ValueError(f"{ident} {key} unsuccessful case")
+                      identities.update((case.attrib["classname"],case.attrib["name"]) for case in cases)
                       counts[key] = count
               if set(counts) != expected:
                   raise ValueError(f"{ident} missing evidence")
-              print(ident, name, counts, "total", sum(counts.values()), "failures/errors/skipped 0")
+              print(ident, name, counts, "executions", sum(counts.values()), "distinct JUnit IDs", len(identities), "failures/errors/skipped 0")
