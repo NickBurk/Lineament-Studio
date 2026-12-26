@@ -94,7 +94,7 @@ from lineament_core.science.hillshade import VERSION as HILLSHADE_VERSION
 from lineament_core.science.slope import VERSION as SLOPE_VERSION
 from lineament_core.science.user_ranking import save_profile
 from lineament_core.diagnostics import ErrorCode
-from lineament_core.wire import Cancel, decode_event, encode_command
+from lineament_core.wire import MAX_FRAME_BYTES, Cancel, decode_event, encode_command
 
 from .consensus_dialog import consensus_choices
 from .detection_window import detection_window
@@ -1647,9 +1647,11 @@ class ProjectController(QObject):
         self._lifecycle = JobLifecycle(job)
         self._job = job
         self._buffer.clear()
+        self._stderr_size = 0
         process = QProcess(self)
         self._process = process
         process.readyReadStandardOutput.connect(self._read_events)
+        process.readyReadStandardError.connect(self._drain_stderr)
         process.started.connect(lambda: process.write(command))
         process.errorOccurred.connect(self._process_error)
         process.finished.connect(self._process_finished)
@@ -1695,12 +1697,22 @@ class ProjectController(QObject):
             f"{summary} — {detail}" if detail else summary
         )
 
+    def _drain_stderr(self):
+        # Drain during execution. Never retain paths, signed URLs or credentials.
+        self._stderr_size += self._process.readAllStandardError().size()
+
     def _read_events(self):
-        self._buffer.extend(self._process.readAllStandardOutput().data())
-        while b"\n" in self._buffer:
-            boundary = self._buffer.index(b"\n") + 1
-            frame = bytes(self._buffer[:boundary])
-            del self._buffer[:boundary]
+        while self._process.bytesAvailable():
+            # QIODevice.readLine reserves one byte for the trailing NUL.
+            chunk = self._process.readLine(MAX_FRAME_BYTES + 1 - len(self._buffer))
+            if not chunk:
+                return
+            self._buffer.extend(chunk.data())
+            if not self._buffer.endswith(b"\n") and len(self._buffer) < MAX_FRAME_BYTES:
+                continue
+            # At the limit even a missing newline is already a Wire error.
+            frame = bytes(self._buffer)
+            self._buffer.clear()
             try:
                 self._lifecycle.accept_frame(frame)
                 if self._lifecycle.state is JobState.FAILED:
@@ -1753,14 +1765,14 @@ class ProjectController(QObject):
             self.window.show_problem(f"Worker process error: {error}")
 
     def _process_finished(self, returncode, status):
-        stderr_size = self._process.readAllStandardError().size()
-        if stderr_size:
-            # Third-party tracebacks can include paths, signed URLs and credentials.
-            logging.getLogger(__name__).error(
+        self._drain_stderr()
+        if self._stderr_size:
+            logging.getLogger(__name__).log(
+                logging.WARNING if returncode == 0 else logging.ERROR,
                 "Worker %s exited with code %d, stderr bytes: %d",
                 self._job.id,
                 returncode,
-                stderr_size,
+                self._stderr_size,
             )
         self._read_events()
         process = self._process
