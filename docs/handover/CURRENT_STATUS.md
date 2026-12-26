@@ -7,7 +7,7 @@
 | Исследовательский MVP | Есть сквозной инженерный профиль на контролируемых DEM. Нужна экспертная оценка реальных территорий |
 | Core | Версионные алгоритмы, Worker и Storage, исторические readers. Открыты threat model, восстановление на Windows, ресурсы |
 | Desktop | Реальные команды и карта, очередь, review, dataset и ML. Не приняты все ошибки, доступность, layouts и история |
-| UI/UX | #100 REVIEW 0.11.0, исходный ZIP DRAFT, без замены Desktop |
+| UI/UX | #100 REVIEW 0.11.1, исходный ZIP DRAFT, без замены Desktop |
 | Наука | Аналитические тесты и синтетические данные. Нет полной региональной валидации |
 | Доставка | Тестировались Windows development packages. Нет финального RC на текущей интеграции |
 | Документация | Есть нормативный комплект, RU guide, этот срез. Подтвердить по конечной сборке |
@@ -35,3 +35,10 @@
 - Для #102 тест Windows в кириллическом checkout 51701604012 выявил No module named lineament_desktop. Следующий срез применяет обычную установку wheel. В свежей Linux-копии с кириллицей подтверждены изолированный импорт, Worker и 6 тестов handover и Desktop. Для этого изменения проверить актуальное Windows QA в PR.
 
 Обновление после #105 fff24eb15637af6d707afe00248366a6602276bf. Проверены пустые результаты и идентификация слоёв, JUnit 51797794930 — по 992 теста на двух ОС, 97 Windows development. Кандидат отдельно от базы. В приватном run 51700962280 сборка Rasterio прошла, GitHub отказал в upload-artifact по квоте. Совместимость пропущена. До восстановления места не повторять и не продвигать wheel.
+
+
+## Обновление для передачи 0.11.1
+
+База #99 пока прежняя. Кандидаты #100–107 открыты на integration/phase-2-3-baseline. Нет независимого одобрения на момент среза. [#104](https://github.com/NickBurk/Lineament-Studio/pull/104#issuecomment-8080032531) защищает соседние файлы при recovery, [#106](https://github.com/NickBurk/Lineament-Studio/pull/106#issuecomment-8079918734) восстанавливает выбранный источник по UUID, [#107](https://github.com/NickBurk/Lineament-Studio/pull/107#issuecomment-8080073858) ограничивает незаконченные кадры и вычитывает stderr. Не смешивать достижения отдельных кандидатов с состоянием integration.
+
+До обновления документов UI локальное дерево df03ece5e337364505040afd736b5a46a842bb50 дало 601 уникальный Linux JUnit ID, включая 89 Desktop, и smoke установленного wheel, QGIS 3.40.6 SINGLE/Hillshade/Ensemble, Modeler и Batch. Учитывать повторы поднаборов при чтении ранних итогов CI. Проверки joint tree не заменяют точный merge SHA или Windows. Публичный [аудит SBOM](https://github.com/NickBurk/Lineament-Studio/pull/101#issuecomment-8079866534) сохраняет открытым вопрос лицензии продукта OQ-12. Для LS-AUD-008 проверить последнюю попытку [приватного run](https://github.com/NickBurk/Lineament-Studio-Dependencies/actions/runs/51868258635), обе попытки остановились до сборки с Artifact storage quota has been hit. Не повторять до подтверждения свободной квоты.

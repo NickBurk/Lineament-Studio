@@ -103,5 +103,17 @@
     "ls-status",
     "ls-test",
     "ls-ui-audit"
-  ]
+  ],
+  "ui_review": {
+    "candidate": "0.11.1",
+    "status": "REVIEW",
+    "design_commit": "27189bc36ddbb3f6b14d4a0f5ec8b72e3135e3c7",
+    "original_commit": "529553982d0465d0a3a9d950410b3556150a3787",
+    "archive_sha256": "e7ff13ffafc08d747856e9121272a14eec23466b8a0559db65099160d61dd558",
+    "audit_commit": "b3468b64f694333d9b972e4a9f9ee076553875c6",
+    "audit_pr": 100,
+    "workflow": 51969176162,
+    "catalog_sha256": "cf920f2b2640be9910ac8fdfc91cd6f1589ca332c4904f8b8cee55f028ccdf09",
+    "approved_groups": []
+  }
 }
