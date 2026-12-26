@@ -39,7 +39,21 @@
       "approval": null,
       "original_commit": "919ba86efc6a40d7c27d3072c8b215b018148f79",
       "embedded_status": "DRAFT"
+    },
+    {
+      "version": "0.11.1",
+      "status": "REVIEW",
+      "directory": "ui-design/0.11.1/",
+      "expected_archive": "Lineament_UI_0.11.1.zip",
+      "received": true,
+      "sha256": "e7ff13ffafc08d747856e9121272a14eec23466b8a0559db65099160d61dd558",
+      "bytes": 230642,
+      "source_baseline": "3d6847397206bfcc33dbcd7569a17f6a40400545",
+      "registry": "design/contracts/registry.json",
+      "approval": null,
+      "original_commit": "529553982d0465d0a3a9d950410b3556150a3787",
+      "embedded_status": "DRAFT"
     }
   ],
-  "candidate": "0.11.0"
+  "candidate": "0.11.1"
 }
