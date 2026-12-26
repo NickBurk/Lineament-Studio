@@ -20,7 +20,7 @@ jobs:
           import hashlib, io, os, subprocess, zipfile
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
-          artifacts = [[17881142232, "04a347a9f6eeed2548684fe36df52f5da73dc1bf0fbaca5d67bf92cea68bfda4", "core-junit-ubuntu-latest"], [17880653742, "dfbcea0919059d90ea02ecb3a749ad7d7e5329b5fb6ed8b8b2aef02933ec6d4c", "core-junit-windows-latest"], [17881650305, "6d74ea3b61ba3bc3ce8d3035809d81f2c992c1df101078f2407ecc338afb87f3", "core-junit-windows-latest"], [17881425359, "749af5266014f4c5e3af31517d0c2e57bf270fe32861ac33029d8b24b4ef3ddb", "core-junit-ubuntu-latest"], [17880872114, "22e347277efea485e8832a65dad0ffb50f6ce3f3da456f63afaf43fd8ff9a2ba", "windows-dev-evidence-a1da326cef8313a673f20e883878d6ea3d053f97"]]
+          artifacts = [[17881885229, "d883011cd5845d509309a03df0d713f4de31834701e19ad5e41fb98d697abcb6", "core-junit-windows-latest"], [17880853247, "fcbb7b0603a106d42d4abd2545ddf240f9669bb1ca37383512b3ff6715d037e1", "core-junit-ubuntu-latest"], [17881117783, "af99124409b40f06dbea04dd4a25c9c41197fe0e6d53099155a0416bb92d9e0f", "core-junit-windows-latest"], [17881026836, "8f4b5ec03e4a801bcbaa09224a71a8b46c163cff4184cfd9387e089058c8d009", "core-junit-ubuntu-latest"], [17880803599, "1448eb49dbac838fb59c0c99c1b4a0a74ab443d3dc8ac5bab63b08590989e087", "windows-dev-evidence-020f31a5e0ba9f6ed5e6d7263a2fa277244a6a8e"]]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
               data = subprocess.check_output(["gh", "api", path])
@@ -30,7 +30,7 @@ jobs:
               counts = {}
               identities = set()
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                  if ident in [17881142232, 17880653742, 17881650305, 17881425359]:
+                  if ident in [17881885229, 17880853247, 17881117783, 17881026836]:
                       import json
                       outcomes = json.loads(archive.read("catalog-predecessor.json"))
                       phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
