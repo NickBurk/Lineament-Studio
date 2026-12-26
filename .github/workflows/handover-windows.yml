@@ -31,7 +31,7 @@ jobs:
       - name: Verify the delivery archive against pinned Git files without running prototypes
         shell: python
         run: |
-          import hashlib, json, zipfile, io
+          import hashlib, json, zipfile, io, subprocess
           from pathlib import Path
           code=Path("Разработка проекта")
           archive=Path("Архив/Lineament-OpenCode-a71b661.zip")
@@ -47,7 +47,12 @@ jobs:
               for name,h in hashes.items():
                   assert digest(z.read(name))==h,name
                   if name.startswith(("docs/handover/",".opencode/","scripts/")):
-                      assert z.read(name)==(code/name).read_bytes(),name
+                      blob=subprocess.check_output(["git","show","HEAD:"+name],cwd=code)
+                      assert z.read(name)==blob,name
+                      disk=(code/name).read_bytes()
+                      if disk!=blob:
+                          assert disk==blob.replace(b"\n",b"\r\n"),name
+                          print("Checkout CRLF only:",name)
               review=json.loads(z.read("docs/handover/HANDOVER_MANIFEST.json"))["ui_review"]
               assert digest(z.read("PR-100/docs/ui/UI_PARAMETER_CATALOG.json"))==review["catalog_sha256"]
               for v in json.loads(z.read("ui-design/VERSION_MANIFEST.json"))["versions"]:
