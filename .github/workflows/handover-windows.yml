@@ -1,4 +1,4 @@
-name: Clean Windows development setup for 1b679a2
+name: Clean Windows development setup and UI 0.11.1 handover for a71b661
 on:
   push:
     branches: ['qa/opencode-clean-2a7cac0']
@@ -15,19 +15,56 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 1b679a20d20fc9be3607822998474da0a2aa7266
+          ref: a71b661c1ab1902bfa7eb3d18991bb04225da25d
           path: 'Разработка проекта'
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.11'
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 569c7f796e9e60176612fc183e9cf80120f650e2
+          path: 'Архив'
+          sparse-checkout: Lineament-OpenCode-a71b661.zip
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verify the delivery archive against pinned Git files without running prototypes
+        shell: python
+        run: |
+          import hashlib, json, zipfile, io
+          from pathlib import Path
+          code=Path("Разработка проекта")
+          archive=Path("Архив/Lineament-OpenCode-a71b661.zip")
+          def digest(data):
+              return hashlib.sha256(data).hexdigest()
+          assert digest(archive.read_bytes())=="745cf4201b23b96e00558016609727a2e18a5a959d96a14bfc9989cf91752000"
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+              paths=z.namelist()
+              assert len(paths)==len(set(n.casefold() for n in paths))==110
+              hashes={line[66:]:line[:64] for line in z.read("SHA256SUMS").decode().splitlines()}
+              assert set(hashes)==set(paths)-{"SHA256SUMS"}
+              for name,h in hashes.items():
+                  assert digest(z.read(name))==h,name
+                  if name.startswith(("docs/handover/",".opencode/","scripts/")):
+                      assert z.read(name)==(code/name).read_bytes(),name
+              review=json.loads(z.read("docs/handover/HANDOVER_MANIFEST.json"))["ui_review"]
+              assert digest(z.read("PR-100/docs/ui/UI_PARAMETER_CATALOG.json"))==review["catalog_sha256"]
+              for v in json.loads(z.read("ui-design/VERSION_MANIFEST.json"))["versions"]:
+                  if v["received"]:
+                      raw=z.read(v["directory"]+v["expected_archive"])
+                      assert digest(raw)==v["sha256"]
+                      with zipfile.ZipFile(io.BytesIO(raw)) as original:
+                          assert original.testzip() is None
+                          print(v["version"],len(original.namelist()),digest(raw))
+              print("110 handover entries checked")
       - name: Run documented PowerShell setup and check a real Qt event loop and Worker
         shell: pwsh
         working-directory: 'Разработка проекта'
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          if ((git rev-parse HEAD) -cne '1b679a20d20fc9be3607822998474da0a2aa7266') { throw 'Wrong ref' }
+          if ((git rev-parse HEAD) -cne 'a71b661c1ab1902bfa7eb3d18991bb04225da25d') { throw 'Wrong ref' }
           if (Test-Path .venv) { throw 'Expected a fresh environment' }
           if (!(Test-Path docs/handover/START_HERE.md)) { throw 'Missing start page' }
           python -m pip install uv==0.13.9
