@@ -1,0 +1,2840 @@
+{
+  "baseline": "ad6370b4ad26d4a6d15d30fd41c1e6fd038916c3",
+  "algorithms": [
+    {
+      "inventory_id": "hillshade",
+      "module_versions": {
+        "VERSION": "2.0.1",
+        "MULTIDIRECTIONAL_VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "hillshade@2.0.1"
+      ],
+      "modules": [
+        "src/lineament_core/science/hillshade.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Horn и освещение, DEM → рельефная тень",
+      "units_defaults_limits": "315°/45°, z=1, 512 px. Ошибка при неверном пересчёте высоты",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_hillshade.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "multidirectional",
+      "module_versions": {
+        "VERSION": "2.0.1",
+        "MULTIDIRECTIONAL_VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "multidirectional_hillshade@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/hillshade.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Взвешенное среднее положительной ламбертовой освещённости DEM",
+      "units_defaults_limits": "8 направлений через 45°, высота 45°, z=1, равные веса, 512 px. Не эквивалент GDAL",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_multidirectional.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "slope",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "slope@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/slope.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Horn 3×3 в физической метрике, DEM → градусы",
+      "units_defaults_limits": "1024 px, halo 1, контроль ≤1e-5° на плоскости, dem/source см. KNOWN_ISSUES",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_slope.py"
+      ],
+      "benchmark": {
+        "sha": "ad6370b4ad26d4a6d15d30fd41c1e6fd038916c3",
+        "scope": "Linux synthetic analytic plane only, GDAL_CACHEMAX=128, 2 CPU quota, 8 GiB cgroup. See ALGORITHM_STATUS.md for reproduction.",
+        "runs": [
+          {
+            "size": 1000,
+            "sec": 0.388,
+            "cpu_sec": 0.388,
+            "rss_KiB": 149988,
+            "sampled_output_bytes": 10344,
+            "output_bytes": 10344,
+            "valid": 995995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "90b5dde478bfd5bd1dce6ab63baf0cc4897defad084f249605694d04700496f4",
+            "output": "ae2ace25924a8cf2b00c3ff1b3d368a44908963e168e9853e0cd9e1d85eb0139"
+          },
+          {
+            "size": 5000,
+            "sec": 6.067,
+            "cpu_sec": 6.043,
+            "rss_KiB": 275824,
+            "sampled_output_bytes": 169547,
+            "output_bytes": 169547,
+            "valid": 24979995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "8a6c342d190af839a3d2bc3b100689fb1f68b12568d1ed29ceed3ccbad9409a4",
+            "output": "3a9362c8273e9c256d425b8d3729b3d97ec43e07410a56c4194f74f454dff3e5"
+          },
+          {
+            "size": 10000,
+            "sec": 24.492,
+            "cpu_sec": 24.361,
+            "rss_KiB": 294952,
+            "sampled_output_bytes": 568055,
+            "output_bytes": 568055,
+            "valid": 99959995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "b6351f24ed4d9c22bc0474e12ed3ea06a0b8b8ec8d44172ce100f6fcafaf381f",
+            "output": "327b90c90caf0227489e60507c9ffd4798e3f9fc87d80e1e3af5081d6b00a708"
+          },
+          {
+            "size": 20000,
+            "sec": 94.439,
+            "cpu_sec": 94.167,
+            "rss_KiB": 292156,
+            "sampled_output_bytes": 2138728,
+            "output_bytes": 2138728,
+            "valid": 399919995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "f5f479e7b94ad293ea264dd2a93685ea81d3f931a501ac92fd0eccdb94c2a0f8",
+            "output": "464980488f624d81f3496afec1c5c0122b1e7c4eeb8c25c6d68267738579a560"
+          }
+        ]
+      },
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "curvature",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "curvature_laplacian@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/curvature.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Физический лапласиан DEM → знаковая кривизна",
+      "units_defaults_limits": "1/м, не профильная кривизна",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_curvature.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "tpi",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "tpi@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/tpi.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Высота относительно соседей DEM",
+      "units_defaults_limits": "Радиус в м >0, начальный 0 требует ввода",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_tpi.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "lrm",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "local_relief@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/lrm.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Остаток после квадратичного тренда DEM",
+      "units_defaults_limits": "Радиус м >0, достаточно валидных соседей для определения поверхности",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_lrm.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "canny",
+      "module_versions": null,
+      "worker_profiles": [
+        "canny_hough@1.0.0",
+        "canny_hough@1.1.0",
+        "canny_hough@1.2.0",
+        "canny_hough@1.3.0",
+        "canny_hough@1.4.0",
+        "canny_hough@1.5.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/canny.py",
+        "src/lineament_core/science/tiled_canny.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Градиент, подавление немаксимумов, гистерезис → границы для Hough",
+      "units_defaults_limits": "σ 1 px, 20/60 окно, 20/80 глобально. Mixed только 1.4/1.5. Окно ≤1 млн px",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_canny.py",
+        "tests/science/test_masked_canny.py",
+        "tests/science/test_tiled_canny.py"
+      ],
+      "benchmark": "Historical synthetic evidence #69. Verify the measured revision and environment before reuse. No regional validation claim.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "log",
+      "module_versions": null,
+      "worker_profiles": [
+        "log_hough@1.0.0",
+        "log_hough@1.1.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/log.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Лапласиан гауссиана и нулевые переходы → границы для Hough",
+      "units_defaults_limits": "σ 1.2 px в [0.5,16], порог 0.02 >0. Только валидное окно",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_log.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "lsd",
+      "module_versions": null,
+      "worker_profiles": [
+        "lsd@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/lsd.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Прямой поиск сегментов LSD на окне DEM",
+      "units_defaults_limits": "Минимум 20 px, без Hough",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_lsd.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "edlines",
+      "module_versions": null,
+      "worker_profiles": [
+        "edlines@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/edlines.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Edge Drawing → отрезки",
+      "units_defaults_limits": "Минимум 20 px, без Hough",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_edlines.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "hough",
+      "module_versions": null,
+      "worker_profiles": [
+        "canny_hough@1.0.0",
+        "canny_hough@1.1.0",
+        "canny_hough@1.2.0",
+        "canny_hough@1.3.0",
+        "canny_hough@1.4.0",
+        "canny_hough@1.5.0",
+        "log_hough@1.0.0",
+        "log_hough@1.1.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/detection.py",
+        "src/lineament_core/science/global_hough.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Голосование ρ/θ и восстановление сегментов → проектная геометрия",
+      "units_defaults_limits": "Окно 1 px, π/180 рад, 20 голосов, 20 px, разрыв 2 px. Глобально 180 углов, 0 в UI значит 20 м. Не сшивать независимые Hough",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_global_hough.py",
+        "tests/science/test_detection.py"
+      ],
+      "benchmark": "Historical synthetic evidence #69. Verify the measured revision and environment before reuse. No regional validation claim.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "multiscale",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "canny_hough@1.3.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/multiscale.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Полные блоки DEM → агрегированная сетка для детекции",
+      "units_defaults_limits": "0 отключает, 1…16 px. Не совмещать с refine",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_multiscale.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "ensemble",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [],
+      "modules": [
+        "src/lineament_core/science/ensemble.py"
+      ],
+      "desktop": "ensemble",
+      "execution": "executor",
+      "input": "Результаты DEM + distance_m",
+      "output": "GeoJSON",
+      "method": "Сопоставление линий по расстоянию, углу и перекрытию → GeoJSON",
+      "units_defaults_limits": "distance_m >0, 15°, доля 0.5, один источник",
+      "fields": [
+        "ensemble_distance",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_ensemble.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "standard",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "standard_ensemble_export@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/ensemble_standard.py"
+      ],
+      "desktop": "standard_ensemble",
+      "execution": "worker",
+      "input": "DEM + distance_m",
+      "output": "GeoJSON",
+      "method": "Отмывки 8×3 → сопоставленные линии",
+      "units_defaults_limits": "1/2/4, окно 96…512 px, не глобальная серия",
+      "fields": [
+        "ensemble_distance",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_ensemble_standard.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "postprocessing",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "canny_hough@1.2.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/postprocess.py"
+      ],
+      "desktop": "run",
+      "execution": "worker",
+      "input": "Один DEM + настройки",
+      "output": "Растр или вектор в проекте",
+      "method": "Метрическая фильтрация, слияние и устранение дубликатов",
+      "units_defaults_limits": "До 2000, разрыв 0.2 м, смещение 0.1 м, дубли 0.15 м, угол 8°",
+      "fields": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_factor",
+        "vertical_unit",
+        "tile",
+        "tpi_radius",
+        "hough_length",
+        "global_min_votes",
+        "global_percentile",
+        "scale_factor",
+        "refine_lines",
+        "algorithm",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_postprocess.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "lsm_dem",
+      "module_versions": {
+        "VERSION": "1.0.0",
+        "FULL_VERSION": "1.1.0"
+      },
+      "worker_profiles": [],
+      "modules": [
+        "src/lineament_core/science/support_map.py",
+        "src/lineament_core/science/support_evidence.py"
+      ],
+      "desktop": "support",
+      "execution": "executor",
+      "input": "Результаты DEM, sigma_m, cutoff_m, full",
+      "output": "ZIP с LSM",
+      "method": "Пространственная, направленная, масштабная и морфометрическая поддержка → ZIP карт",
+      "units_defaults_limits": "σ и отсечение в м >0, 0 требует ввода, полный режим по запросу, не вероятность разлома",
+      "fields": [
+        "support_sigma",
+        "support_cutoff",
+        "support_full",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_support_map.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "structure",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [],
+      "modules": [
+        "src/lineament_core/science/structure.py",
+        "src/lineament_core/science/orientation.py"
+      ],
+      "desktop": "statistics",
+      "execution": "executor",
+      "input": "DEM и его результаты",
+      "output": "ZIP статистики и рангов",
+      "method": "Проектные линии → длина, прямолинейность, осевая роза",
+      "units_defaults_limits": "м, modulo 180°, 18 интервалов, до 2000 линий",
+      "fields": [
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_structure.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "density",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [],
+      "modules": [
+        "src/lineament_core/science/density.py"
+      ],
+      "desktop": "density",
+      "execution": "executor",
+      "input": "DEM, результаты и радиус м",
+      "output": "ZIP плотности",
+      "method": "Равномерное дисковое ядро в наблюдаемой области → плотность",
+      "units_defaults_limits": "Радиус м >0, ≤10⁶ px и ≤2000 линий",
+      "fields": [
+        "density_radius",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_density.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "nodes",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [],
+      "modules": [
+        "src/lineament_core/science/nodes.py"
+      ],
+      "desktop": "nodes",
+      "execution": "executor",
+      "input": "DEM, угол и расстояния",
+      "output": "GeoJSON узлов",
+      "method": "Пересечения и сближения → кандидаты узлов",
+      "units_defaults_limits": "15°, сближение и объединение 0 м, ≤4000 событий",
+      "fields": [
+        "nodes_angle",
+        "nodes_convergence",
+        "nodes_merge",
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_nodes.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "geometric_rank",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [],
+      "modules": [
+        "src/lineament_core/science/ranking.py"
+      ],
+      "desktop": "statistics",
+      "execution": "executor",
+      "input": "DEM и его результаты",
+      "output": "ZIP статистики и рангов",
+      "method": "Средние ранги длины и прямолинейности → относительный балл",
+      "units_defaults_limits": "м и доля, зависит от когорты",
+      "fields": [
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_structure.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "user_rank",
+      "module_versions": null,
+      "worker_profiles": [],
+      "modules": [
+        "src/lineament_core/science/user_ranking.py"
+      ],
+      "desktop": "custom_rank",
+      "execution": "executor",
+      "input": "DEM + JSON профиля",
+      "output": "ZIP с пользовательским рангом",
+      "method": "Взвешенные метрики линий по профилю → пользовательский балл",
+      "units_defaults_limits": "JSON schema_version 1, ≤16384 байт, м, градусы, °/м, без неявного профиля",
+      "fields": [],
+      "tests": [
+        "tests/science/test_user_ranking.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "geological_order",
+      "module_versions": null,
+      "worker_profiles": [
+        "expert_review_snapshot@1.1.0"
+      ],
+      "modules": [
+        "src/lineament_core/review.py"
+      ],
+      "desktop": "review_snapshot",
+      "execution": "worker",
+      "input": "Результат, FID, эксперт, решение, предыдущий снимок при продолжении",
+      "output": "Новый JSON снимка",
+      "method": "Экспертная атрибуция линии → ревизия решения",
+      "units_defaults_limits": "Порядок отдельно от ранга. Уверенность 1…5, 0 в UI не назначено",
+      "fields": [],
+      "tests": [
+        "tests/test_geological_assignment.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "smart_tuning",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "dem_tuning_preview@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/tuning.py"
+      ],
+      "desktop": "tuning_preview",
+      "execution": "worker",
+      "input": "DEM + band",
+      "output": "JSON сравнения",
+      "method": "Окно DEM → сравнение настроек",
+      "units_defaults_limits": "Канал 1, локальный совет без автоматической замены",
+      "fields": [
+        "dem"
+      ],
+      "tests": [
+        "tests/science/test_tuning.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "smart_label_qa",
+      "module_versions": null,
+      "worker_profiles": [
+        "review_candidate_advice@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/review_advice.py"
+      ],
+      "desktop": "review_advice",
+      "execution": "worker",
+      "input": "Результат, расстояние, снимок",
+      "output": "JSON рекомендаций",
+      "method": "Снимок и когорта → порядок проверки и QA",
+      "units_defaults_limits": "Расстояние м, исходное решение сохраняется",
+      "fields": [
+        "ensemble_distance"
+      ],
+      "tests": [
+        "tests/science/test_review_advice.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "random_forest",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "train_review_forest@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/classical_forest.py"
+      ],
+      "desktop": "forest_train",
+      "execution": "worker",
+      "input": "Dataset, снимок и seed",
+      "output": "ZIP классической модели",
+      "method": "Аннотированные данные → ансамбль деревьев RF",
+      "units_defaults_limits": "Seed и правила разделения см. параметры, не переносить метрики на новый регион",
+      "fields": [],
+      "tests": [
+        "tests/science/test_classical_forest.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "extra_trees",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "train_review_extra_trees@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/classical_ensembles.py"
+      ],
+      "desktop": "forest_train",
+      "execution": "worker",
+      "input": "Dataset, снимок и seed",
+      "output": "ZIP классической модели",
+      "method": "Случайные разбиения деревьев → модель",
+      "units_defaults_limits": "Проверить территориальное разделение и seed",
+      "fields": [],
+      "tests": [
+        "tests/science/test_classical_ensembles.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    },
+    {
+      "inventory_id": "gradient_boost",
+      "module_versions": {
+        "VERSION": "1.0.0"
+      },
+      "worker_profiles": [
+        "train_review_gradient_boost@1.0.0"
+      ],
+      "modules": [
+        "src/lineament_core/science/classical_ensembles.py"
+      ],
+      "desktop": "forest_train",
+      "execution": "worker",
+      "input": "Dataset, снимок и seed",
+      "output": "ZIP классической модели",
+      "method": "Последовательная коррекция ансамбля → модель",
+      "units_defaults_limits": "Проверить независимую выборку и seed",
+      "fields": [],
+      "tests": [
+        "tests/science/test_classical_ensembles.py"
+      ],
+      "benchmark": "No separate benchmark credited here. Check dataset, hardware and SHA.",
+      "validation": "Engineering fixtures only",
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+    }
+  ],
+  "profiles": {
+    "canny_hough@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "vector"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "canny": {
+          "kind": "object",
+          "optional": false
+        },
+        "hough": {
+          "kind": "object",
+          "optional": false
+        },
+        "percentile": {
+          "default": false,
+          "kind": "boolean",
+          "optional": false
+        },
+        "window": {
+          "kind": "array",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.DETECTORS",
+      "spec": "03_ALGORITHMS/DETECTION_ENGINE.md"
+    },
+    "canny_hough@1.1.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "vector"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "canny": {
+          "kind": "object",
+          "optional": false
+        },
+        "hough": {
+          "kind": "object",
+          "optional": false
+        },
+        "percentile": {
+          "default": false,
+          "kind": "boolean",
+          "optional": false
+        },
+        "window": {
+          "kind": "array",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.METRIC_HOUGH_DESCRIPTORS",
+      "spec": "03_ALGORITHMS/DETECTION_ENGINE.md"
+    },
+    "canny_hough@1.2.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "vector"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "canny": {
+          "kind": "object",
+          "optional": false
+        },
+        "hough": {
+          "kind": "object",
+          "optional": false
+        },
+        "percentile": {
+          "default": false,
+          "kind": "boolean",
+          "optional": false
+        },
+        "postprocess": {
+          "kind": "object",
+          "optional": false
+        },
+        "window": {
+          "kind": "array",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.POST_DESCRIPTOR",
+      "spec": "03_ALGORITHMS/DETECTION_ENGINE.md"
+    },
+    "canny_hough@1.3.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "vector"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "canny": {
+          "kind": "object",
+          "optional": false
+        },
+        "hough": {
+          "kind": "object",
+          "optional": false
+        },
+        "percentile": {
+          "default": false,
+          "kind": "boolean",
+          "optional": false
+        },
+        "scale_factor": {
+          "kind": "integer",
+          "optional": false
+        },
+        "window": {
+          "kind": "array",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.SCALE_DESCRIPTOR",
+      "spec": "03_ALGORITHMS/DETECTION_ENGINE.md"
+    },
+    "canny_hough@1.4.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "vector"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "canny": {
+          "kind": "object",
+          "optional": false
+        },
+        "hough": {
+          "kind": "object",
+          "optional": false
+        },
+        "percentile": {
+          "default": false,
+          "kind": "boolean",
+          "optional": false
+        },
+        "window": {
+          "kind": "array",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.MASKED_DESCRIPTOR",
+      "spec": "03_ALGORITHMS/DETECTION_ENGINE.md"
+    },
+    "canny_hough@1.5.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "vector"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "canny": {
+          "kind": "object",
+          "optional": false
+        },
+        "hough": {
+          "kind": "object",
+          "optional": false
+        },
+        "tile": {
+          "default": 512,
+          "kind": "integer",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.GLOBAL_DETECTION_RESULT",
+      "spec": "03_ALGORITHMS/DETECTION_ENGINE.md"
+    },
+    "compare_expert_snapshots@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "consensus_preview"
+      ],
+      "params": {},
+      "source": "lineament_desktop.controller.EXCHANGES",
+      "spec": null
+    },
+    "curvature_laplacian@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "raster"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "tile": {
+          "default": 1024,
+          "kind": "integer",
+          "optional": false
+        },
+        "vertical_metres_per_unit": {
+          "kind": "number",
+          "optional": false
+        },
+        "vertical_unit": {
+          "kind": "string",
+          "optional": true
+        }
+      },
+      "source": "lineament_core.science.tpi.CURVATURE_DESCRIPTOR",
+      "spec": "03_ALGORITHMS/DEM_PROCESSING.md"
+    },
+    "dem_tuning_preview@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "tuning_preview"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.TUNING_PREVIEW",
+      "spec": null
+    },
+    "edlines@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "vector"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "edlines": {
+          "kind": "object",
+          "optional": false
+        },
+        "window": {
+          "kind": "array",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.DETECTORS",
+      "spec": "03_ALGORITHMS/DETECTION_ENGINE.md"
+    },
+    "expert_review_snapshot@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "annotation_snapshot"
+      ],
+      "params": {
+        "candidate_id": {
+          "kind": "integer",
+          "optional": false
+        },
+        "field_check": {
+          "default": false,
+          "kind": "boolean",
+          "optional": false
+        },
+        "notes": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        },
+        "result_id": {
+          "kind": "string",
+          "optional": false
+        },
+        "reviewer_id": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        },
+        "status": {
+          "kind": "string",
+          "optional": false
+        },
+        "title": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        }
+      },
+      "source": "lineament_core.infrastructure.data.exchange_jobs.REVIEW_EXPORT_V1",
+      "spec": null
+    },
+    "expert_review_snapshot@1.1.0": {
+      "inputs": [],
+      "outputs": [
+        "annotation_snapshot"
+      ],
+      "params": {
+        "candidate_id": {
+          "kind": "integer",
+          "optional": false
+        },
+        "field_check": {
+          "default": false,
+          "kind": "boolean",
+          "optional": false
+        },
+        "geology_confidence": {
+          "default": 0,
+          "kind": "integer",
+          "optional": false
+        },
+        "geology_evidence": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        },
+        "geology_label": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        },
+        "geology_mode": {
+          "default": "keep",
+          "kind": "string",
+          "optional": false
+        },
+        "geology_notes": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        },
+        "geology_scheme": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        },
+        "notes": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        },
+        "result_id": {
+          "kind": "string",
+          "optional": false
+        },
+        "reviewer_id": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        },
+        "status": {
+          "kind": "string",
+          "optional": false
+        },
+        "title": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.REVIEW_EXPORT",
+      "spec": null
+    },
+    "export_expert_consensus@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "consensus_snapshot"
+      ],
+      "params": {
+        "adjudicator": {
+          "kind": "string",
+          "optional": false
+        },
+        "choices": {
+          "kind": "object",
+          "optional": false
+        },
+        "confirmed_digest": {
+          "kind": "string",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.EXCHANGES",
+      "spec": null
+    },
+    "export_scientific_report@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "scientific_report"
+      ],
+      "params": {
+        "language": {
+          "default": "ru",
+          "kind": "string",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.SCIENTIFIC_REPORT",
+      "spec": null
+    },
+    "export_scientific_report_pdf@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "scientific_report"
+      ],
+      "params": {
+        "language": {
+          "default": "ru",
+          "kind": "string",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.SCIENTIFIC_REPORT_PDF",
+      "spec": null
+    },
+    "global_canny_geopackage@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "global_detection_geopackage"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "canny": {
+          "kind": "object",
+          "optional": false
+        },
+        "hough": {
+          "kind": "object",
+          "optional": false
+        },
+        "tile": {
+          "default": 512,
+          "kind": "integer",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.GLOBAL_DETECTION_EXPORT",
+      "spec": "03_ALGORITHMS/DETECTION_ENGINE.md"
+    },
+    "guarded_canny_geojson@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "detection_geojson"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "canny": {
+          "kind": "object",
+          "optional": false
+        },
+        "hough": {
+          "kind": "object",
+          "optional": false
+        },
+        "percentile": {
+          "default": false,
+          "kind": "boolean",
+          "optional": false
+        },
+        "window": {
+          "kind": "array",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.GUARDED_DETECTION_EXPORT",
+      "spec": "03_ALGORITHMS/DETECTION_ENGINE.md"
+    },
+    "import_osm_context@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "osm_context"
+      ],
+      "params": {
+        "acquisition_date": {
+          "kind": "string",
+          "optional": false
+        },
+        "categories": {
+          "kind": "array",
+          "optional": false
+        },
+        "source_label": {
+          "kind": "string",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.OSM_CONTEXT",
+      "spec": null
+    },
+    "import_osm_geopackage@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "osm_context"
+      ],
+      "params": {
+        "acquisition_date": {
+          "kind": "string",
+          "optional": false
+        },
+        "categories": {
+          "kind": "array",
+          "optional": false
+        },
+        "source_label": {
+          "kind": "string",
+          "optional": false
+        },
+        "source_layer": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.OSM_GEOPACKAGE",
+      "spec": null
+    },
+    "import_osm_pbf@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "osm_context"
+      ],
+      "params": {
+        "acquisition_date": {
+          "kind": "string",
+          "optional": false
+        },
+        "categories": {
+          "kind": "array",
+          "optional": false
+        },
+        "source_label": {
+          "kind": "string",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.OSM_PBF",
+      "spec": null
+    },
+    "local_relief@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "raster"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "radius_m": {
+          "kind": "number",
+          "optional": false
+        },
+        "tile": {
+          "default": 256,
+          "kind": "integer",
+          "optional": false
+        },
+        "vertical_metres_per_unit": {
+          "kind": "number",
+          "optional": false
+        },
+        "vertical_unit": {
+          "kind": "string",
+          "optional": true
+        }
+      },
+      "source": "lineament_core.science.lrm.DESCRIPTOR",
+      "spec": "03_ALGORITHMS/DEM_PROCESSING.md"
+    },
+    "log_hough@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "vector"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "hough": {
+          "kind": "object",
+          "optional": false
+        },
+        "log": {
+          "kind": "object",
+          "optional": false
+        },
+        "window": {
+          "kind": "array",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.DETECTORS",
+      "spec": "docs/architecture/adr/ADR-0005-LOG-ZERO-CROSSING.md"
+    },
+    "log_hough@1.1.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "vector"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "hough": {
+          "kind": "object",
+          "optional": false
+        },
+        "log": {
+          "kind": "object",
+          "optional": false
+        },
+        "window": {
+          "kind": "array",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.METRIC_HOUGH_DESCRIPTORS",
+      "spec": "docs/architecture/adr/ADR-0005-LOG-ZERO-CROSSING.md"
+    },
+    "lsd@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "vector"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "lsd": {
+          "kind": "object",
+          "optional": false
+        },
+        "window": {
+          "kind": "array",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.DETECTORS",
+      "spec": "03_ALGORITHMS/DETECTION_ENGINE.md"
+    },
+    "multidirectional_hillshade@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "raster"
+      ],
+      "params": {
+        "altitude": {
+          "default": 45,
+          "kind": "number",
+          "optional": false
+        },
+        "azimuths": {
+          "kind": "array",
+          "optional": true
+        },
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "tile": {
+          "default": 512,
+          "kind": "integer",
+          "optional": false
+        },
+        "vertical_metres_per_unit": {
+          "kind": "number",
+          "optional": false
+        },
+        "weights": {
+          "kind": "array",
+          "optional": true
+        },
+        "z_factor": {
+          "default": 1,
+          "kind": "number",
+          "optional": false
+        }
+      },
+      "source": "lineament_core.worker.MULTIDIRECTIONAL_DESCRIPTOR",
+      "spec": "docs/architecture/MULTIDIRECTIONAL_HILLSHADE.md"
+    },
+    "query_osm_overpass@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "osm_context"
+      ],
+      "params": {
+        "bounds": {
+          "kind": "array",
+          "optional": false
+        },
+        "categories": {
+          "kind": "array",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.OSM_ONLINE",
+      "spec": null
+    },
+    "review_candidate_advice@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "review_advice"
+      ],
+      "params": {
+        "distance_m": {
+          "kind": "number",
+          "optional": false
+        },
+        "result_id": {
+          "kind": "string",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.REVIEW_ADVICE",
+      "spec": null
+    },
+    "review_dataset_export@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "dataset_archive"
+      ],
+      "params": {
+        "size": {
+          "default": 256,
+          "kind": "integer",
+          "optional": false
+        },
+        "stride": {
+          "default": 128,
+          "kind": "integer",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.EXCHANGES",
+      "spec": null
+    },
+    "slope@1.0.0": {
+      "inputs": [
+        "dem"
+      ],
+      "outputs": [
+        "raster"
+      ],
+      "params": {
+        "tile": {
+          "default": 1024,
+          "kind": "integer",
+          "optional": false
+        },
+        "vertical_metres_per_unit": {
+          "kind": "number",
+          "optional": false
+        },
+        "vertical_unit": {
+          "default": "",
+          "kind": "string",
+          "optional": false
+        }
+      },
+      "source": "lineament_core.science.slope.DESCRIPTOR",
+      "spec": "docs/science/SLOPE_IMPLEMENTATION_CONTRACT.md"
+    },
+    "standard_ensemble_export@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "standard_ensemble"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "distance_m": {
+          "kind": "number",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.STANDARD_ENSEMBLE",
+      "spec": null
+    },
+    "tpi@1.0.0": {
+      "inputs": [
+        "source"
+      ],
+      "outputs": [
+        "raster"
+      ],
+      "params": {
+        "band": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        },
+        "radius_m": {
+          "kind": "number",
+          "optional": false
+        },
+        "tile": {
+          "default": 256,
+          "kind": "integer",
+          "optional": false
+        },
+        "vertical_metres_per_unit": {
+          "kind": "number",
+          "optional": false
+        },
+        "vertical_unit": {
+          "kind": "string",
+          "optional": true
+        }
+      },
+      "source": "lineament_core.science.tpi.DESCRIPTOR",
+      "spec": "03_ALGORITHMS/DEM_PROCESSING.md"
+    },
+    "train_review_extra_trees@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "classical_model"
+      ],
+      "params": {
+        "seed": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.EXCHANGES",
+      "spec": null
+    },
+    "train_review_forest@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "forest_model"
+      ],
+      "params": {
+        "seed": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.TRAIN_FOREST",
+      "spec": null
+    },
+    "train_review_gradient_boost@1.0.0": {
+      "inputs": [],
+      "outputs": [
+        "classical_model"
+      ],
+      "params": {
+        "seed": {
+          "default": 1,
+          "kind": "integer",
+          "optional": false
+        }
+      },
+      "source": "lineament_desktop.controller.EXCHANGES",
+      "spec": null
+    },
+    "hillshade@2.0.1": {
+      "source": "src/lineament_core/worker.py#_parameters",
+      "inputs": [
+        "source"
+      ],
+      "required": [
+        "azimuth",
+        "altitude",
+        "z_factor",
+        "vertical_metres_per_unit"
+      ],
+      "defaults": {
+        "band": 1,
+        "tile": 512
+      },
+      "outputs": [
+        "raster"
+      ]
+    }
+  },
+  "engineering_parameters": [
+    {
+      "id": "profile.window.window",
+      "group": "window",
+      "key": "window",
+      "unit": "px",
+      "initial": "0,0,width,height",
+      "rule": "Целые col,row ≥0. width,height ≥1. Внутри сетки. width×height ≤1 000 000.",
+      "label": {
+        "ru": "Окно текущей сетки",
+        "en": "Window in current grid"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.window.band",
+      "group": "window",
+      "key": "band",
+      "unit": "index",
+      "initial": 1,
+      "rule": "int ≥1, существующий канал",
+      "label": {
+        "ru": "Канал ЦМР",
+        "en": "DEM band"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.canny.sigma",
+      "group": "canny",
+      "key": "sigma",
+      "unit": "px",
+      "initial": 1,
+      "rule": "0 < σ ≤ min(64,max(width,height)), для global ≤64",
+      "label": {
+        "ru": "Сигма внутри Canny",
+        "en": "Gaussian spread inside Canny"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.canny.low",
+      "group": "canny",
+      "key": "low",
+      "unit": "gradient",
+      "initial": 20,
+      "rule": "0 ≤ low < high, только конечные числа",
+      "label": {
+        "ru": "Нижний порог",
+        "en": "Lower threshold"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.canny.high",
+      "group": "canny",
+      "key": "high",
+      "unit": "gradient",
+      "initial": 60,
+      "rule": "high > low, в percentile ≤100. Для global начальное 80.",
+      "label": {
+        "ru": "Верхний порог",
+        "en": "Upper threshold"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.canny.aperture",
+      "group": "canny",
+      "key": "aperture",
+      "unit": "px",
+      "initial": 3,
+      "rule": "3,5,7",
+      "label": {
+        "ru": "Апертура Собеля",
+        "en": "Sobel aperture"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.canny.l2_gradient",
+      "group": "canny",
+      "key": "l2_gradient",
+      "unit": "boolean",
+      "initial": true,
+      "rule": "true или false",
+      "label": {
+        "ru": "Норма L2",
+        "en": "L2 gradient"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.window.percentile",
+      "group": "window",
+      "key": "percentile",
+      "unit": "boolean",
+      "initial": false,
+      "rule": "Только Canny. При true пороги в %, положительные градиенты. Нет переключателя в Qt для окна.",
+      "label": {
+        "ru": "Процентили окна",
+        "en": "Window percentiles"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.log.sigma",
+      "group": "log",
+      "key": "sigma",
+      "unit": "px",
+      "initial": 1.2,
+      "rule": "0.5 ≤ σ ≤ 16. min(width,height)>2×(ceil(4σ)+2)",
+      "label": {
+        "ru": "Масштаб LoG",
+        "en": "LoG scale"
+      },
+      "requirements": [
+        "DET-002"
+      ]
+    },
+    {
+      "id": "profile.log.threshold",
+      "group": "log",
+      "key": "threshold",
+      "unit": "response",
+      "initial": 0.02,
+      "rule": "Конечное >0, шкала отклика LoG",
+      "label": {
+        "ru": "Контраст смены знака",
+        "en": "Zero-crossing contrast"
+      },
+      "requirements": [
+        "DET-002"
+      ]
+    },
+    {
+      "id": "profile.hough.rho",
+      "group": "hough",
+      "key": "rho",
+      "unit": "px",
+      "initial": 1,
+      "rule": "Конечное >0. Лимит аккумулятора общий с theta",
+      "label": {
+        "ru": "Разрешение расстояния",
+        "en": "Distance resolution"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.hough.theta",
+      "group": "hough",
+      "key": "theta",
+      "unit": "rad",
+      "initial": 0.017453292519943295,
+      "rule": "0 < theta ≤ π. (π/theta+1)×((2×(w+h)+1)/rho+1) ≤ 4000000",
+      "label": {
+        "ru": "Шаг угла",
+        "en": "Angular step"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.hough.votes",
+      "group": "hough",
+      "key": "votes",
+      "unit": "votes",
+      "initial": 20,
+      "rule": "int 1…2147483647",
+      "label": {
+        "ru": "Минимум голосов",
+        "en": "Minimum votes"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.hough.min_length",
+      "group": "hough",
+      "key": "min_length",
+      "unit": "px",
+      "initial": 20,
+      "rule": "0 < x ≤ 2147483647. Применяется до метрического фильтра",
+      "label": {
+        "ru": "Длина в пикселях",
+        "en": "Native segment length"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.hough.max_gap",
+      "group": "hough",
+      "key": "max_gap",
+      "unit": "px",
+      "initial": 2,
+      "rule": "0 ≤ x ≤ 2147483647",
+      "label": {
+        "ru": "Разрыв",
+        "en": "Maximum gap"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.hough.min_length_m",
+      "group": "hough",
+      "key": "min_length_m",
+      "unit": "m",
+      "initial": null,
+      "rule": "В 1.1.0 строго >0. При 0 не отправлять ключ, использовать 1.0.0",
+      "label": {
+        "ru": "Метрический фильтр",
+        "en": "Projected minimum"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.lsd.min_length",
+      "group": "lsd",
+      "key": "min_length",
+      "unit": "px",
+      "initial": 20,
+      "rule": "Конечное >0",
+      "label": {
+        "ru": "Длина LSD",
+        "en": "LSD length"
+      },
+      "requirements": [
+        "DET-003"
+      ]
+    },
+    {
+      "id": "profile.edlines.min_length",
+      "group": "edlines",
+      "key": "min_length",
+      "unit": "px",
+      "initial": 20,
+      "rule": "Конечное >0, отдельно от внутреннего порога OpenCV",
+      "label": {
+        "ru": "Длина EDLines",
+        "en": "EDLines length"
+      },
+      "requirements": [
+        "DET-004"
+      ]
+    },
+    {
+      "id": "profile.postprocess.minimum_length_m",
+      "group": "postprocess",
+      "key": "minimum_length_m",
+      "unit": "m",
+      "initial": 0,
+      "rule": "≥0. Только Canny/Hough 1.2.0",
+      "label": {
+        "ru": "Минимум после извлечения",
+        "en": "Minimum after extraction"
+      },
+      "requirements": [
+        "POST-003"
+      ]
+    },
+    {
+      "id": "profile.postprocess.duplicate_tolerance_m",
+      "group": "postprocess",
+      "key": "duplicate_tolerance_m",
+      "unit": "m",
+      "initial": 0.15,
+      "rule": "≥0",
+      "label": {
+        "ru": "Допуск дублей",
+        "en": "Duplicate tolerance"
+      },
+      "requirements": [
+        "POST-003"
+      ]
+    },
+    {
+      "id": "profile.postprocess.merge_gap_m",
+      "group": "postprocess",
+      "key": "merge_gap_m",
+      "unit": "m",
+      "initial": 0.2,
+      "rule": "≥0",
+      "label": {
+        "ru": "Разрыв объединения",
+        "en": "Merge gap"
+      },
+      "requirements": [
+        "POST-003"
+      ]
+    },
+    {
+      "id": "profile.postprocess.perpendicular_tolerance_m",
+      "group": "postprocess",
+      "key": "perpendicular_tolerance_m",
+      "unit": "m",
+      "initial": 0.1,
+      "rule": "≥0",
+      "label": {
+        "ru": "Поперечный допуск",
+        "en": "Lateral tolerance"
+      },
+      "requirements": [
+        "POST-003"
+      ]
+    },
+    {
+      "id": "profile.postprocess.axial_tolerance_deg",
+      "group": "postprocess",
+      "key": "axial_tolerance_deg",
+      "unit": "deg",
+      "initial": 8,
+      "rule": "0 ≤ x <90",
+      "label": {
+        "ru": "Осевой допуск",
+        "en": "Axial tolerance"
+      },
+      "requirements": [
+        "POST-003"
+      ]
+    },
+    {
+      "id": "profile.window.scale_factor",
+      "group": "window",
+      "key": "scale_factor",
+      "unit": "px",
+      "initial": 0,
+      "rule": "0 означает пропуск. int 1…16, метод 1.3.0, только полные блоки",
+      "label": {
+        "ru": "Сторона блока",
+        "en": "Block size"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.global.band",
+      "group": "global",
+      "key": "band",
+      "unit": "index",
+      "initial": 1,
+      "rule": "int ≥1, существующий канал",
+      "label": {
+        "ru": "Канал",
+        "en": "Source band"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.global.tile",
+      "group": "global",
+      "key": "tile",
+      "unit": "px",
+      "initial": 512,
+      "rule": "int 1…2048, не поле tile окна Qt",
+      "label": {
+        "ru": "Блок обработки",
+        "en": "Processing tile"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.global.canny.low",
+      "group": "global.canny",
+      "key": "low",
+      "unit": "gradient or %",
+      "initial": 20,
+      "rule": "0 ≤ low < high",
+      "label": {
+        "ru": "Нижний общий порог",
+        "en": "Global low"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.global.canny.high",
+      "group": "global.canny",
+      "key": "high",
+      "unit": "gradient or %",
+      "initial": 80,
+      "rule": "При percentile ≤100, иначе конечное > low",
+      "label": {
+        "ru": "Верхний общий порог",
+        "en": "Global high"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.global.canny.percentile",
+      "group": "global.canny",
+      "key": "percentile",
+      "unit": "boolean",
+      "initial": false,
+      "rule": "true меняет смысл 20/80 на процентили по всей ЦМР",
+      "label": {
+        "ru": "Общие процентили",
+        "en": "Global percentile mode"
+      },
+      "requirements": [
+        "DET-001"
+      ]
+    },
+    {
+      "id": "profile.global.hough.angle_count",
+      "group": "global.hough",
+      "key": "angle_count",
+      "unit": "bins",
+      "initial": 180,
+      "rule": "int 2…720",
+      "label": {
+        "ru": "Число углов",
+        "en": "Angle bins"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.global.hough.rho_step",
+      "group": "global.hough",
+      "key": "rho_step",
+      "unit": "px",
+      "initial": 1,
+      "rule": ">0",
+      "label": {
+        "ru": "Шаг rho",
+        "en": "Global rho step"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.global.hough.min_votes",
+      "group": "global.hough",
+      "key": "min_votes",
+      "unit": "votes",
+      "initial": 20,
+      "rule": "int 1…2147483647",
+      "label": {
+        "ru": "Голоса по ЦМР",
+        "en": "Whole DEM votes"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.global.hough.max_peaks",
+      "group": "global.hough",
+      "key": "max_peaks",
+      "unit": "peaks",
+      "initial": 256,
+      "rule": "int 1…8192",
+      "label": {
+        "ru": "Лимит пиков",
+        "en": "Peak limit"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.global.hough.max_votes",
+      "group": "global.hough",
+      "key": "max_votes",
+      "unit": "votes",
+      "initial": 2000000000,
+      "rule": "int 1…9223372036854775807",
+      "label": {
+        "ru": "Бюджет голосов",
+        "en": "Vote budget"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.global.hough.max_support_work",
+      "group": "global.hough",
+      "key": "max_support_work",
+      "unit": "work",
+      "initial": 200000000,
+      "rule": "int 1…9223372036854775807",
+      "label": {
+        "ru": "Бюджет поиска",
+        "en": "Support budget"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.global.hough.max_segments",
+      "group": "global.hough",
+      "key": "max_segments",
+      "unit": "segments",
+      "initial": 4096,
+      "rule": "int 1…100000",
+      "label": {
+        "ru": "Лимит отрезков",
+        "en": "Segment limit"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.global.hough.min_length_m",
+      "group": "global.hough",
+      "key": "min_length_m",
+      "unit": "m",
+      "initial": 20,
+      "rule": ">0, ноль в Qt выбирает 20 м",
+      "label": {
+        "ru": "Минимальная длина по ЦМР",
+        "en": "Whole DEM minimum"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.global.hough.max_step_m",
+      "group": "global.hough",
+      "key": "max_step_m",
+      "unit": "m",
+      "initial": "2 × max(norm(a+b,d+e),norm(a-b,d-e)) × metres_per_unit",
+      "rule": ">0. a,b,d,e из affine",
+      "label": {
+        "ru": "Шаг вдоль линии",
+        "en": "Along-line step"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.global.hough.duplicate_tolerance_m",
+      "group": "global.hough",
+      "key": "duplicate_tolerance_m",
+      "unit": "m",
+      "initial": "max_step_m/2",
+      "rule": "≥0",
+      "label": {
+        "ru": "Допуск дублей по ЦМР",
+        "en": "Global duplicate tolerance"
+      },
+      "requirements": [
+        "DET-005"
+      ]
+    },
+    {
+      "id": "profile.review.candidate_id",
+      "group": "review",
+      "key": "candidate_id",
+      "unit": "FID",
+      "initial": "selection or 1",
+      "rule": "1…100000 в диалоге, проверить FID и привязку",
+      "label": {
+        "ru": "Кандидат",
+        "en": "Candidate ID"
+      },
+      "requirements": [
+        "REV-002"
+      ]
+    },
+    {
+      "id": "profile.review.geology_confidence",
+      "group": "review",
+      "key": "geology_confidence",
+      "unit": "ordinal",
+      "initial": 0,
+      "rule": "0 не задано. 1…5 для назначения",
+      "label": {
+        "ru": "Уверенность в порядке",
+        "en": "Order confidence"
+      },
+      "requirements": [
+        "REV-002"
+      ]
+    },
+    {
+      "id": "profile.dataset.size",
+      "group": "dataset",
+      "key": "size",
+      "unit": "px",
+      "initial": 256,
+      "rule": "int 1…1024 в Qt. Требуется допустимый план разбиения",
+      "label": {
+        "ru": "Сторона фрагмента",
+        "en": "Chip side"
+      },
+      "requirements": [
+        "DS-001"
+      ]
+    },
+    {
+      "id": "profile.dataset.stride",
+      "group": "dataset",
+      "key": "stride",
+      "unit": "px",
+      "initial": 128,
+      "rule": "int 1…size, изменить при смене size",
+      "label": {
+        "ru": "Шаг фрагментов",
+        "en": "Stride"
+      },
+      "requirements": [
+        "DS-001"
+      ]
+    }
+  ],
+  "qt_controls": {
+    "algorithm": {
+      "choices": [
+        "hillshade",
+        "slope",
+        "curvature_laplacian",
+        "tpi",
+        "local_relief",
+        "canny_hough",
+        "canny_guarded",
+        "canny_global",
+        "log_hough",
+        "lsd",
+        "edlines",
+        "multidirectional_hillshade"
+      ],
+      "help": "",
+      "objectName": "",
+      "value": "hillshade",
+      "widget": "QComboBox"
+    },
+    "altitude": {
+      "decimals": 2,
+      "help": "Light elevation above the horizon, 0.01 to 90°. Start at 45°. Lower light emphasizes relief and can leave more slopes dark.",
+      "max": 90,
+      "min": 0.01,
+      "objectName": "",
+      "step": 1,
+      "value": 45,
+      "widget": "QDoubleSpinBox"
+    },
+    "azimuth": {
+      "decimals": 2,
+      "help": "Direction of light clockwise from north, 0 to 359.99°. Start at 315°. Rotate it to highlight differently oriented slopes.",
+      "max": 359.99,
+      "min": 0,
+      "objectName": "",
+      "step": 1,
+      "value": 315,
+      "widget": "QDoubleSpinBox"
+    },
+    "dem": {
+      "choices": [],
+      "help": "",
+      "objectName": "",
+      "value": null,
+      "widget": "QComboBox"
+    },
+    "density_radius": {
+      "decimals": 3,
+      "help": "Search radius in metres, above 0 up to 10⁹. Replace the initial zero. A larger area smooths local variations in line density.",
+      "max": 1000000000,
+      "min": 0,
+      "objectName": "",
+      "step": 1,
+      "value": 0,
+      "widget": "QDoubleSpinBox"
+    },
+    "ensemble_distance": {
+      "decimals": 3,
+      "help": "Matching tolerance in metres, above 0 up to 10⁹. Set it before running. Larger values can group distinct lines. Zero initially means unset.",
+      "max": 1000000000,
+      "min": 0,
+      "objectName": "",
+      "step": 1,
+      "value": 0,
+      "widget": "QDoubleSpinBox"
+    },
+    "global_min_votes": {
+      "help": "From 1 to 2147483647 votes, default 20. Increase the threshold if detection reaches the Hough peak limit. Higher values can exclude weaker lines.",
+      "max": 2147483647,
+      "min": 1,
+      "objectName": "",
+      "step": 1,
+      "value": 20,
+      "widget": "QSpinBox"
+    },
+    "global_percentile": {
+      "help": "Off by default. Use the 20th and 80th percentiles of positive gradients across the DEM. Off uses fixed thresholds of 20 and 80. If the peak limit is reached, increase the minimum Hough votes.",
+      "objectName": "",
+      "value": false,
+      "widget": "QCheckBox"
+    },
+    "hough_length": {
+      "decimals": 3,
+      "help": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "max": 1000000000,
+      "min": 0,
+      "objectName": "",
+      "step": 1,
+      "value": 0,
+      "widget": "QDoubleSpinBox"
+    },
+    "nodes_angle": {
+      "decimals": 2,
+      "help": "Minimum angle between line axes, 0.01 to 90°. Start at 15°. Increasing it excludes more near-parallel pairs.",
+      "max": 90,
+      "min": 0.01,
+      "objectName": "",
+      "step": 1,
+      "value": 15,
+      "widget": "QDoubleSpinBox"
+    },
+    "nodes_convergence": {
+      "decimals": 3,
+      "help": "Maximum separation in metres, 0 to 10⁹. Start at 0 for intersections. Raising it admits nearby lines that do not cross.",
+      "max": 1000000000,
+      "min": 0,
+      "objectName": "",
+      "step": 1,
+      "value": 0,
+      "widget": "QDoubleSpinBox"
+    },
+    "nodes_merge": {
+      "decimals": 3,
+      "help": "Node grouping tolerance in metres, 0 to 10⁹. Start at 0. A large value can combine distinct junctions.",
+      "max": 1000000000,
+      "min": 0,
+      "objectName": "",
+      "step": 1,
+      "value": 0,
+      "widget": "QDoubleSpinBox"
+    },
+    "opacity": {
+      "help": "",
+      "max": 100,
+      "min": 0,
+      "objectName": "",
+      "step": 1,
+      "value": 100,
+      "widget": "QSlider"
+    },
+    "refine_lines": {
+      "help": "Off by default. Enable filtering, merging and duplicate removal for windowed Canny. Nearby separate candidates may merge. Keep block scale at 0.",
+      "objectName": "",
+      "value": false,
+      "widget": "QCheckBox"
+    },
+    "scale_factor": {
+      "help": "0 disables aggregation. Values 1 to 16 select the side of a complete square block in pixels. Larger blocks lose detail. Incomplete edges are dropped. Disable refinement and metric length first.",
+      "max": 16,
+      "min": 0,
+      "objectName": "",
+      "step": 1,
+      "value": 0,
+      "widget": "QSpinBox"
+    },
+    "support_cutoff": {
+      "decimals": 3,
+      "help": "Outer limit of spatial support in metres, above 0 up to 10⁹. Larger distances extend the search and increase work. Zero initially means unset.",
+      "max": 1000000000,
+      "min": 0,
+      "objectName": "",
+      "step": 1,
+      "value": 0,
+      "widget": "QDoubleSpinBox"
+    },
+    "support_full": {
+      "help": "Off by default. Enable to add directional and morphometric evidence. The selected results must support both components.",
+      "objectName": "",
+      "value": false,
+      "widget": "QCheckBox"
+    },
+    "support_sigma": {
+      "decimals": 3,
+      "help": "Spread of spatial support in metres, above 0 up to 10⁹. Increasing it slows decay within the cutoff. Enter both distances instead of the initial zeros.",
+      "max": 1000000000,
+      "min": 0,
+      "objectName": "",
+      "step": 1,
+      "value": 0,
+      "widget": "QDoubleSpinBox"
+    },
+    "tile": {
+      "help": "Tile side in pixels, 1 to 32768. Start at 512. Reduce it to lower memory use. Very small tiles add overhead.",
+      "max": 32768,
+      "min": 1,
+      "objectName": "",
+      "step": 1,
+      "value": 512,
+      "widget": "QSpinBox"
+    },
+    "tpi_radius": {
+      "decimals": 3,
+      "help": "Neighbourhood radius in metres, above 0 up to 10⁹. Replace the initial zero. Include neighbouring cells and at least six for a stable quadratic LRM fit. Large windows can exceed processing limits.",
+      "max": 1000000000,
+      "min": 0,
+      "objectName": "",
+      "step": 1,
+      "value": 0,
+      "widget": "QDoubleSpinBox"
+    },
+    "vertical_factor": {
+      "decimals": 13,
+      "help": "Metres per elevation unit, 0.000001 to 10000. Default 1 for metres. Use 0.3048 for international feet or 0.3048006096012 for US survey feet. Increasing this factor scales heights, not horizontal distances.",
+      "max": 10000,
+      "min": 1e-06,
+      "objectName": "",
+      "step": 1,
+      "value": 1,
+      "widget": "QDoubleSpinBox"
+    },
+    "vertical_unit": {
+      "help": "If blank, use the DEM band unit. For missing metadata enter m, ft or us survey foot and set the matching conversion. A conflicting unit stops processing.",
+      "objectName": "",
+      "value": "",
+      "widget": "QLineEdit"
+    },
+    "workspace": {
+      "choices": [
+        "new open import upgrade run batch",
+        "import relink geology_raster osm_import osm_open osm_online",
+        "run detection_window batch ensemble standard_ensemble export_guarded export_global",
+        "support ensemble standard_ensemble",
+        "statistics nodes density custom_rank rank_profile_editor",
+        "review_snapshot review_advice consensus_preview artifact_catalog",
+        "artifact_catalog dataset_export forest_train",
+        "tuning_preview review_advice consensus_preview",
+        "scientific_report export statistics",
+        ""
+      ],
+      "help": "",
+      "objectName": "",
+      "value": "new open import upgrade run batch",
+      "widget": "QComboBox"
+    },
+    "z_factor": {
+      "decimals": 3,
+      "help": "Hillshade only. Unitless exaggeration from 0.001 to 1000, default 1. Higher values emphasize relief. Do not use this to convert units.",
+      "max": 1000,
+      "min": 0.001,
+      "objectName": "",
+      "step": 1,
+      "value": 1,
+      "widget": "QDoubleSpinBox"
+    }
+  },
+  "method_settings": {
+    "canny_global": {
+      "length_hint": "Minimum whole-DEM segment length in metres from 0 to 10⁹. Zero selects 20 m. Increase it to exclude short segments. Lower it to retain shorter, potentially noisy features.",
+      "tile": null
+    },
+    "canny_guarded": {
+      "length_hint": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "tile": null
+    },
+    "canny_hough": {
+      "length_hint": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "tile": null
+    },
+    "curvature_laplacian": {
+      "length_hint": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "tile": 1024
+    },
+    "edlines": {
+      "length_hint": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "tile": null
+    },
+    "hillshade": {
+      "length_hint": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "tile": 512
+    },
+    "local_relief": {
+      "length_hint": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "tile": 256
+    },
+    "log_hough": {
+      "length_hint": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "tile": null
+    },
+    "lsd": {
+      "length_hint": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "tile": null
+    },
+    "multidirectional_hillshade": {
+      "length_hint": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "tile": 512
+    },
+    "slope": {
+      "length_hint": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "tile": 1024
+    },
+    "tpi": {
+      "length_hint": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
+      "tile": 256
+    }
+  }
+}
