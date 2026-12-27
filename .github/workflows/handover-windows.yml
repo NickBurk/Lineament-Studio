@@ -1,4 +1,4 @@
-name: Clean Windows development setup and UI 0.11.1 handover for a71b661
+name: Clean Windows development setup and UI 0.11.1 handover for 5fbcde6
 on:
   push:
     branches: ['qa/opencode-clean-2a7cac0']
@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: a71b661c1ab1902bfa7eb3d18991bb04225da25d
+          ref: 5fbcde6dce2078cf1f3134109a33c15f1f8da7b5
           path: 'Разработка проекта'
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -23,9 +23,9 @@ jobs:
           python-version: '3.11'
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 569c7f796e9e60176612fc183e9cf80120f650e2
+          ref: a33f7530d32a3372d42b9d597eaf435d569b88e7
           path: 'Архив'
-          sparse-checkout: Lineament-OpenCode-a71b661.zip
+          sparse-checkout: Lineament-OpenCode-5fbcde6.zip
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Verify the delivery archive against pinned Git files without running prototypes
@@ -34,14 +34,14 @@ jobs:
           import hashlib, json, zipfile, io, subprocess
           from pathlib import Path
           code=Path("Разработка проекта")
-          archive=Path("Архив/Lineament-OpenCode-a71b661.zip")
+          archive=Path("Архив/Lineament-OpenCode-5fbcde6.zip")
           def digest(data):
               return hashlib.sha256(data).hexdigest()
-          assert digest(archive.read_bytes())=="745cf4201b23b96e00558016609727a2e18a5a959d96a14bfc9989cf91752000"
+          assert digest(archive.read_bytes())=="718462661c003c96e47661a9423132916b8e0574d70766425ae6072b7cec495b"
           with zipfile.ZipFile(archive) as z:
               assert z.testzip() is None
               paths=z.namelist()
-              assert len(paths)==len(set(n.casefold() for n in paths))==110
+              assert len(paths)==len(set(n.casefold() for n in paths))==111
               hashes={line[66:]:line[:64] for line in z.read("SHA256SUMS").decode().splitlines()}
               assert set(hashes)==set(paths)-{"SHA256SUMS"}
               for name,h in hashes.items():
@@ -55,6 +55,13 @@ jobs:
                           print("Checkout CRLF only:",name)
               review=json.loads(z.read("docs/handover/HANDOVER_MANIFEST.json"))["ui_review"]
               assert digest(z.read("PR-100/docs/ui/UI_PARAMETER_CATALOG.json"))==review["catalog_sha256"]
+              raw=z.read("ui-design/baselines/0.11.1-shell.1.json")
+              assert digest(raw)==review["freeze_sha256"]
+              shell=json.loads(raw)
+              assert shell["sha256"]==review["archive_sha256"] and shell["tag"]==review["freeze_tag"]
+              assert shell["full_design_status"]=="REVIEW" and shell["status"]=="FROZEN"
+              assert sorted(shell["groups"])==review["approved_groups"]
+              assert len({i for ids in shell["groups"].values() for i in ids})==review["shell_ids"]
               for v in json.loads(z.read("ui-design/VERSION_MANIFEST.json"))["versions"]:
                   if v["received"]:
                       raw=z.read(v["directory"]+v["expected_archive"])
@@ -62,14 +69,14 @@ jobs:
                       with zipfile.ZipFile(io.BytesIO(raw)) as original:
                           assert original.testzip() is None
                           print(v["version"],len(original.namelist()),digest(raw))
-              print("110 handover entries checked")
+              print("111 handover entries checked")
       - name: Run documented PowerShell setup and check a real Qt event loop and Worker
         shell: pwsh
         working-directory: 'Разработка проекта'
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          if ((git rev-parse HEAD) -cne 'a71b661c1ab1902bfa7eb3d18991bb04225da25d') { throw 'Wrong ref' }
+          if ((git rev-parse HEAD) -cne '5fbcde6dce2078cf1f3134109a33c15f1f8da7b5') { throw 'Wrong ref' }
           if (Test-Path .venv) { throw 'Expected a fresh environment' }
           if (!(Test-Path docs/handover/START_HERE.md)) { throw 'Missing start page' }
           python -m pip install uv==0.13.9
