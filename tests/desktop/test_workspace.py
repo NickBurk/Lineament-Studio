@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QMenu
 from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle
 from lineament_core.wire import decode_command
+from lineament_desktop.map_canvas import MapCanvas
 from lineament_desktop.workspace import LayerDisplay, ProjectWindow
 
 
@@ -424,7 +425,9 @@ def test_support_example_shares_scale_and_preserves_input(app, language):
 @pytest.mark.parametrize("language", ["ru", "en"])
 def test_window_shell_preserves_workspace_and_project(app, language):
     view = ProjectWindow(language)
+    canvas = MapCanvas()
     try:
+        view.set_map_canvas(canvas)
         view.set_controller_ready(True)
         view.show()
         app.processEvents()
@@ -451,6 +454,7 @@ def test_window_shell_preserves_workspace_and_project(app, language):
         view.settings_link.trigger()
         app.processEvents()
         assert view.preferences.isVisible()
+        assert view.workspace_link.text() != view.settings_link.text()
         assert view.workspace.hasFocus()
         assert view.actions["cancel"].isEnabled()
         assert not view.actions["run"].isEnabled()
@@ -462,14 +466,48 @@ def test_window_shell_preserves_workspace_and_project(app, language):
         assert view.project == project and view.layers.currentItem() is selected
         assert view.actions == original and len(original) == 32
         assert view.central is view.centralWidget()
+        routes = view.workspace_menu.actions()
+        assert [a.objectName() for a in routes] == [
+            "ws.dashboard",
+            "ws.data",
+            "ws.detect",
+            "ws.lsm",
+            "ws.overview",
+            "ws.review",
+            "ws.dataset",
+            "ws.smart",
+            "ws.report",
+            "ws.settings",
+        ]
+        for i, route in enumerate(routes):
+            route.trigger()
+            route.trigger()
+            assert view.workspace.currentIndex() == i
+            assert [a for a in routes if a.isChecked()] == [route]
+            assert view.central.currentWidget() is canvas
+            assert view.layers.currentItem() is selected
+            assert view.actions["cancel"].isEnabled()
+            assert not view.actions["run"].isEnabled()
     finally:
+        canvas.shutdown()
         view.finish_busy()
         view.close()
         view.deleteLater()
         app.processEvents()
 
 
-def test_postprocessing_navigation_and_dock_menu(app, window):
+@pytest.fixture(params=["ru", "en"])
+def menu_window(app, request):
+    view = ProjectWindow(request.param)
+    yield view
+    view.finish_busy()
+    view.close()
+    view.deleteLater()
+    app.processEvents()
+
+
+def test_postprocessing_navigation_and_dock_menu(app, menu_window):
+    window = menu_window
     window.show()
     window.activateWindow()
     app.processEvents()
@@ -487,6 +525,14 @@ def test_postprocessing_navigation_and_dock_menu(app, window):
         assert dock.isVisible()
     post = window.menuBar().findChild(QMenu, "cmd.menu.post")
     length, refine, match = post.actions()
+    assert post.title() == (
+        "Постобработка" if window.language == "ru" else "Post-processing"
+    )
+    assert [a.text() for a in post.actions()] == (
+        ["Длина Hough", "Фильтрация и объединение Canny", "Допуск сопоставления"]
+        if window.language == "ru"
+        else ["Hough length", "Canny filtering and merging", "Matching tolerance"]
+    )
     assert not refine.isEnabled() and not match.isEnabled()
     window.set_controller_ready(True)
     window.show_project(ProjectRef(uuid4()), "Test", ())

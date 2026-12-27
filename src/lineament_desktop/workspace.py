@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QScrollArea,
@@ -945,7 +946,20 @@ class ProjectWindow(QMainWindow):
         self.header.addSeparator()
         self.workspace_link = self.header.addAction(self.workspace.currentText())
         self.workspace_link.triggered.connect(self._focus_workspace)
-        self.workspace.currentTextChanged.connect(self.workspace_link.setText)
+        # The existing selector owns state and dispatch. Keep its saved keys stable.
+        button = self.header.widgetForAction(self.workspace_link)
+        self.workspace_menu = QMenu(button)
+        button.setMenu(self.workspace_menu)
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        for index in range(self.workspace.count()):
+            route = self.workspace_menu.addAction(self.workspace.itemText(index))
+            route.setObjectName(
+                self.workspace.itemData(index, Qt.ItemDataRole.UserRole + 1)
+            )
+            route.setCheckable(True)
+            route.triggered.connect(lambda checked=False, i=index: self._navigate(i))
+        self.workspace.currentIndexChanged.connect(self._sync_navigation)
+        self._sync_navigation(self.workspace.currentIndex())
         self.settings_link = self.header.addAction(
             self.workspace.itemText(self.workspace.count() - 1)
         )
@@ -957,52 +971,93 @@ class ProjectWindow(QMainWindow):
         self.workspace.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
     def _open_settings(self) -> None:
-        self.workspace.setCurrentIndex(self.workspace.count() - 1)
+        self._navigate(self.workspace.count() - 1)
+
+    def _sync_navigation(self, index: int) -> None:
+        caption = self.workspace.currentText()
+        if index == self.workspace.count() - 1:
+            caption = "Рабочая область" if self.language == "ru" else "Workspace"
+        self.workspace_link.setText(caption)
+        for i, route in enumerate(self.workspace_menu.actions()):
+            route.setChecked(i == index)
+
+    def _navigate(self, index: int) -> None:
+        if self.workspace.currentIndex() == index:
+            self._sync_navigation(index)
+        else:
+            self.workspace.setCurrentIndex(index)
         self._focus_workspace()
 
     def _build_workspaces(self) -> None:
         choices = []
-        for english, russian, commands in (
-            ("Dashboard", "Обзор проекта", "new open import upgrade run batch"),
+        for route, english, russian, commands in (
             (
+                "ws.dashboard",
+                "Dashboard",
+                "Обзор проекта",
+                "new open import upgrade run batch",
+            ),
+            (
+                "ws.data",
                 "Data",
                 "Данные",
                 "import relink geology_raster osm_import osm_open osm_online",
             ),
             (
+                "ws.detect",
                 "Detection Studio",
                 "Детекция",
                 "run detection_window batch ensemble standard_ensemble export_guarded export_global",
             ),
-            ("LSM Explorer", "Карты поддержки", "support ensemble standard_ensemble"),
             (
+                "ws.lsm",
+                "LSM Explorer",
+                "Карты поддержки",
+                "support ensemble standard_ensemble",
+            ),
+            (
+                "ws.overview",
                 "Structural Analysis",
                 "Структурный анализ",
                 "statistics nodes density custom_rank rank_profile_editor",
             ),
             (
+                "ws.review",
                 "Review Studio",
                 "Экспертная проверка",
                 "review_snapshot review_advice consensus_preview artifact_catalog",
             ),
             (
+                "ws.dataset",
                 "Dataset Studio",
                 "Наборы данных",
                 "artifact_catalog dataset_export forest_train",
             ),
             (
+                "ws.smart",
                 "Smart Workflow",
                 "Помощь в анализе",
                 "tuning_preview review_advice consensus_preview",
             ),
-            ("Reports", "Отчёты и экспорт", "scientific_report export statistics"),
+            (
+                "ws.report",
+                "Reports",
+                "Отчёты и экспорт",
+                "scientific_report export statistics",
+            ),
         ):
             title = russian if self.language == "ru" else english
             self.workspace.addItem(title, commands)
+            self.workspace.setItemData(
+                self.workspace.count() - 1, route, Qt.ItemDataRole.UserRole + 1
+            )
             choices.append((title, english))
         self.preferences = Preferences(self.language, choices)
         self.navigation_layout.addWidget(self.preferences)
         self.workspace.addItem("Настройки" if self.language == "ru" else "Settings", "")
+        self.workspace.setItemData(
+            self.workspace.count() - 1, "ws.settings", Qt.ItemDataRole.UserRole + 1
+        )
         self.workspace.currentIndexChanged.connect(self._select_workspace)
         self._select_workspace()
 
