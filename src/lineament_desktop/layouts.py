@@ -124,7 +124,15 @@ class DockLayouts(QObject):
 
     def reset(self):
         self.leave_map()
-        self._restore(self.standard)
+        self._default_layout()
+        self.recover()
+
+    def _default_layout(self):
+        self.window.restoreState(self.standard, self.VERSION)
+        # Do not change workspace or reload unsaved startup preferences.
+        self.window.review_dock.setVisible(
+            self.window.actions["review_snapshot"] in self.window.toolbar.actions()
+        )
 
     def _restore(self, state):
         if not (
@@ -132,7 +140,7 @@ class DockLayouts(QObject):
             and 0 < state.size() <= 1048576
             and self.window.restoreState(state, self.VERSION)
         ):
-            self.window.restoreState(self.standard, self.VERSION)
+            self._default_layout()
             self.window.statusBar().showMessage(
                 "Восстановлена стандартная компоновка"
                 if self.ru
