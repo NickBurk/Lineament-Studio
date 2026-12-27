@@ -84,7 +84,7 @@ Implementation/test evidence заполняются только по факти
 | NFR-UX-001 | UI_UX_SPECIFICATION | desktop | — | #93 Worker job/batch diagnostics and immediate reopen (50271003311). Coverage of other errors pending | `IN_PROGRESS` |
 | NFR-UX-002 | UI_UX_SPECIFICATION | desktop | — | shared keyboard menus (#90), manual focus inspection pending | `IN_PROGRESS` |
 | NFR-OFF-001 | MASTER_TZ / NON_FUNCTIONAL_REQUIREMENTS | core/adapters | — | network-disabled Ubuntu Desktop/Worker, review, dataset, Ensemble and three ML paths (50265300071, 50265987004). Offline Windows pending | `IN_PROGRESS` |
-| NFR-SEC-001 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | #93 Desktop suppresses raw Worker stderr. Offline marker checks 50265300071/50265987004. Full secret scan pending | `IN_PROGRESS` |
+| NFR-SEC-001 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | #93 Desktop suppresses raw Worker stderr. test_worker_stream_limits_and_clean_retry covers live draining, bounded JSONL and retry (NFR-PERF-003, NFR-UX-001). Offline marker checks 50265300071/50265987004. Full secret scan pending | `IN_PROGRESS` |
 | NFR-SEC-002 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
 
 `—` в колонке приоритета NFR означает, что нормативный каталог не присваивает priority.
