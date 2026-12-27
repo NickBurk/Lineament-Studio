@@ -68,6 +68,7 @@ def main(argv=None):
         controller.open_project(path.parent if path.suffix == ".lspx" else path)
     window.show()
     try:
+        window.layouts.start_session()
         return application.exec()
     finally:
         controller.shutdown()
