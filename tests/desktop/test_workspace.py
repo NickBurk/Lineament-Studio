@@ -244,8 +244,42 @@ def test_keyboard_menus_share_actions_and_respect_busy_state(app, language):
         bar = view.menuBar()
         # Qt also creates a private overflow menu on narrow windows.
         menus = [m for m in bar.findChildren(QMenu) if m.menuAction() in bar.actions()]
-        assert len(menus) == 6
-        entries = [action for menu in menus for action in menu.actions()]
+        titles = [a.text().replace("&", "") for a in bar.actions()]
+        assert titles == (
+            [
+                "Проект",
+                "Данные",
+                "Детекция",
+                "LSM",
+                "Анализ",
+                "Экспертиза",
+                "Датасет",
+                "Smart",
+                "Отчёты",
+                "Окна",
+            ]
+            if language == "ru"
+            else [
+                "Project",
+                "Data",
+                "Detection",
+                "LSM",
+                "Analysis",
+                "Review",
+                "Dataset",
+                "Smart",
+                "Reports",
+                "Windows",
+            ]
+        )
+        assert len(menus) == 10
+        entries = [
+            action
+            for menu in menus
+            if menu.objectName() != "windowsMenu"
+            for action in menu.actions()
+            if not action.menu()
+        ]
         assert len(entries) == len(view.actions)
         assert set(entries) == set(view.actions.values())
         imported = QSignalSpy(view.import_requested)
@@ -433,3 +467,45 @@ def test_window_shell_preserves_workspace_and_project(app, language):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+def test_postprocessing_navigation_and_dock_menu(app, window):
+    window.show()
+    window.activateWindow()
+    app.processEvents()
+    windows = window.menuBar().findChild(QMenu, "windowsMenu")
+    for dock in (
+        window.navigation_dock,
+        window.processing_dock,
+        window.properties_dock,
+        window.review_dock,
+    ):
+        toggle = dock.toggleViewAction()
+        assert toggle in windows.actions()
+        dock.close()
+        toggle.trigger()
+        assert dock.isVisible()
+    post = window.menuBar().findChild(QMenu, "cmd.menu.post")
+    length, refine, match = post.actions()
+    assert not refine.isEnabled() and not match.isEnabled()
+    window.set_controller_ready(True)
+    window.show_project(ProjectRef(uuid4()), "Test", ())
+    window.dem.addItem("DEM")
+    window.algorithm.setCurrentIndex(window.algorithm.findData("canny_hough"))
+    requested = QSignalSpy(window.run_requested)
+    for link, target in (
+        (length, window.hough_length),
+        (refine, window.refine_lines),
+        (match, window.ensemble_distance),
+    ):
+        window.processing_dock.close()
+        assert link.isEnabled()
+        link.trigger()
+        app.processEvents()
+        assert window.processing_dock.isVisible() and target.hasFocus()
+    assert not window.refine_lines.isChecked()
+    window.show_busy("Worker", can_cancel=True)
+    assert not any(a.isEnabled() for a in post.actions())
+    window.finish_busy()
+    assert all(a.isEnabled() for a in post.actions())
+    assert not requested.count()

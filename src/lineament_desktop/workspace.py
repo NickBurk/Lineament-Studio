@@ -18,7 +18,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
-    QMenu,
     QMessageBox,
     QProgressBar,
     QScrollArea,
@@ -696,7 +695,6 @@ class ProjectWindow(QMainWindow):
         self.actions["run"].triggered.connect(self.run_requested.emit)
         self.actions["batch"] = QAction(self.text["batch"], self)
         self.actions["batch"].triggered.connect(self.batch_requested.emit)
-        self._build_menus()
         self.message = QLabel(self.text["empty"])
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -893,9 +891,10 @@ class ProjectWindow(QMainWindow):
             dock.setObjectName(name)
             if name == "layers":
                 self.navigation_dock = dock
+            else:
+                self.properties_dock = dock
             dock.setWidget(widget)
             self.addDockWidget(area, dock)
-            self.menuBar().addAction(dock.toggleViewAction())
         self.review_dock = review_dock = QDockWidget(self.text["review_studio"], self)
         review_dock.setObjectName("reviewStudio")
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, review_dock)
@@ -910,10 +909,10 @@ class ProjectWindow(QMainWindow):
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
             review_box.addWidget(button)
         review_dock.setWidget(review_panel)
-        self.menuBar().addAction(review_dock.toggleViewAction())
         review_dock.hide()
         self._build_workspaces()
         self._build_header()
+        self._build_menus()
         self.progress = QProgressBar()
         self.progress.hide()
         self.job_error = QToolButton(self)
@@ -1025,39 +1024,89 @@ class ProjectWindow(QMainWindow):
     def _build_menus(self) -> None:
         # Share controller connections and lifecycle guards with the toolbar.
         groups = (
-            ("&Project", "&Проект", "new open import relink upgrade artifact_catalog"),
-            ("&Layers", "&Слои", "geology_raster osm_import osm_open osm_online"),
+            ("&Project", "&Проект", "new open upgrade artifact_catalog"),
             (
-                "Pr&ocessing",
-                "&Обработка",
-                "detection_window run batch cancel ensemble standard_ensemble",
+                "&Data",
+                "&Данные",
+                "import relink geology_raster osm_import osm_open osm_online",
             ),
+            (
+                "De&tection",
+                "Детекци&я",
+                "detection_window run cancel ensemble standard_ensemble",
+            ),
+            ("&LSM", "&LSM", "support"),
             (
                 "&Analysis",
                 "&Анализ",
-                "support statistics nodes density custom_rank rank_profile_editor",
+                "statistics custom_rank rank_profile_editor density nodes",
             ),
             (
                 "&Review",
-                "Про&верка",
-                "review_snapshot review_advice tuning_preview forest_train consensus_preview",
+                "&Экспертиза",
+                "review_snapshot review_advice consensus_preview",
             ),
+            ("Data&set", "Да&тасет", "dataset_export forest_train"),
+            ("S&mart", "&Smart", "tuning_preview batch"),
             (
-                "&Export",
-                "&Экспорт",
-                "export export_guarded export_global dataset_export scientific_report",
+                "R&eports",
+                "&Отчёты",
+                "scientific_report export export_guarded export_global",
             ),
         )
+        ru = self.language == "ru"
         for english, russian, keys in groups:
-            title = russian if self.language == "ru" else english
-            menu = QMenu(title, self.menuBar())
-            self.menuBar().addMenu(menu)
+            menu = self.menuBar().addMenu(russian if ru else english)
             for key in keys.split():
                 menu.addAction(self.actions[key])
+            if "detection_window" in keys.split():
+                post = menu.addMenu("Постобработка" if ru else "Post-processing")
+                post.setObjectName("cmd.menu.post")
+                self.post_links = {}
+                # Filtering and merging share a single, opt-in Canny control.
+                for label, control in (
+                    ("Длина Hough" if ru else "Hough length", self.hough_length),
+                    (
+                        "Фильтрация и объединение Canny"
+                        if ru
+                        else "Canny filtering and merging",
+                        self.refine_lines,
+                    ),
+                    (
+                        "Допуск сопоставления" if ru else "Matching tolerance",
+                        self.ensemble_distance,
+                    ),
+                ):
+                    action = post.addAction(label)
+                    action.triggered.connect(
+                        lambda checked=False, target=control: self._focus_parameter(
+                            target
+                        )
+                    )
+                    self.post_links[control] = action
+        windows = self.menuBar().addMenu("О&кна" if ru else "&Windows")
+        windows.setObjectName("windowsMenu")
+        for dock in (
+            self.navigation_dock,
+            self.processing_dock,
+            self.properties_dock,
+            self.review_dock,
+        ):
+            windows.addAction(dock.toggleViewAction())
+        windows.addSeparator()
+        windows.addAction(self.settings_link)
         self.actions["import"].setShortcut(QKeySequence("Ctrl+I"))
         self.actions["run"].setShortcut(QKeySequence("F5"))
         self.actions["cancel"].setShortcut(QKeySequence("Ctrl+."))
         self.actions["export"].setShortcut(QKeySequence("Ctrl+Shift+E"))
+
+    def _focus_parameter(self, target) -> None:
+        if self._busy or not target.isEnabled():
+            return
+        self.processing_dock.show()
+        self.processing_dock.raise_()
+        self.processing_dock.widget().ensureWidgetVisible(target)
+        target.setFocus(Qt.FocusReason.MenuBarFocusReason)
 
     @staticmethod
     def _parameter_help(control, text):
@@ -1323,6 +1372,8 @@ class ProjectWindow(QMainWindow):
         self.actions["cancel"].setEnabled(
             self._controller_ready and self._cancellable and not self._cancel_sent
         )
+        for control, link in self.post_links.items():
+            link.setEnabled(not self._busy and control.isEnabled())
         for action in self.actions.values():
             action.setToolTip(
                 action.text() if self._controller_ready else self.text["unavailable"]
