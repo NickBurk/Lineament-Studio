@@ -234,6 +234,23 @@ def test_installed_payload_matches_verified_portable(candidate, tmp_path):
         (installed / ("unins000" + suffix)).write_bytes(b"generated")
     assert verify(source, installed) == sum(p.is_file() for p in source.rglob("*"))
 
+    # Inno can embed messages, but the uninstall log must accompany the EXE.
+    (installed / "unins000.msg").unlink()
+    verify(source, installed)
+    log = installed / "unins000.dat"
+    log.unlink()
+    with pytest.raises(ValueError, match="uninstall log"):
+        verify(source, installed)
+    (installed / "unins001.dat").write_bytes(b"other")
+    with pytest.raises(ValueError, match="uninstall log"):
+        verify(source, installed)
+    (installed / "unins001.dat").unlink()
+    for required in (log, installed / "unins000.exe"):
+        required.write_bytes(b"")
+        with pytest.raises(ValueError, match="Empty Inno"):
+            verify(source, installed)
+        required.write_bytes(b"generated")
+
     extra = installed / "_internal" / "unins000.exe"
     extra.write_bytes(b"unexpected")
     with pytest.raises(ValueError, match="Unexpected installed"):
