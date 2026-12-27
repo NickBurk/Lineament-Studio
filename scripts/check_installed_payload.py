@@ -46,6 +46,12 @@ def verify_installation(portable, installed):
     if len(uninstallers) != 1:
         raise ValueError("Expected one generated Inno uninstaller")
     stem = Path(uninstallers[0]).stem
+    log = stem + ".dat"
+    if log not in extra:
+        raise ValueError("Missing matching Inno uninstall log")
+    empty = hashlib.sha256(b"").hexdigest()
+    if empty in (actual[uninstallers[0]], actual[log]):
+        raise ValueError("Empty Inno uninstaller or uninstall log")
     if extra - {stem + suffix for suffix in (".exe", ".dat", ".msg")}:
         raise ValueError("Unexpected installed files")
     for name, digest in expected.items():
