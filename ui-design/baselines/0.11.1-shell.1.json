@@ -1,0 +1,336 @@
+{
+  "tag": "ui-design/v0.11.1-shell.1",
+  "scope": "shell facets only",
+  "status": "FROZEN",
+  "full_design_status": "REVIEW",
+  "embedded_status": "DRAFT",
+  "source_ref": "27189bc36ddbb3f6b14d4a0f5ec8b72e3135e3c7",
+  "archive": "ui-design/0.11.1/Lineament_UI_0.11.1.zip",
+  "sha256": "e7ff13ffafc08d747856e9121272a14eec23466b8a0559db65099160d61dd558",
+  "audit_ref": "b3468b64f694333d9b972e4a9f9ee076553875c6",
+  "catalog_sha256": "cf920f2b2640be9910ac8fdfc91cd6f1589ca332c4904f8b8cee55f028ccdf09",
+  "implementation_base": "ad6370b4ad26d4a6d15d30fd41c1e6fd038916c3",
+  "authorization": "Owner directive — Autonomous development, independent review & UI integration §§7–9",
+  "independent_ai_review": "https://github.com/NickBurk/Lineament-Studio/pull/100#issuecomment-8118961312",
+  "groups": {
+    "UI-A": [
+      "win.main",
+      "ws.dashboard",
+      "ws.project",
+      "ws.data",
+      "ws.check",
+      "ws.layers",
+      "ws.relief",
+      "ws.detect",
+      "ws.compare",
+      "ws.ensemble",
+      "ws.filter",
+      "ws.merge",
+      "ws.match",
+      "ws.lsm",
+      "ws.overview",
+      "ws.rank",
+      "ws.density",
+      "ws.nodes",
+      "ws.review",
+      "ws.consensus",
+      "ws.history",
+      "ws.dataset",
+      "ws.ml",
+      "ws.smart",
+      "ws.batch",
+      "ws.report",
+      "ws.settings",
+      "ws.log",
+      "ws.guide",
+      "ws.library"
+    ],
+    "UI-B": [
+      "cmd.menu.post",
+      "ws.dashboard",
+      "ws.project",
+      "ws.data",
+      "ws.check",
+      "ws.layers",
+      "ws.relief",
+      "ws.detect",
+      "ws.compare",
+      "ws.ensemble",
+      "ws.filter",
+      "ws.merge",
+      "ws.match",
+      "ws.lsm",
+      "ws.overview",
+      "ws.rank",
+      "ws.density",
+      "ws.nodes",
+      "ws.review",
+      "ws.consensus",
+      "ws.history",
+      "ws.dataset",
+      "ws.ml",
+      "ws.smart",
+      "ws.batch",
+      "ws.report",
+      "ws.settings",
+      "ws.log",
+      "ws.guide",
+      "ws.library"
+    ],
+    "UI-C": [
+      "panel.navigation",
+      "panel.parameters",
+      "panel.assistant"
+    ],
+    "UI-D": [],
+    "UI-E": [
+      "ws.dashboard",
+      "ws.project",
+      "ws.data",
+      "ws.check",
+      "ws.layers",
+      "ws.relief",
+      "ws.detect",
+      "ws.compare",
+      "ws.ensemble",
+      "ws.filter",
+      "ws.merge",
+      "ws.match",
+      "ws.lsm",
+      "ws.overview",
+      "ws.rank",
+      "ws.density",
+      "ws.nodes",
+      "ws.review",
+      "ws.consensus",
+      "ws.history",
+      "ws.dataset",
+      "ws.ml",
+      "ws.smart",
+      "ws.batch",
+      "ws.report",
+      "ws.settings",
+      "ws.log",
+      "ws.guide",
+      "ws.library"
+    ],
+    "UI-F": [
+      "panel.assistant",
+      "cmd.help.open"
+    ]
+  },
+  "distinct_ids": 35,
+  "excluded_routes": {
+    "ws.final": "CCR-UI-01",
+    "ws.transform": "MISSING_CORE",
+    "ws.extensions": "OUT_OF_SCOPE"
+  },
+  "facets": {
+    "UI-A": "Main window, navigation structure only. Preserve the existing workspaces and all actions.",
+    "UI-B": "Menu order and submenu structure only. No new operations or enabled placeholders.",
+    "UI-C": "Containers only. Windows menu, hide/reopen, resize, dock/float, named local layouts, reset, missing monitor recovery, map focus mode and persistence across restarts. No project writes.",
+    "UI-D": "Only the nine visual roles per theme below. No scientific data colours.",
+    "UI-E": "RU/EN shell captions only. No automatic application of prototype text to jobs.",
+    "UI-F": "Local assistant shell, F1, open, close and restore focus without losing input."
+  },
+  "qt_docks": {
+    "layers": "panel.navigation",
+    "processing": "panel.parameters",
+    "properties": "preserve metadata, no matching panel ID",
+    "reviewStudio": "preserve review actions, no matching panel ID"
+  },
+  "menu_groups": [
+    [
+      "dashboard",
+      "project"
+    ],
+    [
+      "data",
+      "check",
+      "layers",
+      "relief"
+    ],
+    [
+      "detect",
+      "compare",
+      "ensemble",
+      "filter",
+      "merge",
+      "match"
+    ],
+    [
+      "lsm"
+    ],
+    [
+      "overview",
+      "rank",
+      "density",
+      "nodes"
+    ],
+    [
+      "review",
+      "consensus",
+      "history"
+    ],
+    [
+      "dataset",
+      "ml"
+    ],
+    [
+      "smart",
+      "batch"
+    ],
+    [
+      "report"
+    ],
+    [
+      "settings",
+      "log",
+      "guide",
+      "library"
+    ]
+  ],
+  "captions": {
+    "dashboard": [
+      "Начало",
+      "Dashboard"
+    ],
+    "project": [
+      "Проект",
+      "Project"
+    ],
+    "data": [
+      "Модель высот",
+      "DEM"
+    ],
+    "check": [
+      "Проверка ЦМР",
+      "Preflight"
+    ],
+    "layers": [
+      "Слои и OSM",
+      "Layers and OSM"
+    ],
+    "relief": [
+      "Рельеф",
+      "Terrain"
+    ],
+    "detect": [
+      "Детекция",
+      "Detection"
+    ],
+    "compare": [
+      "Сравнить методы",
+      "Compare methods"
+    ],
+    "ensemble": [
+      "Ансамбль",
+      "Ensemble"
+    ],
+    "filter": [
+      "Фильтр линий",
+      "Line filters"
+    ],
+    "merge": [
+      "Объединение",
+      "Merge"
+    ],
+    "match": [
+      "Сопоставление",
+      "Matching"
+    ],
+    "lsm": [
+      "Поддержка LSM",
+      "DEM support"
+    ],
+    "overview": [
+      "Обзор кандидатов",
+      "Candidate overview"
+    ],
+    "rank": [
+      "Ранжирование",
+      "Ranking"
+    ],
+    "density": [
+      "Плотность",
+      "Density"
+    ],
+    "nodes": [
+      "Пересечения",
+      "Intersections"
+    ],
+    "review": [
+      "Проверка линий",
+      "Review"
+    ],
+    "consensus": [
+      "Согласование",
+      "Consensus"
+    ],
+    "history": [
+      "История",
+      "History"
+    ],
+    "dataset": [
+      "Выборка",
+      "Dataset"
+    ],
+    "ml": [
+      "Модели",
+      "Models"
+    ],
+    "smart": [
+      "Подбор настроек",
+      "Smart workflow"
+    ],
+    "batch": [
+      "Очередь",
+      "Batch"
+    ],
+    "report": [
+      "Отчёт и экспорт",
+      "Reports"
+    ],
+    "settings": [
+      "Настройки",
+      "Settings"
+    ],
+    "log": [
+      "Журнал",
+      "Log"
+    ],
+    "guide": [
+      "Карта интерфейса",
+      "Workflow"
+    ],
+    "library": [
+      "Библиотека",
+      "Library"
+    ]
+  },
+  "themes": {
+    "dark": {
+      "bg": "#0e1921",
+      "panel": "#172733",
+      "ink": "#edf5f8",
+      "muted": "#a9bfce",
+      "line": "#314653",
+      "accent": "#65e1c4",
+      "soft": "#174441",
+      "warn": "#ffd08c",
+      "focus": "#77ddff"
+    },
+    "light": {
+      "bg": "#eef4f7",
+      "panel": "white",
+      "ink": "#142c39",
+      "muted": "#486173",
+      "line": "#cbd9df",
+      "accent": "#006961",
+      "soft": "#dcf4ef",
+      "warn": "#904011",
+      "focus": "#005695"
+    }
+  },
+  "excluded": "UI-G through UI-M, all parameters, other commands, page contents, help schema, file formats, calculation, Worker calls and operational state transitions. No tag for the full design."
+}
