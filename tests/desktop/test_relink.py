@@ -5,6 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import numpy as np
+import pytest
 import rasterio
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
@@ -254,6 +255,26 @@ def test_relink_second_dem_preserves_job_input_and_excludes_old_detections(
         assert saved["source_id"] == second_id
         assert window.dem.currentData() == second_id
         assert window.actions["ensemble"].isEnabled()
+        assert window.actions["support"].isEnabled()
+        moved = located.with_name("перенесённая.tif")
+        located.rename(moved)
+        controller.open_project(root)
+        _wait(window)
+        window.dem.setCurrentIndex(window.dem.findData(second_id))
+        assert window.actions["ensemble"].isEnabled()
+        assert not window.actions["support"].isEnabled()
+        window.support_sigma.setValue(50)
+        window.support_cutoff.setValue(130)
+        with pytest.raises(ValueError):
+            controller.export_support(tmp_path / "missing.tif")
+        assert not window._busy
+        assert controller.snapshot["results"] == [saved]
+        moved.rename(located)
+        controller.open_project(root)
+        _wait(window)
+        window.dem.setCurrentIndex(window.dem.findData(second_id))
+        assert window.actions["support"].isEnabled()
+        selected.clear()
         replacement = tmp_path / "замена.tif"
         _dem(replacement, 30)
         monkeypatch.setattr(

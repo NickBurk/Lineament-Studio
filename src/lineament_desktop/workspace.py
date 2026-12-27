@@ -1224,7 +1224,7 @@ class ProjectWindow(QMainWindow):
             can_process and self.algorithm.currentData() == "canny_guarded"
         )
         self.actions["ensemble"].setEnabled(ready and self.ensemble_available)
-        self.actions["support"].setEnabled(ready and self.ensemble_available)
+        self.actions["support"].setEnabled(can_process and self.ensemble_available)
         self.actions["statistics"].setEnabled(ready and self.ensemble_available)
         self.actions["nodes"].setEnabled(ready and self.ensemble_available)
         for value in (self.nodes_angle, self.nodes_convergence, self.nodes_merge):

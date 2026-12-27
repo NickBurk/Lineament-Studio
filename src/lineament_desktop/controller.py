@@ -633,7 +633,8 @@ class ProjectController(QObject):
 
     def export_support(self, destination):
         if (
-            not self.window.ensemble_available
+            not self.window.source_available
+            or not self.window.ensemble_available
             or self.window._busy
             or self._process is not None
         ):
