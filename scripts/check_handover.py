@@ -48,6 +48,20 @@ def check_ui(review, instructions):
         )
 
 
+def check_agent(name, header):
+    """Require the exact portable primary permission blocks, including QA read-only."""
+    actions = ["subagent", "edit", "shell"] if name == "ls-qa" else ["subagent"]
+    expected = "".join(
+        f'  - action: {action}\n    resource: "*"\n    effect: deny\n'
+        for action in actions
+    )
+    require(
+        header.splitlines()[2:]
+        == ["mode: primary", "permissions:", *expected.splitlines()],
+        name,
+    )
+
+
 def check(root=ROOT):
     data = root / "docs/handover"
     manifest = json.loads((data / "HANDOVER_MANIFEST.json").read_bytes())
@@ -72,12 +86,10 @@ def check(root=ROOT):
                 file.name,
             )
             if folder == "agents":
-                require(
-                    "mode: primary" in meta[1]
-                    and "action: subagent" in meta[1]
-                    and "effect: deny" in meta[1],
-                    file.name,
-                )
+                check_agent(file.stem, meta[1])
+            elif file.stem == "ls-ui-audit":
+                for key in ("candidate", "freeze_tag"):
+                    require(manifest["ui_review"][key] in meta[2], key)
     skills = set()
     for folder in (".agents", ".opencode"):
         for skill in (root / folder).glob("skills/*/SKILL.md"):

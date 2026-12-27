@@ -65,3 +65,23 @@ def test_ui_instructions_reject_stale_pins():
     ):
         with pytest.raises(ValueError):
             check_ui({**review, **change}, instructions)
+
+
+def test_reviewer_permissions_are_independent():
+    from pathlib import Path
+
+    import pytest
+
+    from scripts.check_handover import check_agent
+
+    root = Path(__file__).resolve().parents[1]
+    header = (
+        (root / ".opencode/agents/ls-qa.md")
+        .read_text(encoding="utf-8")
+        .split("---", 2)[1]
+    )
+    for action in ("edit", "shell", "subagent"):
+        rule = f'  - action: {action}\n    resource: "*"\n    effect: deny\n'
+        for unsafe in ("", rule.replace("deny", "allow"), rule.replace("*", "*.md")):
+            with pytest.raises(ValueError):
+                check_agent("ls-qa", header.replace(rule, unsafe))
