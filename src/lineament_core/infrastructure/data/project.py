@@ -221,10 +221,13 @@ class Project:
     def close(self):
         self.closed = True
 
-    @contextmanager
-    def _access(self, *, detached=False):
+    def _require_open(self):
         if self.closed:
             raise ProjectError("Project is closed")
+
+    @contextmanager
+    def _access(self, *, detached=False):
+        self._require_open()
         for name in DIRECTORIES:
             if not internal(self.root, name).is_dir():
                 raise ProjectError(f"Missing project directory: {name}")
@@ -291,6 +294,7 @@ class Project:
 
     def abort_unstarted_migration(self, *, confirmed=False):
         """Clear a prepared migration while retaining live legacy state."""
+        self._require_open()
         if confirmed is not True:
             raise ProjectError("Migration abort requires explicit confirmation")
         with project_lock(internal(self.root, ".project.lock")):
@@ -311,6 +315,7 @@ class Project:
 
     def migrate(self, *, confirmed=False):
         """Explicitly upgrade a legacy project, returning its backup directory."""
+        self._require_open()
         if confirmed is not True:
             raise ProjectError("Migration requires explicit confirmation")
         intent = internal(self.root, ".migration-intent")

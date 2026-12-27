@@ -188,6 +188,7 @@ jobs:
           github.head_ref == 'feature/rel001-portable-evidence' ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/release-verify-installed-payload' ||
+          github.head_ref == 'feature/installer-uninstall-evidence' ||
           github.head_ref == 'feature/release-qt-scope' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
@@ -221,6 +222,7 @@ jobs:
           github.head_ref == 'feature/rel001-portable-evidence' ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/release-verify-installed-payload' ||
+          github.head_ref == 'feature/installer-uninstall-evidence' ||
           github.head_ref == 'feature/release-qt-scope' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
@@ -235,6 +237,7 @@ jobs:
           env.QUALIFIED_TLS == 'true' || inputs.installer == true ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/release-verify-installed-payload' ||
+          github.head_ref == 'feature/installer-uninstall-evidence' ||
           github.head_ref == 'feature/release-qt-scope' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
@@ -249,6 +252,7 @@ jobs:
           env.QUALIFIED_TLS == 'true' || inputs.installer == true ||
           github.head_ref == 'feature/rel002-inno-installer' ||
           github.head_ref == 'feature/release-verify-installed-payload' ||
+          github.head_ref == 'feature/installer-uninstall-evidence' ||
           github.head_ref == 'feature/release-qt-scope' ||
           github.head_ref == 'feature/rel003-native-inventory' ||
           github.head_ref == 'feature/ml001-extra-trees-gradient-boost' ||
