@@ -109,3 +109,17 @@ def test_invalid_local_state_and_lost_monitor(windows):
     view.layouts._screen_removed()
     QApplication.processEvents()
     assert not dock.isFloating() and dock.isVisible()
+
+
+def test_reset_uses_active_workspace_without_reloading_settings(windows):
+    view = windows()
+    review = view.workspace_menu.findChild(type(view.settings_link), "ws.review")
+    review.trigger()
+    view.review_dock.close()
+    view.layouts.reset()
+    assert view.review_dock.isVisible() and review.isChecked()
+    view.settings_link.trigger()
+    view.preferences.start.setCurrentIndex(2)
+    view.layouts.reset()
+    assert not view.review_dock.isVisible()
+    assert view.preferences.start.currentIndex() == 2
