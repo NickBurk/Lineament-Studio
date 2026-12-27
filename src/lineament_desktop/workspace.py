@@ -43,6 +43,7 @@ from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import DETECTORS
 
 from .length_example import show_length_example
+from .layouts import DockLayouts
 from .preferences import Preferences
 from .support_example import show_support_example
 
@@ -914,6 +915,8 @@ class ProjectWindow(QMainWindow):
         self._build_workspaces()
         self._build_header()
         self._build_menus()
+        self.workspace.currentIndexChanged.connect(self.layouts.leave_map)
+        self.workspace.currentIndexChanged.connect(self._select_workspace)
         self.progress = QProgressBar()
         self.progress.hide()
         self.job_error = QToolButton(self)
@@ -966,6 +969,7 @@ class ProjectWindow(QMainWindow):
         self.settings_link.triggered.connect(self._open_settings)
 
     def _focus_workspace(self) -> None:
+        self.layouts.leave_map()
         self.navigation_dock.show()
         self.navigation_dock.raise_()
         self.workspace.setFocus(Qt.FocusReason.ShortcutFocusReason)
@@ -1058,7 +1062,6 @@ class ProjectWindow(QMainWindow):
         self.workspace.setItemData(
             self.workspace.count() - 1, "ws.settings", Qt.ItemDataRole.UserRole + 1
         )
-        self.workspace.currentIndexChanged.connect(self._select_workspace)
         self._select_workspace()
 
     def _select_workspace(self) -> None:
@@ -1141,15 +1144,17 @@ class ProjectWindow(QMainWindow):
                     self.post_links[control] = action
         windows = self.menuBar().addMenu("О&кна" if ru else "&Windows")
         windows.setObjectName("windowsMenu")
-        for dock in (
+        docks = (
             self.navigation_dock,
             self.processing_dock,
             self.properties_dock,
             self.review_dock,
-        ):
+        )
+        for dock in docks:
             windows.addAction(dock.toggleViewAction())
         windows.addSeparator()
         windows.addAction(self.settings_link)
+        self.layouts = DockLayouts(self, windows, docks)
         self.actions["import"].setShortcut(QKeySequence("Ctrl+I"))
         self.actions["run"].setShortcut(QKeySequence("F5"))
         self.actions["cancel"].setShortcut(QKeySequence("Ctrl+."))
@@ -1158,6 +1163,7 @@ class ProjectWindow(QMainWindow):
     def _focus_parameter(self, target) -> None:
         if self._busy or not target.isEnabled():
             return
+        self.layouts.leave_map()
         self.processing_dock.show()
         self.processing_dock.raise_()
         self.processing_dock.widget().ensureWidgetVisible(target)
@@ -1460,4 +1466,5 @@ class ProjectWindow(QMainWindow):
             event.ignore()
             self.statusBar().showMessage(self.text["busy"])
         else:
+            self.layouts.save_session()
             super().closeEvent(event)
