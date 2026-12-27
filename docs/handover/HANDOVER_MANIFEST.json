@@ -1,8 +1,8 @@
 {
   "integration": "integration/phase-2-3-baseline",
-  "baseline": "ad6370b4ad26d4a6d15d30fd41c1e6fd038916c3",
-  "core_ci": 50695794521,
-  "junit": 50697062629,
+  "baseline": "44a7091591f5b946f25abfa9e925e7f1284b476d",
+  "core_ci": 52099761470,
+  "junit": 52100962165,
   "branch": "feature/opencode-migration-handover",
   "product": "1.0 target",
   "opencode": "2.6.7",
@@ -114,6 +114,17 @@
     "audit_pr": 100,
     "workflow": 51969176162,
     "catalog_sha256": "cf920f2b2640be9910ac8fdfc91cd6f1589ca332c4904f8b8cee55f028ccdf09",
-    "approved_groups": []
+    "approved_groups": [
+      "UI-A",
+      "UI-B",
+      "UI-C",
+      "UI-D",
+      "UI-E",
+      "UI-F"
+    ],
+    "freeze_tag": "ui-design/v0.11.1-shell.1",
+    "freeze_commit": "24aa6cad1fa194458d013acea341548ea8608d85",
+    "freeze_sha256": "f7ebae3f2f77476c3c7a7675563cbe3dd2867322c4bbe90582ae55404cb274c7",
+    "shell_ids": 35
   }
 }

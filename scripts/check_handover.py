@@ -30,7 +30,22 @@ def check_ui(review, instructions):
     for field in ("archive_sha256", "catalog_sha256"):
         require(re.fullmatch(r"[a-f0-9]{64}", review[field]), field)
     require(f'$expected = "{review["archive_sha256"]}"' in instructions, "UI digest")
-    require(f"{version} · {review['status']}" in instructions, "UI status")
+    require(
+        review["status"] == "REVIEW" and f"{version} · REVIEW" in instructions,
+        "UI status",
+    )
+    require(review["approved_groups"] == [f"UI-{g}" for g in "ABCDEF"], "shell scope")
+    require(review["shell_ids"] == 35 and "35 ID" in instructions, "shell IDs")
+    require(
+        review["freeze_tag"] == f"ui-design/v{version}-shell.1"
+        and review["freeze_tag"] in instructions,
+        "shell tag",
+    )
+    for field, length in (("freeze_commit", 40), ("freeze_sha256", 64)):
+        pin = review[field]
+        require(
+            re.fullmatch(f"[a-f0-9]{{{length}}}", pin) and pin in instructions, field
+        )
 
 
 def check(root=ROOT):

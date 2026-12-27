@@ -43,10 +43,25 @@ def test_ui_instructions_reject_stale_pins():
     root = Path(__file__).resolve().parents[1] / "docs/handover"
     review = json.loads((root / "HANDOVER_MANIFEST.json").read_bytes())["ui_review"]
     instructions = (root / "UI_STATUS.md").read_text(encoding="utf-8")
-    for field in ("audit_commit", "design_commit", "original_commit", "archive_sha256"):
+    for field in (
+        "audit_commit",
+        "design_commit",
+        "original_commit",
+        "archive_sha256",
+        "freeze_tag",
+        "freeze_sha256",
+        "freeze_commit",
+    ):
         with pytest.raises(ValueError):
             check_ui(
                 review, instructions.replace(review[field], "0" * len(review[field]))
             )
     with pytest.raises(ValueError):
         check_ui(review, instructions.replace("REVIEW", "APPROVED"))
+    for change in (
+        {"status": "FROZEN"},
+        {"approved_groups": [*review["approved_groups"], "UI-G"]},
+        {"shell_ids": 145},
+    ):
+        with pytest.raises(ValueError):
+            check_ui({**review, **change}, instructions)
