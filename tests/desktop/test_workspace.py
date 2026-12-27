@@ -385,3 +385,51 @@ def test_support_example_shares_scale_and_preserves_input(app, language):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_window_shell_preserves_workspace_and_project(app, language):
+    view = ProjectWindow(language)
+    try:
+        view.set_controller_ready(True)
+        view.show()
+        app.processEvents()
+        assert view.objectName() == "win.main"
+        assert view.header.isVisible()
+        assert view.workspace_link.text() == view.workspace.currentText()
+        assert view.settings_link.text() == (
+            "Настройки" if language == "ru" else "Settings"
+        )
+        original = dict(view.actions)
+        project = ProjectRef(uuid4())
+        title = "<b>Рельеф & DEM</b> " + "x" * 180
+        view.show_project(project, title, (LayerDisplay("DEM"),))
+        view.layers.setCurrentItem(view.layers.topLevelItem(0))
+        selected = view.layers.currentItem()
+        view.navigation_dock.hide()
+        view.workspace_link.trigger()
+        assert view.navigation_dock.isVisible()
+        assert view.workspace.hasFocus()
+        view.workspace.setCurrentIndex(2)
+        assert view.workspace_link.text() == view.workspace.currentText()
+        view.show_busy("Worker", can_cancel=True)
+        view.navigation_dock.hide()
+        view.settings_link.trigger()
+        app.processEvents()
+        assert view.preferences.isVisible()
+        assert view.workspace.hasFocus()
+        assert view.actions["cancel"].isEnabled()
+        assert not view.actions["run"].isEnabled()
+        assert view.project_caption.textFormat() == Qt.TextFormat.PlainText
+        assert view.project_caption.text() == title
+        assert view.project_caption.width() >= 40
+        assert view.header.widgetForAction(view.settings_link).isVisible()
+        assert view.project_caption.accessibleName() == title
+        assert view.project == project and view.layers.currentItem() is selected
+        assert view.actions == original and len(original) == 32
+        assert view.central is view.centralWidget()
+    finally:
+        view.finish_busy()
+        view.close()
+        view.deleteLater()
+        app.processEvents()

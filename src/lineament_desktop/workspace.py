@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QScrollArea,
+    QSizePolicy,
     QSlider,
     QStackedWidget,
     QTableWidget,
@@ -639,9 +640,17 @@ class ProjectWindow(QMainWindow):
         self.ensemble_available = False
         self._cancellable = False
         self._cancel_sent = False
+        self.setObjectName("win.main")
         self.setWindowTitle("Lineament Studio")
+        self.header = QToolBar("Проект" if language == "ru" else "Project", self)
+        self.header.setObjectName("projectHeader")
+        self.header.setMovable(False)
+        self.header.setFloatable(False)
+        self.addToolBar(self.header)
+        self.addToolBarBreak()
+
         self.resize(1100, 720)
-        self.toolbar = QToolBar(self)
+        self.toolbar = QToolBar("Команды" if language == "ru" else "Commands", self)
         self.toolbar.setObjectName("projectToolbar")
         self.addToolBar(self.toolbar)
         self.actions = {}
@@ -882,6 +891,8 @@ class ProjectWindow(QMainWindow):
         ):
             dock = QDockWidget(self.text[name], self)
             dock.setObjectName(name)
+            if name == "layers":
+                self.navigation_dock = dock
             dock.setWidget(widget)
             self.addDockWidget(area, dock)
             self.menuBar().addAction(dock.toggleViewAction())
@@ -902,6 +913,7 @@ class ProjectWindow(QMainWindow):
         self.menuBar().addAction(review_dock.toggleViewAction())
         review_dock.hide()
         self._build_workspaces()
+        self._build_header()
         self.progress = QProgressBar()
         self.progress.hide()
         self.job_error = QToolButton(self)
@@ -913,6 +925,41 @@ class ProjectWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.progress)
         self.statusBar().addPermanentWidget(self.opacity)
         self._algorithm_changed()
+
+    def _build_header(self) -> None:
+        """win.main keeps project identity and navigation available above the map."""
+        brand = QLabel("Lineament Studio")
+        font = brand.font()
+        font.setBold(True)
+        brand.setFont(font)
+        self.header.addWidget(brand)
+        self.header.addSeparator()
+        self.project_caption = QLabel(
+            "Нет открытого проекта" if self.language == "ru" else "No open project"
+        )
+        self.project_caption.setTextFormat(Qt.TextFormat.PlainText)
+        self.project_caption.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
+        self.project_caption.setMinimumWidth(40)
+        self.header.addWidget(self.project_caption)
+        self.header.addSeparator()
+        self.workspace_link = self.header.addAction(self.workspace.currentText())
+        self.workspace_link.triggered.connect(self._focus_workspace)
+        self.workspace.currentTextChanged.connect(self.workspace_link.setText)
+        self.settings_link = self.header.addAction(
+            self.workspace.itemText(self.workspace.count() - 1)
+        )
+        self.settings_link.triggered.connect(self._open_settings)
+
+    def _focus_workspace(self) -> None:
+        self.navigation_dock.show()
+        self.navigation_dock.raise_()
+        self.workspace.setFocus(Qt.FocusReason.ShortcutFocusReason)
+
+    def _open_settings(self) -> None:
+        self.workspace.setCurrentIndex(self.workspace.count() - 1)
+        self._focus_workspace()
 
     def _build_workspaces(self) -> None:
         choices = []
@@ -1118,6 +1165,8 @@ class ProjectWindow(QMainWindow):
         """Render a validated immutable display snapshot on the Qt thread."""
         self.project = project
         self.setWindowTitle(f"{title} — Lineament Studio")
+        self.project_caption.setText(title)
+        self.project_caption.setAccessibleName(title)
         self.layers.clear()
         self.layers.blockSignals(True)
         self.properties.setRowCount(0)
