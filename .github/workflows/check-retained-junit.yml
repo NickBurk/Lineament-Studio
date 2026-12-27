@@ -20,7 +20,7 @@ jobs:
           import hashlib, io, os, subprocess, zipfile
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
-          artifacts = [[17972945362, "5c8533490579e0920fea8678fffba78ac1bf957eb7eefc6ef54a8b89adc6da41", "core-junit-ubuntu-latest"], [17972363051, "f45a23e8ba6019f814811a1398c7d2a6871cc9201242dd8a669e8200e5323260", "core-junit-windows-latest"]]
+          artifacts = [[17973250771, "f79f524696a673a08179cc2b8d24510ab8f98dfee3b71fbace2587e9a7297788", "core-junit-windows-latest"], [17972358359, "c7fa33f16417f3f3bfe56871c3a209bc5dbf48f81a3ab0162e9625784c6b628c", "core-junit-ubuntu-latest"], [17972469359, "ecefbf670eb3184efafe29fc94c780fd23907ff863243b6b5029f7760f1fea5d", "core-junit-windows-latest"], [17972273973, "53adfd706b02aee86b38eb50302cd8769137ae5ec931b0ab1e95a709a930be99", "core-junit-ubuntu-latest"], [17972716323, "32be835b589451138f9350df65216dbf413b6049142f201356e95ce8c4727d1e", "windows-dev-evidence-d4a1baeb51e8de055b33a29991c14637c7abbe69"], [17971844162, "a022f1c090d3ac8fb08d7c7c61c9828af923f762b19956e39e380a242d5b2367", "core-junit-windows-latest"], [17971464690, "450329f75b6bc6665ee23efd6a123118bf055f3fa3d2c21d7fac1ed1eb432d76", "core-junit-ubuntu-latest"], [17972318697, "4ec53602aa2df9cb4117575017b5aba7907aa2e7c14a461775fefce8872a8b19", "core-junit-ubuntu-latest"], [17971654814, "02c365c59cbd3f46a4483c358e37ba4bd23b617461da170cf7e3cf718b1c0af0", "core-junit-windows-latest"], [17972404116, "370ac727ba759a02ba4faed54341d1a9530956806016ee3f4574f0cc6034c243", "windows-dev-evidence-9140cfade197a5dfcf18d35a24f12ae3825e6d4b"]]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
               data = subprocess.check_output(["gh", "api", path])
@@ -30,7 +30,7 @@ jobs:
               counts = {}
               identities = set()
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                  if ident in [17972945362, 17972363051]:
+                  if ident in [17973250771, 17972358359, 17972469359, 17972273973, 17971844162, 17971464690, 17972318697, 17971654814]:
                       import json
                       outcomes = json.loads(archive.read("catalog-predecessor.json"))
                       phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
