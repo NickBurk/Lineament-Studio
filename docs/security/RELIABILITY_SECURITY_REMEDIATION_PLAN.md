@@ -106,6 +106,22 @@ reviewed threat model; filesystem permissions needed only for isolated fixtures.
 Evidence: negative corpus, fault injection, bounded-memory/time measurements and
 Windows/Linux sandbox runs. Milestone: before untrusted-project product acceptance.
 
+### LS-AUD-007 · live control files (partial)
+
+Reject non-regular control files and shared hard links to the live manifest,
+lock, SQLite catalog and SQLite WAL/SHM/journal before ordinary catalog access.
+Also check the live catalog and sidecars on migration resume and abort. Preserve
+the regular migration marker's intentional link to its staged copy and promotion
+links for published results. A linked control file requires a separate complete
+project copy on a supported local volume. Do not remove the other name or
+modify a pending transaction to make it open.
+
+Tests in tests/data/test_project.py cover unchanged bytes, refusal before
+SQLite, explicit migration recovery and a simulated Windows reparse attribute.
+These checks inspect path metadata at access time. They do not prevent
+concurrent external substitution, validate all backup files or provide
+sandboxing. Untrusted-project acceptance remains open.
+
 ## LS-AUD-008 native SCA/SBOM gate
 
 Inventory actual delivered Python and native binaries (GDAL, PROJ, LibTIFF, GEOS
