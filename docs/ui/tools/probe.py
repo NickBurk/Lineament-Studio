@@ -105,6 +105,27 @@ def collect():
                 "tile": view.tile.value() if view.tile.isEnabled() else None,
                 "length_hint": view.hough_length.whatsThis(),
             }
+        data["routes"] = {
+            action.objectName(): action.text()
+            for action in view.workspace_menu.actions()
+        }
+        data["menus"] = {}
+        names = {action: name for name, action in view.actions.items()}
+        for entry in view.menuBar().actions():
+            menu = entry.menu()
+            assert menu is not None
+            title = entry.text().replace("&", "")
+            for item in menu.actions():
+                if item in names:
+                    key = names[item]
+                    assert key not in data["menus"], key
+                    data["menus"][key] = title
+        assert set(data["menus"]) == set(names.values())
+        data["assistant"] = [
+            view.assistant.command.objectName(),
+            view.assistant.command.shortcut().toString(),
+            view.assistant.objectName(),
+        ]
         result["desktop"][lang] = data
         view.close()
         view.deleteLater()

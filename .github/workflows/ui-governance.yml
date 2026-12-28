@@ -109,6 +109,14 @@ jobs:
           original, = (v for v in m["versions"] if v["version"] == m["candidate"])
           assert original["status"] == "REVIEW" and original["sha256"] == shell["sha256"]
           print("35 scoped shell IDs verified. Full design remains REVIEW")
+          for index, lang in enumerate(("ru", "en")):
+              ui = live["desktop"][lang]
+              assert ui["assistant"] == ["cmd.help.open", "F1", "panel.assistant"]
+              assert len(ui["routes"]) == 10 and set(ui["routes"]) <= set(shell["groups"]["UI-A"])
+              for route, label in ui["routes"].items():
+                  assert shell["captions"][route.removeprefix("ws.")][index] == label
+          for action in c["actions"]:
+              assert action["panel"] == "ProjectWindow / " + live["desktop"]["en"]["menus"][action["action"]]
           seen = set()
           for v in m["versions"]:
               ver = v["version"]

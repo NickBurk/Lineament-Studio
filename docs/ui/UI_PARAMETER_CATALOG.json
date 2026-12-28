@@ -24,7 +24,8 @@
     "Profile rows within global.canny inherit sigma, aperture, l2_gradient from canny. Global rho step is in image pixels. No public schema is introduced.",
     "Runtime descriptors are read-only Python declarations. Job source key for Slope is source, not dem. See CCR-UI-02.",
     "design_crosswalk links are review candidates, not approved bindings. Parameter values from the prototype are illustrative only.",
-    "requirements = original 0.11.1 refs. trace_review.direct = task-specific subset. context_only = inherited, indirect or too broad. proposed = uncovered direct links to review. No FR is accepted by association."
+    "requirements = original 0.11.1 refs. trace_review.direct = task-specific subset. context_only = inherited, indirect or too broad. proposed = uncovered direct links to review. No FR is accepted by association.",
+    "Original baseline identifies the design review. Live evidence covers the later Desktop tree pinned by source_sha256. Shell-only ID matches do not authorize prototype parameter cards."
   ],
   "workspaces": [
     {
@@ -246,7 +247,7 @@
         "Dashboard",
         "Data"
       ],
-      "panel": "ProjectWindow / Project",
+      "panel": "ProjectWindow / Data",
       "action": "import",
       "objectName": "",
       "shortcut": "Ctrl+I",
@@ -285,7 +286,7 @@
       "workspace": [
         "Data"
       ],
-      "panel": "ProjectWindow / Project",
+      "panel": "ProjectWindow / Data",
       "action": "relink",
       "objectName": "",
       "shortcut": "",
@@ -299,7 +300,7 @@
       ],
       "input": "Asset ID + файл",
       "output": "Обновлённая связь",
-      "limits": "Новое содержимое требует подтверждения checksum и версии источника",
+      "limits": "Новое содержимое требует подтверждения checksum и версии источника. Сохранять выбранный DEM и отделять результаты предыдущей версии",
       "requirements": [
         "PROJ-004",
         "PROJ-008",
@@ -321,7 +322,7 @@
       "workspace": [
         "Data"
       ],
-      "panel": "ProjectWindow / Layers",
+      "panel": "ProjectWindow / Data",
       "action": "geology_raster",
       "objectName": "",
       "shortcut": "",
@@ -359,7 +360,7 @@
         "Dashboard",
         "Detection Studio"
       ],
-      "panel": "ProjectWindow / Processing",
+      "panel": "ProjectWindow / Detection",
       "action": "run",
       "objectName": "",
       "shortcut": "F5",
@@ -437,7 +438,7 @@
         "Dashboard",
         "Detection Studio"
       ],
-      "panel": "ProjectWindow / Processing",
+      "panel": "ProjectWindow / Smart",
       "action": "batch",
       "objectName": "",
       "shortcut": "",
@@ -466,7 +467,7 @@
       ],
       "input": "Все DEM + одна конфигурация",
       "output": "Результаты по источникам",
-      "limits": "2–32, последовательно. Сохранить уже опубликованное",
+      "limits": "2–32, последовательно. Сохранить уже опубликованное. Все исходные DEM должны быть доступны",
       "requirements": [
         "BAT-001",
         "NFR-REL-001",
@@ -502,7 +503,7 @@
       "workspace": [
         "All"
       ],
-      "panel": "ProjectWindow / Processing",
+      "panel": "ProjectWindow / Detection",
       "action": "cancel",
       "objectName": "",
       "shortcut": "Ctrl+.",
@@ -539,7 +540,7 @@
       "workspace": [
         "Detection Studio"
       ],
-      "panel": "ProjectWindow / Processing",
+      "panel": "ProjectWindow / Detection",
       "action": "detection_window",
       "objectName": "",
       "shortcut": "",
@@ -592,7 +593,7 @@
       "workspace": [
         "Detection Studio"
       ],
-      "panel": "ProjectWindow / Export",
+      "panel": "ProjectWindow / Reports",
       "action": "export_guarded",
       "objectName": "",
       "shortcut": "",
@@ -631,7 +632,7 @@
       "workspace": [
         "Detection Studio"
       ],
-      "panel": "ProjectWindow / Export",
+      "panel": "ProjectWindow / Reports",
       "action": "export_global",
       "objectName": "",
       "shortcut": "",
@@ -674,7 +675,7 @@
       "workspace": [
         "Reports"
       ],
-      "panel": "ProjectWindow / Export",
+      "panel": "ProjectWindow / Reports",
       "action": "export",
       "objectName": "",
       "shortcut": "Ctrl+Shift+E",
@@ -711,7 +712,7 @@
         "Detection Studio",
         "LSM Explorer"
       ],
-      "panel": "ProjectWindow / Processing",
+      "panel": "ProjectWindow / Detection",
       "action": "ensemble",
       "objectName": "",
       "shortcut": "",
@@ -751,7 +752,7 @@
         "Detection Studio",
         "LSM Explorer"
       ],
-      "panel": "ProjectWindow / Processing",
+      "panel": "ProjectWindow / Detection",
       "action": "standard_ensemble",
       "objectName": "",
       "shortcut": "",
@@ -792,7 +793,7 @@
       "workspace": [
         "LSM Explorer"
       ],
-      "panel": "ProjectWindow / Analysis",
+      "panel": "ProjectWindow / LSM",
       "action": "support",
       "objectName": "",
       "shortcut": "",
@@ -806,7 +807,7 @@
       ],
       "input": "Результаты DEM, sigma_m, cutoff_m, full",
       "output": "ZIP с LSM",
-      "limits": "Оба расстояния положительные. Проверить полноту компонентов",
+      "limits": "Оба расстояния положительные. Проверить полноту компонентов. Нужен доступный DEM текущей версии",
       "requirements": [
         "LSM-001",
         "LSM-002",
@@ -1064,7 +1065,7 @@
       "workspace": [
         "Dataset Studio"
       ],
-      "panel": "ProjectWindow / Export",
+      "panel": "ProjectWindow / Dataset",
       "action": "dataset_export",
       "objectName": "",
       "shortcut": "",
@@ -1141,7 +1142,7 @@
       "workspace": [
         "Smart Workflow"
       ],
-      "panel": "ProjectWindow / Review",
+      "panel": "ProjectWindow / Smart",
       "action": "tuning_preview",
       "objectName": "",
       "shortcut": "",
@@ -1222,7 +1223,7 @@
       "workspace": [
         "Reports"
       ],
-      "panel": "ProjectWindow / Export",
+      "panel": "ProjectWindow / Reports",
       "action": "scientific_report",
       "objectName": "",
       "shortcut": "",
@@ -1261,7 +1262,7 @@
       "workspace": [
         "Data"
       ],
-      "panel": "ProjectWindow / Layers",
+      "panel": "ProjectWindow / Data",
       "action": "osm_import",
       "objectName": "",
       "shortcut": "",
@@ -1300,7 +1301,7 @@
       "workspace": [
         "Data"
       ],
-      "panel": "ProjectWindow / Layers",
+      "panel": "ProjectWindow / Data",
       "action": "osm_open",
       "objectName": "",
       "shortcut": "",
@@ -1335,7 +1336,7 @@
       "workspace": [
         "Data"
       ],
-      "panel": "ProjectWindow / Layers",
+      "panel": "ProjectWindow / Data",
       "action": "osm_online",
       "objectName": "",
       "shortcut": "",
@@ -1372,7 +1373,7 @@
       "workspace": [
         "Dataset Studio"
       ],
-      "panel": "ProjectWindow / Review",
+      "panel": "ProjectWindow / Dataset",
       "action": "forest_train",
       "objectName": "",
       "shortcut": "",
@@ -2675,22 +2676,39 @@
   "evidence": {
     "bindings": {
       "_smoke.py": {
-        "74": "view.tile.setValue(64)",
-        "152": "reopened.tile.setValue(64)"
+        "152": "reopened.tile.setValue(64)",
+        "74": "view.tile.setValue(64)"
+      },
+      "assistant.py": {
+        "12": "self.setObjectName('panel.assistant')",
+        "32": "QAction(self.windowTitle(), window)",
+        "34": "self.toggleViewAction().toggled.connect(toggle.setChecked)",
+        "35": "toggle.triggered.connect(self._toggle_help)",
+        "36": "toggle.setObjectName('cmd.help.open')",
+        "40": "self.visibilityChanged.connect(self.refresh)",
+        "41": "QApplication.instance().focusChanged.connect(self._focus_changed)",
+        "42": "window.algorithm.currentIndexChanged.connect(self.refresh)",
+        "83": "self.widget().verticalScrollBar().setValue(0)"
       },
       "consensus_dialog.py": {
-        "22": "QDialog(parent)",
-        "33": "buttons.rejected.connect(window.reject)",
-        "40": "QDialog(window)",
-        "45": "QLineEdit()",
-        "55": "QTableWidget(len(rows), len(names) + 3, dialog)",
         "104": "QComboBox()",
         "109": "QLineEdit()",
         "120": "table.cellDoubleClicked.connect(open_geometry)",
         "124": "buttons.accepted.connect(dialog.accept)",
-        "125": "buttons.rejected.connect(dialog.reject)"
+        "125": "buttons.rejected.connect(dialog.reject)",
+        "22": "QDialog(parent)",
+        "33": "buttons.rejected.connect(window.reject)",
+        "40": "QDialog(window)",
+        "45": "QLineEdit()",
+        "55": "QTableWidget(len(rows), len(names) + 3, dialog)"
       },
       "controller.py": {
+        "1436": "self.window.opacity.setValue(round(self.map._layers[index].opacity * 100))",
+        "1683": "process.readyReadStandardOutput.connect(self._read_events)",
+        "1684": "process.readyReadStandardError.connect(self._drain_stderr)",
+        "1685": "process.started.connect(lambda: process.write(command))",
+        "1686": "process.errorOccurred.connect(self._process_error)",
+        "1687": "process.finished.connect(self._process_finished)",
         "231": "self._poll.timeout.connect(self._poll_operation)",
         "249": "self.map.preview_error.connect(window.show_problem)",
         "250": "self.map.candidate_selected.connect(window.set_review_candidate)",
@@ -2729,12 +2747,7 @@
         "284": "window.forest_requested.connect(self._forest_dialog)",
         "285": "window.consensus_requested.connect(self._consensus_dialog)",
         "286": "window.dem.currentIndexChanged.connect(self._refresh_ensemble_action)",
-        "287": "window.cancel_requested.connect(self.cancel)",
-        "1407": "self.window.opacity.setValue(round(self.map._layers[index].opacity * 100))",
-        "1652": "process.readyReadStandardOutput.connect(self._read_events)",
-        "1653": "process.started.connect(lambda: process.write(command))",
-        "1654": "process.errorOccurred.connect(self._process_error)",
-        "1655": "process.finished.connect(self._process_finished)"
+        "287": "window.cancel_requested.connect(self.cancel)"
       },
       "detection_window.py": {
         "10": "QDialog(window)",
@@ -2749,6 +2762,16 @@
         "37": "widget.valueChanged.connect(update_limits)",
         "41": "buttons.accepted.connect(dialog.accept)",
         "42": "buttons.rejected.connect(dialog.reject)"
+      },
+      "layouts.py": {
+        "115": "action.triggered.connect(lambda checked=False, k=key: self._load(k))",
+        "26": "self.map_only.toggled.connect(self._focus_map)",
+        "28": "dock.toggleViewAction().triggered.connect(self._toggle_dock)",
+        "29": "menu.addAction('Сохранить как…' if self.ru else 'Save layout as…').triggered.connect(self._save_as)",
+        "33": "self.profiles.aboutToShow.connect(self._list_profiles)",
+        "34": "menu.addAction('Стандартная компоновка' if self.ru else 'Reset layout').triggered.connect(self.reset)",
+        "37": "QApplication.instance().screenRemoved.connect(self._screen_removed)",
+        "64": "prefs.setValue(key, self._snapshot())"
       },
       "length_example.py": {
         "41": "QDialog(parent)",
@@ -2770,16 +2793,26 @@
         "49": "buttons.rejected.connect(dialog.reject)"
       },
       "preferences.py": {
-        "36": "QComboBox()",
-        "40": "QComboBox()",
-        "44": "QPushButton('Сохранить' if self.ru else 'Save')",
-        "57": "self.save.clicked.connect(self._save)",
-        "58": "self.start.currentIndexChanged.connect(self.feedback.clear)",
-        "59": "self.language.currentIndexChanged.connect(self.feedback.clear)",
-        "68": "prefs.setValue('language', self.language.currentData())",
-        "69": "prefs.setValue('workspace', self.start.currentData())"
+        "43": "QComboBox()",
+        "47": "QComboBox()",
+        "51": "QComboBox()",
+        "61": "QPushButton('Сохранить' if self.ru else 'Save')",
+        "74": "self.save.clicked.connect(self._save)",
+        "75": "self.theme.currentIndexChanged.connect(self.feedback.clear)",
+        "76": "self.start.currentIndexChanged.connect(self.feedback.clear)",
+        "77": "self.language.currentIndexChanged.connect(self.feedback.clear)",
+        "87": "prefs.setValue('language', self.language.currentData())",
+        "88": "prefs.setValue('workspace', self.start.currentData())",
+        "89": "prefs.setValue('theme', self.theme.currentData())"
       },
       "ranking_dialog.py": {
+        "100": "QLineEdit('0.35')",
+        "101": "minimum.setObjectName('rankMiddleThreshold')",
+        "102": "maximum.setObjectName('rankHighThreshold')",
+        "147": "weight.setValue(rule.weight)",
+        "188": "load.clicked.connect(use_existing)",
+        "192": "buttons.accepted.connect(accept)",
+        "193": "buttons.rejected.connect(dialog.reject)",
         "35": "QDialog(window)",
         "40": "QLineEdit()",
         "41": "title.setObjectName('rankTitle')",
@@ -2792,14 +2825,7 @@
         "72": "QLineEdit('0')",
         "90": "enabled.toggled.connect(refresh)",
         "91": "normalization.currentIndexChanged.connect(refresh)",
-        "96": "widget.setObjectName(f'{feature}_{col}')",
-        "100": "QLineEdit('0.35')",
-        "101": "minimum.setObjectName('rankMiddleThreshold')",
-        "102": "maximum.setObjectName('rankHighThreshold')",
-        "147": "weight.setValue(rule.weight)",
-        "188": "load.clicked.connect(use_existing)",
-        "192": "buttons.accepted.connect(accept)",
-        "193": "buttons.rejected.connect(dialog.reject)"
+        "96": "widget.setObjectName(f'{feature}_{col}')"
       },
       "review_advice_dialog.py": {
         "37": "QDialog(window)",
@@ -2807,21 +2833,6 @@
         "77": "buttons.rejected.connect(dialog.reject)"
       },
       "review_dialog.py": {
-        "57": "buttons.accepted.connect(dialog.accept)",
-        "58": "buttons.rejected.connect(dialog.reject)",
-        "64": "QDialog(window)",
-        "68": "QPushButton(text['review_previous'])",
-        "69": "load.setObjectName('reviewPrevious')",
-        "70": "QLineEdit()",
-        "71": "title.setObjectName('reviewTitle')",
-        "73": "QLineEdit()",
-        "74": "reviewer.setObjectName('reviewAuthor')",
-        "90": "load.clicked.connect(choose_previous)",
-        "91": "QSpinBox()",
-        "92": "fid.setRange(1, 100000)",
-        "94": "fid.setValue(window.review_candidate_fid)",
-        "95": "QComboBox()",
-        "98": "QLineEdit()",
         "100": "QCheckBox(text['review_field'])",
         "101": "QComboBox()",
         "104": "QLineEdit()",
@@ -2837,7 +2848,22 @@
         "183": "size.valueChanged.connect(stride.setMaximum)",
         "188": "preview.setObjectName('chipPlan')",
         "212": "size.valueChanged.connect(update_plan)",
-        "213": "stride.valueChanged.connect(update_plan)"
+        "213": "stride.valueChanged.connect(update_plan)",
+        "57": "buttons.accepted.connect(dialog.accept)",
+        "58": "buttons.rejected.connect(dialog.reject)",
+        "64": "QDialog(window)",
+        "68": "QPushButton(text['review_previous'])",
+        "69": "load.setObjectName('reviewPrevious')",
+        "70": "QLineEdit()",
+        "71": "title.setObjectName('reviewTitle')",
+        "73": "QLineEdit()",
+        "74": "reviewer.setObjectName('reviewAuthor')",
+        "90": "load.clicked.connect(choose_previous)",
+        "91": "QSpinBox()",
+        "92": "fid.setRange(1, 100000)",
+        "94": "fid.setValue(window.review_candidate_fid)",
+        "95": "QComboBox()",
+        "98": "QLineEdit()"
       },
       "support_example.py": {
         "27": "QDialog(parent)",
@@ -2848,94 +2874,106 @@
         "73": "buttons.rejected.connect(dialog.reject)"
       },
       "workspace.py": {
-        "645": "self.toolbar.setObjectName('projectToolbar')",
-        "679": "QAction(self.text[key], self)",
-        "680": "action.triggered.connect(signal.emit)",
-        "684": "QAction(self.text['cancel'], self)",
-        "685": "self.actions['cancel'].triggered.connect(self._request_cancel)",
-        "686": "QAction(self.text['run'], self)",
-        "687": "self.actions['run'].triggered.connect(self.run_requested.emit)",
-        "688": "QAction(self.text['batch'], self)",
-        "689": "self.actions['batch'].triggered.connect(self.batch_requested.emit)",
-        "700": "QComboBox()",
-        "715": "QComboBox()",
-        "721": "QDoubleSpinBox()",
-        "722": "self.azimuth.setRange(0, 359.99)",
-        "723": "self.azimuth.setValue(315)",
-        "724": "QDoubleSpinBox()",
-        "725": "self.altitude.setRange(0.01, 90)",
-        "726": "self.altitude.setValue(45)",
-        "727": "QDoubleSpinBox()",
-        "728": "self.z_factor.setDecimals(3)",
-        "729": "self.z_factor.setRange(0.001, 1000)",
-        "730": "self.z_factor.setValue(1)",
-        "731": "QDoubleSpinBox()",
-        "732": "self.vertical_factor.setDecimals(13)",
-        "733": "self.vertical_factor.setRange(1e-06, 10000)",
-        "734": "self.vertical_factor.setValue(1)",
-        "735": "QLineEdit()",
-        "736": "QSpinBox()",
-        "737": "self.tile.setRange(1, 32768)",
-        "738": "self.tile.setValue(512)",
-        "739": "QDoubleSpinBox()",
-        "740": "self.hough_length.setRange(0, 1000000000.0)",
-        "741": "self.hough_length.setDecimals(3)",
-        "744": "QToolButton()",
-        "749": "self.length_example.clicked.connect(self._length_example)",
-        "750": "QCheckBox()",
-        "751": "QSpinBox()",
-        "752": "self.global_min_votes.setRange(1, 2 ** 31 - 1)",
-        "753": "self.global_min_votes.setValue(20)",
-        "757": "QSpinBox()",
-        "758": "self.scale_factor.setRange(0, 16)",
-        "761": "QDoubleSpinBox()",
-        "762": "self.ensemble_distance.setRange(0, 1000000000.0)",
-        "763": "self.ensemble_distance.setDecimals(3)",
-        "764": "QDoubleSpinBox()",
-        "765": "QDoubleSpinBox()",
-        "766": "QToolButton()",
-        "771": "self.support_example.clicked.connect(self._support_example)",
-        "772": "QDoubleSpinBox()",
-        "773": "self.nodes_angle.setRange(0.01, 90)",
-        "774": "self.nodes_angle.setValue(15)",
-        "775": "QDoubleSpinBox()",
-        "776": "QDoubleSpinBox()",
-        "778": "value.setRange(0, 1000000000.0)",
-        "779": "value.setDecimals(3)",
-        "780": "QDoubleSpinBox()",
-        "781": "self.density_radius.setRange(0, 1000000000.0)",
-        "782": "self.density_radius.setDecimals(3)",
-        "783": "QCheckBox()",
-        "785": "value.setRange(0, 1000000000.0)",
-        "786": "value.setDecimals(3)",
-        "787": "QCheckBox()",
-        "789": "QDoubleSpinBox()",
-        "790": "self.tpi_radius.setRange(0, 1000000000.0)",
-        "791": "self.tpi_radius.setDecimals(3)",
-        "793": "self.algorithm.currentIndexChanged.connect(self._algorithm_changed)",
-        "848": "QDockWidget(self.text['processing'], self)",
-        "849": "controls.setObjectName('processing')",
-        "856": "QTreeWidget()",
-        "858": "self.layers.currentItemChanged.connect(self._show_layer)",
-        "859": "QSlider(Qt.Orientation.Horizontal)",
-        "860": "self.opacity.setRange(0, 100)",
-        "861": "self.opacity.setValue(100)",
-        "863": "QTableWidget(0, 2)",
-        "872": "QComboBox()",
-        "883": "QDockWidget(self.text[name], self)",
-        "884": "dock.setObjectName(name)",
-        "888": "QDockWidget(self.text['review_studio'], self)",
-        "889": "review_dock.setObjectName('reviewStudio')",
-        "897": "QToolButton(review_panel)",
-        "907": "QToolButton(self)",
-        "910": "self.job_error.clicked.connect(self._show_job_error)",
-        "960": "self.workspace.currentIndexChanged.connect(self._select_workspace)",
-        "1006": "QMenu(title, self.menuBar())",
-        "1086": "self.tile.setValue(size)",
-        "1101": "self.progress.setRange(0, 0)",
-        "1152": "self.progress.setRange(0, 0)",
-        "1155": "self.progress.setRange(0, 100 * total)",
-        "1156": "self.progress.setValue(100 * (index - 1) + lifecycle.progress)"
+        "1142": "post.setObjectName('cmd.menu.post')",
+        "1159": "action.triggered.connect(lambda checked=False, target=control: self._focus_parameter(target))",
+        "1166": "windows.setObjectName('windowsMenu')",
+        "1269": "self.tile.setValue(size)",
+        "1284": "self.progress.setRange(0, 0)",
+        "1354": "self.progress.setRange(0, 0)",
+        "1357": "self.progress.setRange(0, 100 * total)",
+        "1358": "self.progress.setValue(100 * (index - 1) + lifecycle.progress)",
+        "658": "self.setObjectName('win.main')",
+        "661": "self.header.setObjectName('projectHeader')",
+        "669": "self.toolbar.setObjectName('projectToolbar')",
+        "703": "QAction(self.text[key], self)",
+        "704": "action.triggered.connect(signal.emit)",
+        "708": "QAction(self.text['cancel'], self)",
+        "709": "self.actions['cancel'].triggered.connect(self._request_cancel)",
+        "710": "QAction(self.text['run'], self)",
+        "711": "self.actions['run'].triggered.connect(self.run_requested.emit)",
+        "712": "QAction(self.text['batch'], self)",
+        "713": "self.actions['batch'].triggered.connect(self.batch_requested.emit)",
+        "723": "QComboBox()",
+        "738": "QComboBox()",
+        "744": "QDoubleSpinBox()",
+        "745": "self.azimuth.setRange(0, 359.99)",
+        "746": "self.azimuth.setValue(315)",
+        "747": "QDoubleSpinBox()",
+        "748": "self.altitude.setRange(0.01, 90)",
+        "749": "self.altitude.setValue(45)",
+        "750": "QDoubleSpinBox()",
+        "751": "self.z_factor.setDecimals(3)",
+        "752": "self.z_factor.setRange(0.001, 1000)",
+        "753": "self.z_factor.setValue(1)",
+        "754": "QDoubleSpinBox()",
+        "755": "self.vertical_factor.setDecimals(13)",
+        "756": "self.vertical_factor.setRange(1e-06, 10000)",
+        "757": "self.vertical_factor.setValue(1)",
+        "758": "QLineEdit()",
+        "759": "QSpinBox()",
+        "760": "self.tile.setRange(1, 32768)",
+        "761": "self.tile.setValue(512)",
+        "762": "QDoubleSpinBox()",
+        "763": "self.hough_length.setRange(0, 1000000000.0)",
+        "764": "self.hough_length.setDecimals(3)",
+        "767": "QToolButton()",
+        "772": "self.length_example.clicked.connect(self._length_example)",
+        "773": "QCheckBox()",
+        "774": "QSpinBox()",
+        "775": "self.global_min_votes.setRange(1, 2 ** 31 - 1)",
+        "776": "self.global_min_votes.setValue(20)",
+        "780": "QSpinBox()",
+        "781": "self.scale_factor.setRange(0, 16)",
+        "784": "QDoubleSpinBox()",
+        "785": "self.ensemble_distance.setRange(0, 1000000000.0)",
+        "786": "self.ensemble_distance.setDecimals(3)",
+        "787": "QDoubleSpinBox()",
+        "788": "QDoubleSpinBox()",
+        "789": "QToolButton()",
+        "794": "self.support_example.clicked.connect(self._support_example)",
+        "795": "QDoubleSpinBox()",
+        "796": "self.nodes_angle.setRange(0.01, 90)",
+        "797": "self.nodes_angle.setValue(15)",
+        "798": "QDoubleSpinBox()",
+        "799": "QDoubleSpinBox()",
+        "801": "value.setRange(0, 1000000000.0)",
+        "802": "value.setDecimals(3)",
+        "803": "QDoubleSpinBox()",
+        "804": "self.density_radius.setRange(0, 1000000000.0)",
+        "805": "self.density_radius.setDecimals(3)",
+        "806": "QCheckBox()",
+        "808": "value.setRange(0, 1000000000.0)",
+        "809": "value.setDecimals(3)",
+        "810": "QCheckBox()",
+        "812": "QDoubleSpinBox()",
+        "813": "self.tpi_radius.setRange(0, 1000000000.0)",
+        "814": "self.tpi_radius.setDecimals(3)",
+        "816": "self.algorithm.currentIndexChanged.connect(self._algorithm_changed)",
+        "871": "QDockWidget(self.text['processing'], self)",
+        "872": "controls.setObjectName('processing')",
+        "879": "QTreeWidget()",
+        "881": "self.layers.currentItemChanged.connect(self._show_layer)",
+        "882": "QSlider(Qt.Orientation.Horizontal)",
+        "883": "self.opacity.setRange(0, 100)",
+        "884": "self.opacity.setValue(100)",
+        "886": "QTableWidget(0, 2)",
+        "895": "QComboBox()",
+        "906": "QDockWidget(self.text[name], self)",
+        "907": "dock.setObjectName(name)",
+        "914": "QDockWidget(self.text['review_studio'], self)",
+        "915": "review_dock.setObjectName('reviewStudio')",
+        "923": "QToolButton(review_panel)",
+        "932": "self.workspace.currentIndexChanged.connect(self.layouts.leave_map)",
+        "933": "self.workspace.currentIndexChanged.connect(self._select_workspace)",
+        "936": "QToolButton(self)",
+        "939": "self.job_error.clicked.connect(self._show_job_error)",
+        "944": "self.preferences.theme_saved.connect(self._set_theme)",
+        "970": "self.workspace_link.triggered.connect(self._focus_workspace)",
+        "973": "QMenu(button)",
+        "980": "route.setObjectName(route_id)",
+        "983": "route.triggered.connect(lambda checked=False, i=index: self._navigate(i))",
+        "984": "self.workspace.currentIndexChanged.connect(self._sync_navigation)",
+        "989": "self.settings_link.triggered.connect(self._open_settings)"
       }
     },
     "descriptors": {
@@ -3659,7 +3697,7 @@
         ],
         "params": {
           "altitude": {
-            "default": 45,
+            "default": 45.0,
             "kind": "number",
             "optional": false
           },
@@ -3686,7 +3724,7 @@
             "optional": true
           },
           "z_factor": {
-            "default": 1,
+            "default": 1.0,
             "kind": "number",
             "optional": false
           }
@@ -4091,6 +4129,11 @@
             "tile": 256
           }
         },
+        "assistant": [
+          "cmd.help.open",
+          "F1",
+          "panel.assistant"
+        ],
         "controls": {
           "algorithm": {
             "choices": [
@@ -4115,21 +4158,21 @@
           "altitude": {
             "decimals": 2,
             "help": "Light elevation above the horizon, 0.01 to 90°. Start at 45°. Lower light emphasizes relief and can leave more slopes dark.",
-            "max": 90,
+            "max": 90.0,
             "min": 0.01,
             "objectName": "",
-            "step": 1,
-            "value": 45,
+            "step": 1.0,
+            "value": 45.0,
             "widget": "QDoubleSpinBox"
           },
           "azimuth": {
             "decimals": 2,
             "help": "Direction of light clockwise from north, 0 to 359.99°. Start at 315°. Rotate it to highlight differently oriented slopes.",
             "max": 359.99,
-            "min": 0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 315,
+            "step": 1.0,
+            "value": 315.0,
             "widget": "QDoubleSpinBox"
           },
           "dem": {
@@ -4142,21 +4185,21 @@
           "density_radius": {
             "decimals": 3,
             "help": "Search radius in metres, above 0 up to 10⁹. Replace the initial zero. A larger area smooths local variations in line density.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "ensemble_distance": {
             "decimals": 3,
             "help": "Matching tolerance in metres, above 0 up to 10⁹. Set it before running. Larger values can group distinct lines. Zero initially means unset.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "global_min_votes": {
@@ -4177,41 +4220,41 @@
           "hough_length": {
             "decimals": 3,
             "help": "0 keeps the 20 pixel Hough threshold. Positive lengths up to 10⁹ m exclude shorter lines. In refinement mode the metric threshold applies after detection. Set block scale to 0.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "nodes_angle": {
             "decimals": 2,
             "help": "Minimum angle between line axes, 0.01 to 90°. Start at 15°. Increasing it excludes more near-parallel pairs.",
-            "max": 90,
+            "max": 90.0,
             "min": 0.01,
             "objectName": "",
-            "step": 1,
-            "value": 15,
+            "step": 1.0,
+            "value": 15.0,
             "widget": "QDoubleSpinBox"
           },
           "nodes_convergence": {
             "decimals": 3,
             "help": "Maximum separation in metres, 0 to 10⁹. Start at 0 for intersections. Raising it admits nearby lines that do not cross.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "nodes_merge": {
             "decimals": 3,
             "help": "Node grouping tolerance in metres, 0 to 10⁹. Start at 0. A large value can combine distinct junctions.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "opacity": {
@@ -4241,11 +4284,11 @@
           "support_cutoff": {
             "decimals": 3,
             "help": "Outer limit of spatial support in metres, above 0 up to 10⁹. Larger distances extend the search and increase work. Zero initially means unset.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "support_full": {
@@ -4257,11 +4300,11 @@
           "support_sigma": {
             "decimals": 3,
             "help": "Spread of spatial support in metres, above 0 up to 10⁹. Increasing it slows decay within the cutoff. Enter both distances instead of the initial zeros.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "tile": {
@@ -4276,21 +4319,21 @@
           "tpi_radius": {
             "decimals": 3,
             "help": "Neighbourhood radius in metres, above 0 up to 10⁹. Replace the initial zero. Include neighbouring cells and at least six for a stable quadratic LRM fit. Large windows can exceed processing limits.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "vertical_factor": {
             "decimals": 13,
             "help": "Metres per elevation unit, 0.000001 to 10000. Default 1 for metres. Use 0.3048 for international feet or 0.3048006096012 for US survey feet. Increasing this factor scales heights, not horizontal distances.",
-            "max": 10000,
+            "max": 10000.0,
             "min": 1e-06,
             "objectName": "",
-            "step": 1,
-            "value": 1,
+            "step": 1.0,
+            "value": 1.0,
             "widget": "QDoubleSpinBox"
           },
           "vertical_unit": {
@@ -4320,19 +4363,66 @@
           "z_factor": {
             "decimals": 3,
             "help": "Hillshade only. Unitless exaggeration from 0.001 to 1000, default 1. Higher values emphasize relief. Do not use this to convert units.",
-            "max": 1000,
+            "max": 1000.0,
             "min": 0.001,
             "objectName": "",
-            "step": 1,
-            "value": 1,
+            "step": 1.0,
+            "value": 1.0,
             "widget": "QDoubleSpinBox"
           }
         },
         "docks": {
           "layers": "Layers and results",
+          "panel.assistant": "Assistant",
           "processing": "Processing",
           "properties": "Properties",
           "reviewStudio": "Review Studio"
+        },
+        "menus": {
+          "artifact_catalog": "Project",
+          "batch": "Smart",
+          "cancel": "Detection",
+          "consensus_preview": "Review",
+          "custom_rank": "Analysis",
+          "dataset_export": "Dataset",
+          "density": "Analysis",
+          "detection_window": "Detection",
+          "ensemble": "Detection",
+          "export": "Reports",
+          "export_global": "Reports",
+          "export_guarded": "Reports",
+          "forest_train": "Dataset",
+          "geology_raster": "Data",
+          "import": "Data",
+          "new": "Project",
+          "nodes": "Analysis",
+          "open": "Project",
+          "osm_import": "Data",
+          "osm_online": "Data",
+          "osm_open": "Data",
+          "rank_profile_editor": "Analysis",
+          "relink": "Data",
+          "review_advice": "Review",
+          "review_snapshot": "Review",
+          "run": "Detection",
+          "scientific_report": "Reports",
+          "standard_ensemble": "Detection",
+          "statistics": "Analysis",
+          "support": "LSM",
+          "tuning_preview": "Smart",
+          "upgrade": "Project"
+        },
+        "routes": {
+          "ws.dashboard": "Dashboard",
+          "ws.data": "DEM",
+          "ws.dataset": "Dataset",
+          "ws.detect": "Detection",
+          "ws.lsm": "DEM support",
+          "ws.overview": "Candidate overview",
+          "ws.report": "Reports",
+          "ws.review": "Review",
+          "ws.settings": "Settings",
+          "ws.smart": "Smart workflow"
         }
       },
       "ru": {
@@ -4548,6 +4638,11 @@
             "tile": 256
           }
         },
+        "assistant": [
+          "cmd.help.open",
+          "F1",
+          "panel.assistant"
+        ],
         "controls": {
           "algorithm": {
             "choices": [
@@ -4572,21 +4667,21 @@
           "altitude": {
             "decimals": 2,
             "help": "Высота света над горизонтом, от 0,01 до 90°. Начните с 45°. Низкий свет подчёркивает рельеф, но больше склонов остаётся в тени.",
-            "max": 90,
+            "max": 90.0,
             "min": 0.01,
             "objectName": "",
-            "step": 1,
-            "value": 45,
+            "step": 1.0,
+            "value": 45.0,
             "widget": "QDoubleSpinBox"
           },
           "azimuth": {
             "decimals": 2,
             "help": "Направление света по часовой стрелке от севера, от 0 до 359,99°. Начните с 315°. Поворот меняет контраст склонов разной ориентации.",
             "max": 359.99,
-            "min": 0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 315,
+            "step": 1.0,
+            "value": 315.0,
             "widget": "QDoubleSpinBox"
           },
           "dem": {
@@ -4599,21 +4694,21 @@
           "density_radius": {
             "decimals": 3,
             "help": "Радиус поиска в метрах, больше 0 и до 10⁹. Замените исходный ноль. Большая область сглаживает местные различия плотности линий.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "ensemble_distance": {
             "decimals": 3,
             "help": "Допуск сопоставления в метрах, больше 0 и до 10⁹. До запуска замените исходный ноль. Слишком большой допуск может объединить разные линии.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "global_min_votes": {
@@ -4634,41 +4729,41 @@
           "hough_length": {
             "decimals": 3,
             "help": "0 сохраняет порог Hough в 20 пикселей. Положительные длины до 10⁹ м исключают короткие линии. При уточнении порог в метрах применяется после детекции. Установите масштаб блока 0.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "nodes_angle": {
             "decimals": 2,
             "help": "Минимальный угол между осями линий, от 0,01 до 90°. Начните с 15°. Увеличение исключает больше почти параллельных пар.",
-            "max": 90,
+            "max": 90.0,
             "min": 0.01,
             "objectName": "",
-            "step": 1,
-            "value": 15,
+            "step": 1.0,
+            "value": 15.0,
             "widget": "QDoubleSpinBox"
           },
           "nodes_convergence": {
             "decimals": 3,
             "help": "Максимальное сближение в метрах, от 0 до 10⁹. Начните с 0 для пересечений. При увеличении учитываются близкие линии без пересечения.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "nodes_merge": {
             "decimals": 3,
             "help": "Допуск группировки узлов в метрах, от 0 до 10⁹. Начните с 0. Большое значение может объединить разные пересечения.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "opacity": {
@@ -4698,11 +4793,11 @@
           "support_cutoff": {
             "decimals": 3,
             "help": "Предел поиска поддержки в метрах, больше 0 и до 10⁹. Увеличение расширяет поиск и замедляет расчёт. Исходный ноль требует замены.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "support_full": {
@@ -4714,11 +4809,11 @@
           "support_sigma": {
             "decimals": 3,
             "help": "Ширина зоны поддержки в метрах, больше 0 и до 10⁹. Чем шире зона, тем медленнее спад до отсечки. Замените начальные нули в обоих полях расстояния.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "tile": {
@@ -4733,21 +4828,21 @@
           "tpi_radius": {
             "decimals": 3,
             "help": "Радиус окрестности в метрах, больше 0 и до 10⁹. Замените исходный ноль. Нужны соседние ячейки, для квадратичной модели LRM как минимум шесть. Слишком большая область может превысить лимит расчёта.",
-            "max": 1000000000,
-            "min": 0,
+            "max": 1000000000.0,
+            "min": 0.0,
             "objectName": "",
-            "step": 1,
-            "value": 0,
+            "step": 1.0,
+            "value": 0.0,
             "widget": "QDoubleSpinBox"
           },
           "vertical_factor": {
             "decimals": 13,
             "help": "Метров на единицу высоты, от 0,000001 до 10000. По умолчанию 1 для метров. Для международных футов введите 0,3048, для геодезических футов США 0,3048006096012. Коэффициент меняет масштаб высот и сохраняет горизонтальные расстояния.",
-            "max": 10000,
+            "max": 10000.0,
             "min": 1e-06,
             "objectName": "",
-            "step": 1,
-            "value": 1,
+            "step": 1.0,
+            "value": 1.0,
             "widget": "QDoubleSpinBox"
           },
           "vertical_unit": {
@@ -4777,19 +4872,66 @@
           "z_factor": {
             "decimals": 3,
             "help": "Только для отмывки. Безразмерное преувеличение рельефа от 0,001 до 1000, по умолчанию 1. Увеличение подчёркивает рельеф. Для перевода единиц используйте отдельное поле.",
-            "max": 1000,
+            "max": 1000.0,
             "min": 0.001,
             "objectName": "",
-            "step": 1,
-            "value": 1,
+            "step": 1.0,
+            "value": 1.0,
             "widget": "QDoubleSpinBox"
           }
         },
         "docks": {
           "layers": "Слои и результаты",
+          "panel.assistant": "Помощник",
           "processing": "Обработка",
           "properties": "Свойства",
           "reviewStudio": "Экспертная проверка"
+        },
+        "menus": {
+          "artifact_catalog": "Проект",
+          "batch": "Smart",
+          "cancel": "Детекция",
+          "consensus_preview": "Экспертиза",
+          "custom_rank": "Анализ",
+          "dataset_export": "Датасет",
+          "density": "Анализ",
+          "detection_window": "Детекция",
+          "ensemble": "Детекция",
+          "export": "Отчёты",
+          "export_global": "Отчёты",
+          "export_guarded": "Отчёты",
+          "forest_train": "Датасет",
+          "geology_raster": "Данные",
+          "import": "Данные",
+          "new": "Проект",
+          "nodes": "Анализ",
+          "open": "Проект",
+          "osm_import": "Данные",
+          "osm_online": "Данные",
+          "osm_open": "Данные",
+          "rank_profile_editor": "Анализ",
+          "relink": "Данные",
+          "review_advice": "Экспертиза",
+          "review_snapshot": "Экспертиза",
+          "run": "Детекция",
+          "scientific_report": "Отчёты",
+          "standard_ensemble": "Детекция",
+          "statistics": "Анализ",
+          "support": "LSM",
+          "tuning_preview": "Smart",
+          "upgrade": "Проект"
+        },
+        "routes": {
+          "ws.dashboard": "Начало",
+          "ws.data": "Модель высот",
+          "ws.dataset": "Выборка",
+          "ws.detect": "Детекция",
+          "ws.lsm": "Поддержка LSM",
+          "ws.overview": "Обзор кандидатов",
+          "ws.report": "Отчёт и экспорт",
+          "ws.review": "Проверка линий",
+          "ws.settings": "Настройки",
+          "ws.smart": "Подбор настроек"
         }
       }
     },
@@ -4806,7 +4948,7 @@
       "src/lineament_core/infrastructure/data/manifest.py": "7a78bebf7784907787b95e323c5178ee55d7f0caa18b07d2a19f3fba9d44c6d1",
       "src/lineament_core/infrastructure/data/ml_dataset.py": "f2f4e67ea35795cefc7ce11bc846d0599721607c28a9df29457f69abeddb44ac",
       "src/lineament_core/infrastructure/data/model_archive.py": "aabd8438bb3fa89914be756c0c9294702a8c43731fcda28853ebd5aeb222477d",
-      "src/lineament_core/infrastructure/data/project.py": "54fbd804474acf34d58cd3de8edc9473df021e00d59ae575d5ba49ae486d97d7",
+      "src/lineament_core/infrastructure/data/project.py": "544f69d29bf79ba6e737ff67f0d6f8098c3df39cb34981f5b90d178a087e099a",
       "src/lineament_core/infrastructure/data/provenance.py": "a67b97a6222fb2f20c9d920428c091730ab24da8020cfd77eac370fe54d12e20",
       "src/lineament_core/infrastructure/data/review_advice_export.py": "0a1540e025065d8bd4c50074adca70c7071fea62cf916aefdceafb7642a307fd",
       "src/lineament_core/infrastructure/data/review_snapshot.py": "2ad9d71da24cd5889223d7bad37cf6ea7abbf4744b2f0f70c02f2606d87ab5b9",
@@ -4849,22 +4991,26 @@
       "src/lineament_core/wire.py": "0cc877df57ae5e1f140e1c513782e32cf2a2cf84232c00fd396b1f9498adb01d",
       "src/lineament_core/worker.py": "ac880344771fb4699c9fdf406bfa77105b669300d0a3f8adf2be317b6007b076",
       "src/lineament_desktop/__init__.py": "1ed2b24678a99ad4c6cf4265edd0001e44a7a5ce9aedf80ad21d5ee603d63787",
-      "src/lineament_desktop/__main__.py": "c7f1baa92dbe86b7ed70f7e4d27da220adcf309eb314f37116a9685a8509c326",
+      "src/lineament_desktop/__main__.py": "fa635e7c62a1297b71eff37ad310454031ed0a6926476f489d6589a8a2b562d4",
       "src/lineament_desktop/_smoke.py": "8893b41d59e1643ba6e238b0a82c24f76ef9561c80b508522ea03b0a12364853",
+      "src/lineament_desktop/assistant.py": "1260fd6a1cc96d17b2d62f44ea5ed4af9053c3515c180566345a8981bffd4e87",
       "src/lineament_desktop/consensus_dialog.py": "b1c11c816d6fc904fe0f7ed7c21fd35f9926f1f13f0ba7c2477b9d1761702fe0",
-      "src/lineament_desktop/controller.py": "f7e60afce2a6cad3ae5afe0b174145e0df96e1f49918d987d783481c8ab5a25c",
+      "src/lineament_desktop/controller.py": "630468ed0ce911edfb9293ffba40e1845ee9d01dd96418e831abaf708b6918a7",
       "src/lineament_desktop/detection_window.py": "a53e14b97b8a7ad57c36b8282d189bb625c4243d78499e500928e878697c2d00",
+      "src/lineament_desktop/layouts.py": "22098c7c5f5ef9c3b7228f0474a9685bd95b4292ae3262070220b73fd8dd140c",
       "src/lineament_desktop/length_example.py": "7fe8a7f66e2bde635ad42ee06d3a3007512f4d7742bbd7b5965f8c63a3181462",
       "src/lineament_desktop/map_canvas.py": "3d4c4c6cd9cd2941d93422ec00bb9bdfc70d21607c8be65bbd5ff8d0fd8d0c89",
       "src/lineament_desktop/osm_dialog.py": "0af49fcba7454d449a82b765a2c3ef6691f34278bca7d76d7c705d6809201d4b",
-      "src/lineament_desktop/preferences.py": "981bca8a4273ab391cd3800dc6d90e5b5921f159a307b3fcee6e26702d8969d1",
+      "src/lineament_desktop/preferences.py": "3227d221104e8bc8cd948c6b240871495643607a114cf5c17976625c020512e2",
       "src/lineament_desktop/ranking_dialog.py": "4fa8681be41f3529ff8b1665b568789b5f464ebcf5b109009ecdb5eeb7fe9c4a",
       "src/lineament_desktop/report_pdf.py": "9c9984e263274d454553da2a7d494755f028c9025beff9545795aab1be2c0b44",
       "src/lineament_desktop/review_advice_dialog.py": "b6d6f310c233f0453052e5493d2a3fd31f33cbbfb0b9a44542422410a9b0fa9a",
       "src/lineament_desktop/review_dialog.py": "3e7eab1bce67db58b29a8386e185843e6ee8fdedbddaa10a17681ea7b7ee8861",
+      "src/lineament_desktop/shell_language.py": "d166f67fb8d4cd4d03e1d4dbd149b8d2869175f42c3f7d957238ffed87280888",
       "src/lineament_desktop/support_example.py": "211eae4362d814f65a02c148b68136f930dbcf5cfa6403f471792bd063a2e4bf",
+      "src/lineament_desktop/themes.py": "920454ef576efaa992dde7f20befc924c5df62b509de50472b54e998a61faa87",
       "src/lineament_desktop/tuning_dialog.py": "41fe1f60ea0d15b1007d41bd9002c0747ec921443532d50430c0a489a708b6bb",
-      "src/lineament_desktop/workspace.py": "00299c1a8ab294976a014b2663311ab0ac0ba7d736315a2e243c53bdb1364716"
+      "src/lineament_desktop/workspace.py": "7acb32d41352ff51085c036a1b72f9d8b3b4370647776a60fb5f55f84255e58f"
     },
     "wire": "1.0"
   },
@@ -5224,6 +5370,132 @@
       ],
       "tests": [
         "tests/desktop/test_workspace.py"
+      ]
+    },
+    {
+      "id": "desktop.local.shell",
+      "design_id": "win.main",
+      "label": {
+        "ru": "Проект и навигация",
+        "en": "Project and navigation"
+      },
+      "panel": "ProjectWindow",
+      "handler": "_navigate",
+      "io": "route → workspace and focus",
+      "execution": "local",
+      "protocol": null,
+      "status": "UI_ONLY",
+      "requirements": [
+        "UI-001",
+        "NFR-UX-002"
+      ],
+      "tests": [
+        "tests/desktop/test_workspace.py"
+      ]
+    },
+    {
+      "id": "desktop.local.post",
+      "design_id": "cmd.menu.post",
+      "label": {
+        "ru": "Постобработка",
+        "en": "Post-processing"
+      },
+      "panel": "ProjectWindow",
+      "handler": "_focus_parameter",
+      "io": "menu → existing enabled editor only",
+      "execution": "local",
+      "protocol": null,
+      "status": "UI_ONLY",
+      "requirements": [
+        "UI-004",
+        "NFR-UX-002"
+      ],
+      "tests": [
+        "tests/desktop/test_workspace.py"
+      ]
+    },
+    {
+      "id": "desktop.local.layout",
+      "design_id": null,
+      "label": {
+        "ru": "Компоновки",
+        "en": "Layouts"
+      },
+      "panel": "windowsMenu",
+      "handler": "DockLayouts",
+      "io": "QMainWindow state ↔ user QSettings",
+      "execution": "local",
+      "protocol": null,
+      "status": "UI_ONLY",
+      "requirements": [
+        "UI-001",
+        "NFR-UX-002"
+      ],
+      "tests": [
+        "tests/desktop/test_layouts.py"
+      ]
+    },
+    {
+      "id": "desktop.local.focus",
+      "design_id": null,
+      "label": {
+        "ru": "Только карта",
+        "en": "Map focus"
+      },
+      "panel": "windowsMenu",
+      "handler": "_focus_map",
+      "io": "F11 → hide/restore docks",
+      "execution": "local",
+      "protocol": null,
+      "status": "UI_ONLY",
+      "requirements": [
+        "UI-001",
+        "NFR-UX-002"
+      ],
+      "tests": [
+        "tests/desktop/test_layouts.py"
+      ]
+    },
+    {
+      "id": "desktop.local.theme",
+      "design_id": null,
+      "label": {
+        "ru": "Тема",
+        "en": "Theme"
+      },
+      "panel": "Preferences",
+      "handler": "apply_theme",
+      "io": "theme → local palette",
+      "execution": "local",
+      "protocol": null,
+      "status": "UI_ONLY",
+      "requirements": [
+        "UI-001",
+        "NFR-UX-002"
+      ],
+      "tests": [
+        "tests/desktop/test_themes.py"
+      ]
+    },
+    {
+      "id": "desktop.local.help",
+      "design_id": "cmd.help.open",
+      "label": {
+        "ru": "Помощник",
+        "en": "Assistant"
+      },
+      "panel": "panel.assistant",
+      "handler": "_toggle_help",
+      "io": "F1 → existing field whatsThis",
+      "execution": "local",
+      "protocol": null,
+      "status": "UI_ONLY",
+      "requirements": [
+        "UI-002",
+        "NFR-UX-002"
+      ],
+      "tests": [
+        "tests/desktop/test_assistant.py"
       ]
     }
   ],

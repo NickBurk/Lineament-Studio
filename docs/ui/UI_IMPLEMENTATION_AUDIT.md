@@ -4,6 +4,10 @@
 
 [Машиночитаемые данные](UI_PARAMETER_CATALOG.json) содержат в evidence дескрипторы по id@version, обе локали, bindings с местами объявления диалогов, контролов и сигналов, а также хеши исходников. Сопоставление выполнено по [MASTER_TZ](../../MASTER_TZ.md), [FR](../../01_REQUIREMENTS/FUNCTIONAL_REQUIREMENTS.md), [NFR](../../01_REQUIREMENTS/NON_FUNCTIONAL_REQUIREMENTS.md), [матрице](../../12_PROJECT_CONTROL/REQUIREMENTS_TRACEABILITY.md), [рабочим пространствам](../../05_INTERFACE/WORKSPACES.md), [справке](../../05_INTERFACE/PARAMETER_GUIDE.md), [ADR-0002](../architecture/adr/ADR-0002-IPC-AND-JOB-LIFECYCLE.md) и [реестру CCR](../parallel/CONTRACT_CHANGE_REQUESTS.md). Связь с тестом обозначает область проверки, не доказательство полного покрытия.
 
+## Реализация после среза макета
+
+Ветви #105–107 и UI-INT-01–07. Контрольные суммы исходников в evidence.source_sha256, команды в menus, десять фактических переходов в routes, пятая панель panel.assistant. Итого 122 ID аудита, включая 23 локальные записи. Новые локальные функции в local не создают заданий Worker. Включение утверждённой оболочки не утверждает содержимое страниц. Исходные выводы по архиву ниже остаются привязаны к прежнему срезу.
+
 ## Навигация
 
 | Ключ | Раздел | Контекстные команды |
@@ -30,34 +34,34 @@
 | new Ctrl+N | ProjectWindow / Project | new_requested → _new_dialog (new_project) | executor | Project.create |
 | open Ctrl+O | ProjectWindow / Project | open_requested → _open_dialog (open_project) | executor | Project.open |
 | upgrade  | ProjectWindow / Project | upgrade_requested → _upgrade_dialog (_start) | executor | Project.migrate |
-| import Ctrl+I | ProjectWindow / Project | import_requested → _import_dialog (import_dem) | executor | Project.add_dem |
-| relink  | ProjectWindow / Project | relink_requested → _relink_dialog (_start) | executor | Project.relink |
-| geology_raster  | ProjectWindow / Layers | geology_raster_requested → _geology_raster_dialog (open_geological_raster / open_geological_faults) | executor | inspect_geological_raster / read_fault_traces |
-| run F5 | ProjectWindow / Processing | run_requested → _run_from_view (run_selected) | worker | canny_hough@1.0.0, canny_hough@1.1.0, canny_hough@1.2.0, canny_hough@1.3.0, canny_hough@1.4.0, canny_hough@1.5.0, curvature_laplacian@1.0.0, edlines@1.0.0, local_relief@1.0.0, log_hough@1.0.0, log_hough@1.1.0, lsd@1.0.0, multidirectional_hillshade@1.0.0, slope@1.0.0, tpi@1.0.0, hillshade@2.0.1 |
-| batch  | ProjectWindow / Processing | batch_requested → _batch_from_view (run_batch) | worker | canny_hough@1.0.0, canny_hough@1.1.0, canny_hough@1.2.0, canny_hough@1.3.0, canny_hough@1.4.0, canny_hough@1.5.0, curvature_laplacian@1.0.0, edlines@1.0.0, local_relief@1.0.0, log_hough@1.0.0, log_hough@1.1.0, lsd@1.0.0, multidirectional_hillshade@1.0.0, slope@1.0.0, tpi@1.0.0, hillshade@2.0.1 |
-| cancel Ctrl+. | ProjectWindow / Processing | cancel_requested → cancel (cancel) | worker | cancel |
-| detection_window  | ProjectWindow / Processing | detection_window_requested → _run_detection_window (run_selected) | worker | canny_hough@1.0.0, canny_hough@1.1.0, canny_hough@1.2.0, canny_hough@1.3.0, edlines@1.0.0, log_hough@1.0.0, log_hough@1.1.0, lsd@1.0.0 |
-| export_guarded  | ProjectWindow / Export | export_guarded_requested → _export_guarded_dialog (export_guarded_detection) | worker | guarded_canny_geojson@1.0.0 |
-| export_global  | ProjectWindow / Export | export_global_requested → _export_global_dialog (export_global_detection) | worker | global_canny_geopackage@1.0.0 |
-| export Ctrl+Shift+E | ProjectWindow / Export | export_requested → _export_dialog (export_selected) | executor | export_project_detection |
-| ensemble  | ProjectWindow / Processing | ensemble_requested → _ensemble_dialog (export_ensemble) | executor | export_project_ensemble |
-| standard_ensemble  | ProjectWindow / Processing | standard_ensemble_requested → _standard_ensemble_dialog (run_standard_ensemble) | worker | standard_ensemble_export@1.0.0 |
-| support  | ProjectWindow / Analysis | support_requested → _support_dialog (export_support) | executor | export_project_support |
+| import Ctrl+I | ProjectWindow / Data | import_requested → _import_dialog (import_dem) | executor | Project.add_dem |
+| relink  | ProjectWindow / Data | relink_requested → _relink_dialog (_start) | executor | Project.relink |
+| geology_raster  | ProjectWindow / Data | geology_raster_requested → _geology_raster_dialog (open_geological_raster / open_geological_faults) | executor | inspect_geological_raster / read_fault_traces |
+| run F5 | ProjectWindow / Detection | run_requested → _run_from_view (run_selected) | worker | canny_hough@1.0.0, canny_hough@1.1.0, canny_hough@1.2.0, canny_hough@1.3.0, canny_hough@1.4.0, canny_hough@1.5.0, curvature_laplacian@1.0.0, edlines@1.0.0, local_relief@1.0.0, log_hough@1.0.0, log_hough@1.1.0, lsd@1.0.0, multidirectional_hillshade@1.0.0, slope@1.0.0, tpi@1.0.0, hillshade@2.0.1 |
+| batch  | ProjectWindow / Smart | batch_requested → _batch_from_view (run_batch) | worker | canny_hough@1.0.0, canny_hough@1.1.0, canny_hough@1.2.0, canny_hough@1.3.0, canny_hough@1.4.0, canny_hough@1.5.0, curvature_laplacian@1.0.0, edlines@1.0.0, local_relief@1.0.0, log_hough@1.0.0, log_hough@1.1.0, lsd@1.0.0, multidirectional_hillshade@1.0.0, slope@1.0.0, tpi@1.0.0, hillshade@2.0.1 |
+| cancel Ctrl+. | ProjectWindow / Detection | cancel_requested → cancel (cancel) | worker | cancel |
+| detection_window  | ProjectWindow / Detection | detection_window_requested → _run_detection_window (run_selected) | worker | canny_hough@1.0.0, canny_hough@1.1.0, canny_hough@1.2.0, canny_hough@1.3.0, edlines@1.0.0, log_hough@1.0.0, log_hough@1.1.0, lsd@1.0.0 |
+| export_guarded  | ProjectWindow / Reports | export_guarded_requested → _export_guarded_dialog (export_guarded_detection) | worker | guarded_canny_geojson@1.0.0 |
+| export_global  | ProjectWindow / Reports | export_global_requested → _export_global_dialog (export_global_detection) | worker | global_canny_geopackage@1.0.0 |
+| export Ctrl+Shift+E | ProjectWindow / Reports | export_requested → _export_dialog (export_selected) | executor | export_project_detection |
+| ensemble  | ProjectWindow / Detection | ensemble_requested → _ensemble_dialog (export_ensemble) | executor | export_project_ensemble |
+| standard_ensemble  | ProjectWindow / Detection | standard_ensemble_requested → _standard_ensemble_dialog (run_standard_ensemble) | worker | standard_ensemble_export@1.0.0 |
+| support  | ProjectWindow / LSM | support_requested → _support_dialog (export_support) | executor | export_project_support |
 | statistics  | ProjectWindow / Analysis | statistics_requested → _statistics_dialog (export_statistics) | executor | export_project_statistics |
 | density  | ProjectWindow / Analysis | density_requested → _density_dialog (export_density) | executor | export_project_density |
 | nodes  | ProjectWindow / Analysis | nodes_requested → _nodes_dialog (export_nodes) | executor | export_project_nodes |
 | custom_rank  | ProjectWindow / Analysis | custom_rank_requested → _custom_rank_dialog (export_statistics) | executor | export_project_statistics |
 | rank_profile_editor  | ProjectWindow / Analysis | rank_profile_requested → _rank_profile_dialog (_rank_profile_dialog) | executor | save_profile |
 | review_snapshot  | ProjectWindow / Review | review_requested → _review_dialog (save_review) | worker | expert_review_snapshot@1.1.0 |
-| dataset_export  | ProjectWindow / Export | dataset_requested → _dataset_dialog (export_review_dataset) | worker | review_dataset_export@1.0.0 |
+| dataset_export  | ProjectWindow / Dataset | dataset_requested → _dataset_dialog (export_review_dataset) | worker | review_dataset_export@1.0.0 |
 | artifact_catalog  | ProjectWindow / Project | catalog_requested → _catalog_dialog (_start / _select_catalog_entry) | executor | register_review_history / select_review_revision / register_model / model_provenance |
-| tuning_preview  | ProjectWindow / Review | tuning_requested → _tuning_dialog (export_tuning_preview) | worker | dem_tuning_preview@1.0.0 |
+| tuning_preview  | ProjectWindow / Smart | tuning_requested → _tuning_dialog (export_tuning_preview) | worker | dem_tuning_preview@1.0.0 |
 | review_advice  | ProjectWindow / Review | review_advice_requested → _review_advice_dialog (export_review_advice) | worker | review_candidate_advice@1.0.0 |
-| scientific_report  | ProjectWindow / Export | report_requested → _report_dialog (export_scientific_report) | worker | export_scientific_report@1.0.0, export_scientific_report_pdf@1.0.0 |
-| osm_import  | ProjectWindow / Layers | osm_import_requested → _osm_import_dialog (import_osm_context) | worker | import_osm_context@1.0.0, import_osm_geopackage@1.0.0, import_osm_pbf@1.0.0 |
-| osm_open  | ProjectWindow / Layers | osm_open_requested → _osm_open_dialog (open_osm_context) | executor | read_osm_lines |
-| osm_online  | ProjectWindow / Layers | osm_online_requested → _osm_online_dialog (_osm_online_dialog) | worker | query_osm_overpass@1.0.0 |
-| forest_train  | ProjectWindow / Review | forest_requested → _forest_dialog (train_review_forest) | worker | train_review_extra_trees@1.0.0, train_review_forest@1.0.0, train_review_gradient_boost@1.0.0 |
+| scientific_report  | ProjectWindow / Reports | report_requested → _report_dialog (export_scientific_report) | worker | export_scientific_report@1.0.0, export_scientific_report_pdf@1.0.0 |
+| osm_import  | ProjectWindow / Data | osm_import_requested → _osm_import_dialog (import_osm_context) | worker | import_osm_context@1.0.0, import_osm_geopackage@1.0.0, import_osm_pbf@1.0.0 |
+| osm_open  | ProjectWindow / Data | osm_open_requested → _osm_open_dialog (open_osm_context) | executor | read_osm_lines |
+| osm_online  | ProjectWindow / Data | osm_online_requested → _osm_online_dialog (_osm_online_dialog) | worker | query_osm_overpass@1.0.0 |
+| forest_train  | ProjectWindow / Dataset | forest_requested → _forest_dialog (train_review_forest) | worker | train_review_extra_trees@1.0.0, train_review_forest@1.0.0, train_review_gradient_boost@1.0.0 |
 | consensus_preview  | ProjectWindow / Review | consensus_requested → _consensus_dialog (_consensus_dialog / _finish_consensus_preview) | worker | compare_expert_snapshots@1.0.0, export_expert_consensus@1.0.0 |
 
 ## Ограничения, требования и проверки
@@ -70,10 +74,10 @@
 | open | Папка проекта → Снимок, дерево, карта | Без автообновления схемы | PROJ-001, PROJ-002, NFR-PERF-003 | test_controller.py |
 | upgrade | Совместимая старая версия → Резервная копия + следующий формат | Только по подтверждению | PROJ-007, NFR-PERF-003 | test_controller.py |
 | import | GeoTIFF + copy/reference → DEM, metadata, checksum | Явный режим, проверка CRS, маски, единиц | DATA-001, DATA-002, DATA-008, DATA-009, PROJ-003, NFR-PERF-003 | test_controller.py |
-| relink | Asset ID + файл → Обновлённая связь | Новое содержимое требует подтверждения checksum и версии источника | PROJ-004, PROJ-008, NFR-PERF-003 | test_relink.py |
+| relink | Asset ID + файл → Обновлённая связь | Новое содержимое требует подтверждения checksum и версии источника. Сохранять выбранный DEM и отделять результаты предыдущей версии | PROJ-004, PROJ-008, NFR-PERF-003 | test_relink.py |
 | geology_raster | GeoTIFF, GeoJSON, GPKG или SHP → Внешний слой карты | CRS обязателен для проекции. Контекст сеанса, не каталог | DATA-003, DATA-004, DATA-006, NFR-PERF-003 | test_geological_overlay.py |
 | run | Один DEM + настройки → Растр или вектор в проекте | Одна выбранная операция. Профили см. ниже | PRE-001, PRE-002, PRE-003, DET-001, DET-002, DET-003, DET-004, DET-005, POST-001, POST-002, POST-003, MSC-001, NFR-REL-001, NFR-REPRO-001 | test_controller.py |
-| batch | Все DEM + одна конфигурация → Результаты по источникам | 2–32, последовательно. Сохранить уже опубликованное | BAT-001, NFR-REL-001, NFR-REPRO-001 | test_controller.py |
+| batch | Все DEM + одна конфигурация → Результаты по источникам | 2–32, последовательно. Сохранить уже опубликованное. Все исходные DEM должны быть доступны | BAT-001, NFR-REL-001, NFR-REPRO-001 | test_controller.py |
 | cancel | Активный job_id → Запрос отмены | Один раз до commit, ждать финального события | BAT-001, NFR-REL-002, NFR-REL-001, NFR-REPRO-001 | test_controller.py |
 | detection_window | DEM + col,row,width,height → Линии в проекте | Окно в пикселях текущего масштаба, ≤10⁶ ячеек | DET-001, DET-002, DET-003, DET-004, MSC-001, NFR-REL-001, NFR-REPRO-001 | test_controller.py |
 | export_guarded | DEM + профиль с маской → GeoJSON | Внешний файл, без повышения формата проекта | DET-001, EXP-001, NFR-REL-001, NFR-REPRO-001 | test_controller.py |
@@ -81,7 +85,7 @@
 | export | Выбранный векторный результат → GeoJSON WGS84 | Проверить привязку и сохранённую provenance | EXP-001, DATA-006, NFR-PERF-003 | test_controller.py |
 | ensemble | Результаты DEM + distance_m → GeoJSON | Положительное расстояние, м. Совместимые прогоны | ENS-001, ENS-002, NFR-PERF-003 | test_controller.py |
 | standard_ensemble | DEM + distance_m → GeoJSON | 8 направлений × 3 масштаба, ограниченная область | ENS-001, ENS-002, MSC-001, NFR-REL-001, NFR-REPRO-001 | test_standard_ensemble.py |
-| support | Результаты DEM, sigma_m, cutoff_m, full → ZIP с LSM | Оба расстояния положительные. Проверить полноту компонентов | LSM-001, LSM-002, NFR-PERF-003 | test_controller.py, tests/science/test_support_map.py |
+| support | Результаты DEM, sigma_m, cutoff_m, full → ZIP с LSM | Оба расстояния положительные. Проверить полноту компонентов. Нужен доступный DEM текущей версии | LSM-001, LSM-002, NFR-PERF-003 | test_controller.py, tests/science/test_support_map.py |
 | statistics | DEM и его результаты → ZIP статистики и рангов | Нет выбора ревизии Annotation Set | STR-001, STR-002, RANK-001, NFR-PERF-003 | test_controller.py |
 | density | DEM, результаты и радиус м → ZIP плотности | Радиус строго положителен | STR-003, NFR-PERF-003 | test_controller.py, tests/science/test_density.py |
 | nodes | DEM, угол и расстояния → GeoJSON узлов | Угол в градусах, расстояния в метрах | STR-004, NFR-PERF-003 | test_controller.py, tests/science/test_nodes.py |
