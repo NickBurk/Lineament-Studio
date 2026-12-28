@@ -2,7 +2,7 @@
 
 import platform
 
-from PySide6.QtCore import QSettings, qVersion
+from PySide6.QtCore import QSettings, Signal, qVersion
 from PySide6.QtWidgets import QComboBox, QFormLayout, QLabel, QPushButton, QWidget
 
 
@@ -27,7 +27,14 @@ def startup_preferences():
     )
 
 
+def startup_theme():
+    value = _store().value("theme")
+    return value if value in ("dark", "light") else "system"
+
+
 class Preferences(QWidget):
+    theme_saved = Signal(str)
+
     def __init__(self, language, workspaces):
         super().__init__()
         self.ru = language == "ru"
@@ -41,6 +48,16 @@ class Preferences(QWidget):
         for title, key in workspaces:
             self.start.addItem(title, key)
         form.addRow("При запуске" if self.ru else "Start in", self.start)
+        self.theme = QComboBox()
+        for key, en, ru in (
+            ("system", "System", "Системная"),
+            ("dark", "Dark", "Тёмная"),
+            ("light", "Light", "Светлая"),
+        ):
+            self.theme.addItem(ru if self.ru else en, key)
+        label = "Тема" if self.ru else "Theme"
+        self.theme.setAccessibleName(label)
+        form.addRow(label, self.theme)
         self.save = QPushButton("Сохранить" if self.ru else "Save")
         form.addRow(self.save)
         self.feedback = QLabel()
@@ -55,10 +72,12 @@ class Preferences(QWidget):
         notices.setWordWrap(True)
         form.addRow(notices)
         self.save.clicked.connect(self._save)
+        self.theme.currentIndexChanged.connect(self.feedback.clear)
         self.start.currentIndexChanged.connect(self.feedback.clear)
         self.language.currentIndexChanged.connect(self.feedback.clear)
 
     def load(self):
+        self.theme.setCurrentIndex(self.theme.findData(startup_theme()))
         language, workspace = startup_preferences()
         self.language.setCurrentIndex(self.language.findData(language))
         self.start.setCurrentIndex(max(0, self.start.findData(workspace)))
@@ -67,14 +86,16 @@ class Preferences(QWidget):
         prefs = _store()
         prefs.setValue("language", self.language.currentData())
         prefs.setValue("workspace", self.start.currentData())
+        prefs.setValue("theme", self.theme.currentData())
         prefs.sync()
         if prefs.status() != QSettings.Status.NoError:
             self.feedback.setText(
                 "Не удалось записать настройки." if self.ru else "Cannot save settings."
             )
             return
+        self.theme_saved.emit(self.theme.currentData())
         self.feedback.setText(
-            "Применится при следующем запуске."
+            "Тема применена. Язык и рабочая область — при следующем запуске."
             if self.ru
-            else "Applies on the next launch."
+            else "Theme applied. Language and workspace apply at next launch."
         )
