@@ -45,6 +45,7 @@ from lineament_core.science.detection import DETECTORS
 from .length_example import show_length_example
 from .layouts import DockLayouts
 from .preferences import Preferences, startup_theme
+from .shell_language import ROUTES
 from .themes import apply_theme
 from .support_example import show_support_example
 
@@ -961,10 +962,11 @@ class ProjectWindow(QMainWindow):
         button.setMenu(self.workspace_menu)
         button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         for index in range(self.workspace.count()):
-            route = self.workspace_menu.addAction(self.workspace.itemText(index))
-            route.setObjectName(
-                self.workspace.itemData(index, Qt.ItemDataRole.UserRole + 1)
-            )
+            route_id = self.workspace.itemData(index, Qt.ItemDataRole.UserRole + 1)
+            caption = ROUTES[route_id][0 if self.language == "ru" else 1]
+            route = self.workspace_menu.addAction(caption)
+            route.setObjectName(route_id)
+            route.setToolTip(self.workspace.itemText(index))
             route.setCheckable(True)
             route.triggered.connect(lambda checked=False, i=index: self._navigate(i))
         self.workspace.currentIndexChanged.connect(self._sync_navigation)

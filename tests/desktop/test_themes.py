@@ -45,6 +45,15 @@ def test_themes_preserve_canvas_and_global_palette(tmp_path, monkeypatch, langua
             ):
                 assert widget.palette().color(role.Window).name() == bg
                 assert widget.palette().color(role.Text).name() == ink
+            assert view.job_error.palette().color(role.ButtonText).name() == (
+                "#ffd08c" if key == "dark" else "#904011"
+            )
+            assert view.palette().color(role.Highlight).name() == (
+                "#77ddff" if key == "dark" else "#005695"
+            )
+            assert settings.theme.palette().color(
+                QPalette.ColorGroup.Disabled, role.Text
+            ).name() == ("#a9bfce" if key == "dark" else "#486173")
             assert view.central.currentWidget() is canvas
             assert canvas.backgroundBrush() == brush
             assert app.palette() == original
@@ -58,6 +67,14 @@ def test_themes_preserve_canvas_and_global_palette(tmp_path, monkeypatch, langua
         settings.save.click()
         assert view.palette().color(role.Window) == original.color(role.Window)
         assert preferences.startup_theme() == "system"
+        for widget in (
+            view.workspace_menu,
+            view.navigation_dock,
+            settings.theme,
+            view.job_error,
+        ):
+            for item in (role.Window, role.Highlight, role.ButtonText):
+                assert widget.palette().color(item) == original.color(item)
     finally:
         canvas.shutdown()
         view.close()
