@@ -231,3 +231,63 @@ def test_abort_only_before_catalog_gate_preserves_live_legacy(tmp_path):
     Project(root).abort_unstarted_migration(confirmed=True)
     assert path.read_bytes() == before
     assert Project.open(root).snapshot()["schema_version"] == "2"
+
+
+@pytest.mark.parametrize("operation", ["migrate", "abort_unstarted_migration"])
+def test_closed_project_cannot_change_pending_migration(tmp_path, operation):
+    root, _, _ = _legacy_project(tmp_path)
+
+    def interrupt(point):
+        if point == "migration_intent":
+            raise RuntimeError(point)
+
+    project = Project.open(root, checkpoint=interrupt)
+    with pytest.raises(RuntimeError, match="migration_intent"):
+        project.migrate(confirmed=True)
+    project.close()
+
+    def contents():
+        return {
+            p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()
+        }
+
+    before = contents()
+    with pytest.raises(ProjectError, match="closed"):
+        getattr(project, operation)(confirmed=True)
+    assert contents() == before
+    with pytest.raises(ProjectError, match="resume"):
+        Project.open(root)
+    getattr(Project(root), operation)(confirmed=True)
+    expected = "3" if operation == "migrate" else "2"
+    assert Project.open(root).snapshot()["schema_version"] == expected
+
+
+def test_explicit_migration_chain_preserves_identity_and_backups(tmp_path):
+    from contextlib import closing
+
+    root, path, _ = _legacy_project(tmp_path)
+    pairs = [("1.1", "2"), ("2.0", "3"), ("2.1", "4"), ("2.2", "5"), ("2.3", "6")]
+    identity = Project.open(root).snapshot()["project_id"]
+    for index, pair in enumerate(pairs):
+        previous = path.read_bytes()
+        with closing(Project.open(root)) as project:
+            snapshot = project.snapshot()
+            assert path.read_bytes() == previous
+            assert snapshot["project_id"] == identity
+            assert (snapshot["format_version"], snapshot["schema_version"]) == pair
+            if index == len(pairs) - 1:
+                with pytest.raises(ProjectError, match="latest"):
+                    project.migrate(confirmed=True)
+                assert path.read_bytes() == previous
+                break
+            with pytest.raises(ProjectError, match="confirmation"):
+                project.migrate()
+            assert path.read_bytes() == previous
+            backup = project.migrate(confirmed=True)
+            assert (backup / "project.lspx").read_bytes() == previous
+            with closing(sqlite3.connect(backup / "project.sqlite")) as db:
+                assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+                assert db.execute("PRAGMA user_version").fetchone() == (int(pair[1]),)
+                assert db.execute("SELECT manifest FROM project").fetchone() == (
+                    previous,
+                )
