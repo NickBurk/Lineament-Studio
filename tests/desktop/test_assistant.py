@@ -65,3 +65,48 @@ def test_f1_preserves_edit_and_tracks_real_controls(language, floating):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+@pytest.mark.parametrize("peer_name", ["navigation_dock", "processing_dock"])
+@pytest.mark.parametrize("closed", [True, False])
+def test_f1_reveals_background_tab_without_losing_form_input(peer_name, closed):
+    app = QApplication.instance() or QApplication([])
+    view = ProjectWindow("en")
+    view.show()
+    view.activateWindow()
+    app.processEvents()
+    try:
+        panel = view.assistant
+        peer = getattr(view, peer_name)
+        panel.show()
+        view.tabifyDockWidget(peer, panel)
+        peer.raise_()
+        app.processEvents()
+        state = view.saveState()
+        assert view.restoreState(state)
+        peer.raise_()
+        app.processEvents()
+        assert panel in view.tabifiedDockWidgets(peer)
+        if closed:
+            panel.hide()
+            app.processEvents()
+        assert panel.visibleRegion().isEmpty()
+        target = view.z_factor
+        target.setFocus()
+        target.selectAll()
+        QTest.keyClicks(target, "0")
+        editor = target.findChild(QLineEdit)
+        changed = QSignalSpy(target.editingFinished)
+        QTest.keyClick(target, Qt.Key.Key_F1)
+        app.processEvents()
+        assert not panel.visibleRegion().isEmpty()
+        assert panel.command.isChecked()
+        assert target.hasFocus() and editor.text() == "0" and not changed.count()
+        assert target.whatsThis() in panel.body.text()
+        QTest.keyClick(target, Qt.Key.Key_F1)
+        assert panel.isHidden()
+        assert not panel.command.isChecked()
+    finally:
+        view.close()
+        view.deleteLater()
+        app.processEvents()

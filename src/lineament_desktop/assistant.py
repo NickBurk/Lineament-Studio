@@ -43,17 +43,24 @@ class FieldAssistant(QDockWidget):
 
     @Slot()
     def _toggle_help(self):
-        # A floating window may activate even with WA_ShowWithoutActivating.
-        # Avoid focus-out validation of partially typed spinbox values.
+        window = self.parentWidget()
+        if not self.visibleRegion().isEmpty():
+            self.hide()
+            return
+        window.layouts.leave_map()
         focus = QApplication.focusWidget()
-        if (
-            self.isHidden()
-            and self.isFloating()
-            and focus
-            and self.form.isAncestorOf(focus)
-        ):
-            self.setFloating(False)
-        self.toggleViewAction().trigger()
+        if focus is not None and self.form.isAncestorOf(focus):
+            # Activating a floating dock or covering the form can commit a
+            # partial spinbox edit. Keep the two panes visible side by side.
+            if self.isFloating():
+                self.setFloating(False)
+            if window.processing_dock in window.tabifiedDockWidgets(self):
+                window.removeDockWidget(self)
+                window.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self)
+        self.show()
+        self.raise_()
+        self.command.setChecked(True)
+        self.refresh()
 
     @Slot(QWidget, QWidget)
     def _focus_changed(self, old, current):
