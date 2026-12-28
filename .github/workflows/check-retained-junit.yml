@@ -20,7 +20,7 @@ jobs:
           import hashlib, io, os, subprocess, zipfile
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
-          artifacts = [[17973601631, "7f7ec2cc7b04d6fd589bde63ba44039df15e2f9e852b821ba18c28a5c7770763", "core-junit-windows-latest"], [17973077181, "31dd3add84eee669f69fd0e5f0916fc7e38a8769277cb43b97c43e3000949f9d", "core-junit-ubuntu-latest"], [17973405645, "c82f14920a911d96917e470a229c9c607127efb6495ccb600e2156e04cf49159", "core-junit-ubuntu-latest"], [17973253987, "8f57d0a036b3132a106d97d6802f7bf64fe8c5dd80bce509e725a440c040f041", "core-junit-windows-latest"], [17973586170, "bde44129c93e37018dec6210c40d36990b3e63ace1c9fc1cb7828d3b5c424adc", "windows-dev-evidence-4b4d0ad0ea284949f20c609a5af8d0e8c1d9389c"], [17974060207, "9f2bc96a930f03b42fbe38bf6429a5b05d06fcd8b1f9b84289e72057d77a7ec4", "core-junit-windows-latest"], [17972898272, "e4fa901d9fe7ab969dd378d6d90ab5c001f83bc1594d447d01a8803748806eec", "core-junit-ubuntu-latest"], [17973189433, "3f62f077a252487df6ae560d7654defcc4766658411125c4bcbb38c284665b29", "windows-dev-evidence-c524fab615c7e201629c69f043d392fcfa05d802"], [17973761804, "e16e15202463b66229383cddfdc67d8971c258d3fa7dc54e7bfba5cda9dec508", "core-junit-windows-latest"], [17973725608, "a50439c5a7d31d44fc68e5c49756cc405022ed97c565f845781621e7ac10b3a8", "core-junit-ubuntu-latest"], [17974000010, "52859686790253b6925e0ecae6ace9145efa6c51b45c44033213e977f03fb884", "core-junit-ubuntu-latest"], [17973323825, "636c6f83cd17aa5839fea0f68307f7a1789e337cb9732941de01fc2997ca7fc6", "core-junit-windows-latest"], [17972729485, "e1ad9e00ccb22c172f60dfa451175da713cc3db18693194c45f9cf5155b18ac8", "windows-dev-evidence-e6921080bd8491a7c91a40e21b3aaede6c448ee7"]]
+          artifacts = [[18020555369, "3851d18eed3eef8167e797d596dac5adf824eb49d31669349c97a9d3d377aab1", "core-junit-windows-latest"], [18018977915, "21e53f0127dfb2d4ab6d74b56f85a8ef1c8fca704c4eb7332ab1e1b9768fe07f", "core-junit-ubuntu-latest"], [18020131419, "a93eb3cc0f642270669f74b681309d33c5aff494534b7717abb729e8e81a642c", "core-junit-windows-latest"], [18018344549, "c0fbf4cc2ad9475f453308f81893a41acd85ac72a829042b66cb5ebd4e2275bf", "core-junit-ubuntu-latest"], [18019776345, "ac075a22a2fc03465a852dce1eac3b9d8b982ef25232c291a0496fc5c359ec5f", "core-junit-ubuntu-latest"], [18019652020, "2a9801f8d81d397cae0646f350eced81d4a5ebaeae270da253f7c905aa2037fd", "core-junit-windows-latest"], [18020455994, "2c6b055e740d717d34db4cdce09776bdc9ee60896172f750dbaf546a209bbf68", "windows-dev-evidence-3ef2349c7b65ffb7e1ce6383745a28108c08bb36"]]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
               data = subprocess.check_output(["gh", "api", path])
@@ -30,7 +30,7 @@ jobs:
               counts = {}
               identities = set()
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                  if ident in [17973601631, 17973077181, 17973405645, 17973253987, 17974060207, 17972898272, 17973761804, 17973725608, 17974000010, 17973323825]:
+                  if ident in [18020555369, 18018977915, 18020131419, 18018344549, 18019776345, 18019652020]:
                       import json
                       outcomes = json.loads(archive.read("catalog-predecessor.json"))
                       phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
