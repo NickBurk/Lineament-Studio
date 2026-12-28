@@ -6,7 +6,13 @@
 |---|---|---|
 | G1 | Отдельная ветка, каталоги, [реестр](https://github.com/NickBurk/Lineament-Studio/blob/design/ui-prototypes/ui-design/VERSION_MANIFEST.json), контроль входящих файлов | Оригинал зарегистрирован. Права на включение в продукт не проверены |
 | G2 | [Аудит](UI_IMPLEMENTATION_AUDIT.md), [совместимость](UI_CORE_COMPATIBILITY.md), [каталог](UI_PARAMETER_CATALOG.json), [разрывы](UI_CONTRACT_GAPS.md), [дизайнеру](DESIGNER_FEEDBACK.md) | 145 ID проверены, 10 точных ссылок на operation@revision. Требуется устранение расхождений, затем проверка интеграции |
-| G3 | [План](UI_INTEGRATION_PLAN.md), оценки, зависимости и критерии | Требуется утверждение дизайн-базиса до UI-INT. Переход не начат |
+| G3 | [План](UI_INTEGRATION_PLAN.md), оценки, зависимости и критерии | Действует частичное решение Owner ниже. Для остальных групп требуется отдельное решение |
+
+## Решение Owner после аудита b3468b6
+
+[ui-design/v0.11.1-shell.1](https://github.com/NickBurk/Lineament-Studio/blob/24aa6cad1fa194458d013acea341548ea8608d85/ui-design/baselines/0.11.1-shell.1.json) · только перечисленные свойства A–F, 35 уникальных ID. Исключены ws.final, ws.transform, ws.extensions, детали содержимого, параметры, сообщения Worker и форматы. Полный 0.11.1 и G–M остаются REVIEW. [Независимое AI-заключение](https://github.com/NickBurk/Lineament-Studio/pull/100#issuecomment-8118961312). Исходный аудит ниже отражает состояние до решения. Тег и его исходный каталог неизменны.
+
+Текущая последовательность UI-INT заменяет прежнюю нумерацию G3. [01 окно](https://github.com/NickBurk/Lineament-Studio/pull/108) → [02 меню](https://github.com/NickBurk/Lineament-Studio/pull/109) → [03 маршруты](https://github.com/NickBurk/Lineament-Studio/pull/110) → [04 панели](https://github.com/NickBurk/Lineament-Studio/pull/111) → [05 темы](https://github.com/NickBurk/Lineament-Studio/pull/112) → [06 локализация](https://github.com/NickBurk/Lineament-Studio/pull/113) → [07 оболочка F1](https://github.com/NickBurk/Lineament-Studio/pull/114). Наличие PR не означает интеграцию. 08 требует проверенной библиотеки. До разрешения [CCR-UI-02](UI_CONTRACT_GAPS.md) допускается только локальная справка существующих контролов. Исходный ZIP не является исполняемой зависимостью.
 
 ## Независимые версии
 

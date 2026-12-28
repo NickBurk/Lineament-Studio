@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 27189bc36ddbb3f6b14d4a0f5ec8b72e3135e3c7
+          ref: refs/tags/ui-design/v0.11.1-shell.1
           path: prototypes
           persist-credentials: false
           sparse-checkout: ui-design
@@ -43,6 +43,7 @@ jobs:
           uv run --locked --group desktop python docs/ui/tools/probe.py > "$RUNNER_TEMP/actual.json"
       - name: Audit links, drift, UI IDs and intake
         run: |
+          test "$(git -C prototypes rev-parse HEAD)" = 24aa6cad1fa194458d013acea341548ea8608d85
           python - "$RUNNER_TEMP/actual.json" <<'PY'
           import hashlib, json, re, sys, tomllib, zipfile
           from pathlib import Path
@@ -95,6 +96,19 @@ jobs:
           m = read(base / "ui-design/VERSION_MANIFEST.json")
           assert m["algorithm"] == "SHA-256" and m["branch"] == "design/ui-prototypes"
           assert m == c['prototype_manifest'] and m['candidate']=='0.11.1'
+          # The full package is still REVIEW. Only the exact shell facets are frozen.
+          raw_shell = (base / "ui-design/baselines/0.11.1-shell.1.json").read_bytes()
+          assert hashlib.sha256(raw_shell).hexdigest() == "f7ebae3f2f77476c3c7a7675563cbe3dd2867322c4bbe90582ae55404cb274c7"
+          shell = json.loads(raw_shell)
+          assert shell["source_ref"] == c["prototype_manifest_ref"]
+          assert shell["status"] == "FROZEN" and shell["full_design_status"] == "REVIEW"
+          assert set(shell["groups"]) == {"UI-"+letter for letter in "ABCDEF"}
+          approved = {i for group in shell["groups"].values() for i in group}
+          assert len(approved) == 35 and approved.isdisjoint(shell["excluded_routes"])
+          assert approved <= {item["id"] for item in c["design_crosswalk"]}
+          original, = (v for v in m["versions"] if v["version"] == m["candidate"])
+          assert original["status"] == "REVIEW" and original["sha256"] == shell["sha256"]
+          print("35 scoped shell IDs verified. Full design remains REVIEW")
           seen = set()
           for v in m["versions"]:
               ver = v["version"]
