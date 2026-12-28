@@ -28,6 +28,19 @@ def test_themes_preserve_canvas_and_global_palette(tmp_path, monkeypatch, langua
         view.settings_link.trigger()
         settings = view.preferences
         assert settings.theme.currentData() == "system"
+        # Windows can resolve QMenu against a different native palette than
+        # QApplication. Require every widget to recover its own complete palette.
+        app.processEvents()
+        native = {
+            w: w.palette()
+            for w in (
+                view,
+                view.workspace_menu,
+                view.navigation_dock,
+                settings.theme,
+                view.job_error,
+            )
+        }
         role = QPalette.ColorRole
         for key, bg, ink in [
             ("dark", "#0e1921", "#edf5f8"),
@@ -67,14 +80,11 @@ def test_themes_preserve_canvas_and_global_palette(tmp_path, monkeypatch, langua
         settings.save.click()
         assert view.palette().color(role.Window) == original.color(role.Window)
         assert preferences.startup_theme() == "system"
-        for widget in (
-            view.workspace_menu,
-            view.navigation_dock,
-            settings.theme,
-            view.job_error,
-        ):
-            for item in (role.Window, role.Highlight, role.ButtonText):
-                assert widget.palette().color(item) == original.color(item)
+        app.processEvents()
+        for widget, before in native.items():
+            assert widget.palette() == before, type(widget).__name__
+            assert widget.palette().resolveMask() == before.resolveMask()
+        assert app.palette() == original
     finally:
         canvas.shutdown()
         view.close()
