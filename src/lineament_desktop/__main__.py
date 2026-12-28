@@ -46,16 +46,31 @@ def main(argv=None):
     parser.add_argument("--lang", choices=("ru", "en"))
     options = parser.parse_args(arguments)
 
-    from PySide6.QtCore import QCoreApplication, QEvent
     from PySide6.QtWidgets import QApplication
 
-    from .controller import ProjectController
     from .preferences import startup_preferences
-    from .workspace import ProjectWindow
+    from .shell_language import RussianControls
 
     application = QApplication.instance() or QApplication([sys.argv[0]])
     language, start = startup_preferences()
-    window = ProjectWindow(options.lang or language)
+    language = options.lang or language
+    translator = RussianControls() if language == "ru" else None
+    if translator is not None:
+        application.installTranslator(translator)
+    try:
+        return _run_desktop(application, language, start, options.project)
+    finally:
+        if translator is not None:
+            application.removeTranslator(translator)
+
+
+def _run_desktop(application, language, start, path):
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    from .controller import ProjectController
+    from .workspace import ProjectWindow
+
+    window = ProjectWindow(language)
     window.workspace.setCurrentIndex(max(0, window.preferences.start.findData(start)))
     worker_command = (
         (sys.executable, "--worker")
@@ -63,8 +78,7 @@ def main(argv=None):
         else (sys.executable, "-m", "lineament_desktop", "--worker")
     )
     controller = ProjectController(window, worker_command=worker_command)
-    if options.project is not None:
-        path = options.project
+    if path is not None:
         controller.open_project(path.parent if path.suffix == ".lspx" else path)
     window.show()
     try:

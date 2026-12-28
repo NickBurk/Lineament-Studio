@@ -43,9 +43,12 @@ from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import DETECTORS
 
+from .assistant import FieldAssistant
 from .length_example import show_length_example
 from .layouts import DockLayouts
-from .preferences import Preferences
+from .preferences import Preferences, startup_theme
+from .shell_language import ROUTES
+from .themes import apply_theme
 from .support_example import show_support_example
 
 GLOBAL_MIN_LENGTH_M = 20
@@ -938,7 +941,12 @@ class ProjectWindow(QMainWindow):
         self.clear_job_error()
         self.statusBar().addPermanentWidget(self.progress)
         self.statusBar().addPermanentWidget(self.opacity)
+        self.preferences.theme_saved.connect(self._set_theme)
+        self._set_theme(startup_theme())
         self._algorithm_changed()
+
+    def _set_theme(self, name):
+        apply_theme(self, name)
 
     def _build_header(self) -> None:
         """win.main keeps project identity and navigation available above the map."""
@@ -966,10 +974,11 @@ class ProjectWindow(QMainWindow):
         button.setMenu(self.workspace_menu)
         button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         for index in range(self.workspace.count()):
-            route = self.workspace_menu.addAction(self.workspace.itemText(index))
-            route.setObjectName(
-                self.workspace.itemData(index, Qt.ItemDataRole.UserRole + 1)
-            )
+            route_id = self.workspace.itemData(index, Qt.ItemDataRole.UserRole + 1)
+            caption = ROUTES[route_id][0 if self.language == "ru" else 1]
+            route = self.workspace_menu.addAction(caption)
+            route.setObjectName(route_id)
+            route.setToolTip(self.workspace.itemText(index))
             route.setCheckable(True)
             route.triggered.connect(lambda checked=False, i=index: self._navigate(i))
         self.workspace.currentIndexChanged.connect(self._sync_navigation)
@@ -1155,14 +1164,20 @@ class ProjectWindow(QMainWindow):
                     self.post_links[control] = action
         windows = self.menuBar().addMenu("О&кна" if ru else "&Windows")
         windows.setObjectName("windowsMenu")
+        self.assistant = FieldAssistant(self)
         docks = (
             self.navigation_dock,
             self.processing_dock,
             self.properties_dock,
             self.review_dock,
+            self.assistant,
         )
         for dock in docks:
-            windows.addAction(dock.toggleViewAction())
+            windows.addAction(
+                self.assistant.command
+                if dock is self.assistant
+                else dock.toggleViewAction()
+            )
         windows.addSeparator()
         windows.addAction(self.settings_link)
         self.layouts = DockLayouts(self, windows, docks)
