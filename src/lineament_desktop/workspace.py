@@ -42,6 +42,7 @@ from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import DETECTORS
 
+from .assistant import FieldAssistant
 from .length_example import show_length_example
 from .layouts import DockLayouts
 from .preferences import Preferences, startup_theme
@@ -1152,14 +1153,20 @@ class ProjectWindow(QMainWindow):
                     self.post_links[control] = action
         windows = self.menuBar().addMenu("О&кна" if ru else "&Windows")
         windows.setObjectName("windowsMenu")
+        self.assistant = FieldAssistant(self)
         docks = (
             self.navigation_dock,
             self.processing_dock,
             self.properties_dock,
             self.review_dock,
+            self.assistant,
         )
         for dock in docks:
-            windows.addAction(dock.toggleViewAction())
+            windows.addAction(
+                self.assistant.command
+                if dock is self.assistant
+                else dock.toggleViewAction()
+            )
         windows.addSeparator()
         windows.addAction(self.settings_link)
         self.layouts = DockLayouts(self, windows, docks)
