@@ -94,6 +94,16 @@ product storage acceptance; policy approval required before automatic cleanup.
 
 ## LS-AUD-007 untrusted-project threat model and plan
 
+Project readers disable trusted schema and compare the SQLite application ID
+(zero) and schema declarations with the project's own DDL before state reads,
+recovery, migration resume/abort and detached access. Schemas 2–5 share the
+same declarations. Schema 6 includes the immutable artifact catalog. Unexpected
+tables, views, indexes, triggers or modified declarations require recovery
+from a known good copy, never automatic repair. Do not edit the database.
+See tests/data/test_catalog_shape.py. This gate does not validate every row,
+bound SQLite's own parsing or close untrusted-project acceptance.
+
+
 Inputs are untrusted manifest, SQLite database, recovery JSON and raster bytes.
 Threats: substituted SQLite schema/application_id/user_version, unexpected JSON
 types/depth/size, corrupt intents, metadata, traversal, symlink/hardlink replacement
