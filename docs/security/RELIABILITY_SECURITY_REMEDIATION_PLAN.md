@@ -94,6 +94,16 @@ product storage acceptance; policy approval required before automatic cleanup.
 
 ## LS-AUD-007 untrusted-project threat model and plan
 
+Project readers disable trusted schema and compare the SQLite application ID
+(zero) and schema declarations with the project's own DDL before state reads,
+recovery, migration resume/abort and detached access. Schemas 2–5 share the
+same declarations. Schema 6 includes the immutable artifact catalog. Unexpected
+tables, views, indexes, triggers or modified declarations require recovery
+from a known good copy, never automatic repair. Do not edit the database.
+See tests/data/test_catalog_shape.py. This gate does not validate every row,
+bound SQLite's own parsing or close untrusted-project acceptance.
+
+
 Inputs are untrusted manifest, SQLite database, recovery JSON and raster bytes.
 Threats: substituted SQLite schema/application_id/user_version, unexpected JSON
 types/depth/size, corrupt intents, metadata, traversal, symlink/hardlink replacement
@@ -105,6 +115,22 @@ publication, deletion, unbounded resource use or recovery bypass. Depends on a
 reviewed threat model; filesystem permissions needed only for isolated fixtures.
 Evidence: negative corpus, fault injection, bounded-memory/time measurements and
 Windows/Linux sandbox runs. Milestone: before untrusted-project product acceptance.
+
+### LS-AUD-007 · live control files (partial)
+
+Reject non-regular control files and shared hard links to the live manifest,
+lock, SQLite catalog and SQLite WAL/SHM/journal before ordinary catalog access.
+Also check the live catalog and sidecars on migration resume and abort. Preserve
+the regular migration marker's intentional link to its staged copy and promotion
+links for published results. A linked control file requires a separate complete
+project copy on a supported local volume. Do not remove the other name or
+modify a pending transaction to make it open.
+
+Tests in tests/data/test_project.py cover unchanged bytes, refusal before
+SQLite, explicit migration recovery and a simulated Windows reparse attribute.
+These checks inspect path metadata at access time. They do not prevent
+concurrent external substitution, validate all backup files or provide
+sandboxing. Untrusted-project acceptance remains open.
 
 ## LS-AUD-008 native SCA/SBOM gate
 

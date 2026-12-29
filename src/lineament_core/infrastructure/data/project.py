@@ -11,6 +11,7 @@ import sqlite3
 import tempfile
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
+from functools import lru_cache
 from itertools import zip_longest
 from pathlib import Path
 from uuid import uuid4
@@ -87,6 +88,8 @@ def connect(path, *, create=False):
         db.execute("PRAGMA foreign_keys=ON")
         if create:
             db.execute("PRAGMA journal_mode=WAL")
+        else:
+            _check_catalog(db)
         if db.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
             raise ProjectError("Unexpected SQLite journal mode")
         db.execute("PRAGMA synchronous=FULL")
@@ -109,6 +112,36 @@ CREATE TABLE receipts(publication_id TEXT PRIMARY KEY, relink_json TEXT,
 CREATE TABLE migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
 
 """
+
+
+_SCHEMA_QUERY = (
+    "SELECT type, name, tbl_name, sql FROM main.sqlite_schema ORDER BY type, name"
+)
+
+
+@lru_cache(maxsize=2)
+def _expected_catalog(with_artifacts: bool):
+    # Generate SQLite's own canonical declarations, including automatic indexes.
+    with closing(sqlite3.connect(":memory:")) as reference:
+        reference.executescript(DDL)
+        if with_artifacts:
+            from .artifact_catalog import DDL as ARTIFACT_DDL
+
+            reference.execute(ARTIFACT_DDL)
+        return tuple(reference.execute(_SCHEMA_QUERY))
+
+
+def _check_catalog(db):
+    db.execute("PRAGMA trusted_schema=OFF")
+    schema = db.execute("PRAGMA user_version").fetchone()[0]
+    if str(schema) not in (*MIGRATION_TARGETS, CATALOG_SCHEMA):
+        raise ProjectError("Unsupported catalog version")
+    expected = _expected_catalog(str(schema) == CATALOG_SCHEMA)
+    if db.execute("PRAGMA application_id").fetchone() != (0,) or any(
+        row != wanted
+        for row, wanted in zip_longest(db.execute(_SCHEMA_QUERY), expected)
+    ):
+        raise ProjectError("Unexpected project catalog structure")
 
 
 def _supports_result(schema, provenance):
@@ -250,6 +283,8 @@ class Project:
                 else connect(catalog)
             )
             with closing(connection) as db:
+                if detached:
+                    _check_catalog(db)
                 if db.execute("PRAGMA user_version").fetchone() != (
                     int(project["schema_version"]),
                 ):
@@ -418,6 +453,7 @@ class Project:
             with closing(
                 sqlite3.connect(backup_db.as_uri() + "?mode=ro&immutable=1", uri=True)
             ) as saved:
+                _check_catalog(saved)
                 if any(a != b for a, b in zip_longest(saved.iterdump(), db.iterdump())):
                     raise ProjectError("Legacy project changed after migration backup")
             if new["schema_version"] in GUARDED_SCHEMAS:
