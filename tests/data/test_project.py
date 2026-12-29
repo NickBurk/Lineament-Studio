@@ -291,3 +291,95 @@ def test_explicit_migration_chain_preserves_identity_and_backups(tmp_path):
                 assert db.execute("SELECT manifest FROM project").fetchone() == (
                     previous,
                 )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        ".project.lock",
+        "project.lspx",
+        "project.sqlite",
+        "project.sqlite-wal",
+        "project.sqlite-shm",
+        "project.sqlite-journal",
+    ],
+)
+def test_shared_control_files_refused_before_sqlite(tmp_path, monkeypatch, name):
+    root = tmp_path / "Проект"
+    project = Project.create(root)
+    target = root / name
+    if not target.exists():
+        target.write_bytes(b"fixture")
+    alias = tmp_path / "shared"
+    alias.hardlink_to(target)
+    original = alias.read_bytes()
+
+    def unexpected_connect(*args, **kwargs):
+        pytest.fail("shared control file reached SQLite")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sqlite3, "connect", unexpected_connect)
+        for action in (
+            lambda: Project.open(root),
+            project.snapshot,
+            lambda: project.save(default_profiles={}),
+        ):
+            with pytest.raises(ProjectError, match="control file"):
+                action()
+        assert target.samefile(alias) and original == alias.read_bytes()
+    project.close()
+
+
+@pytest.mark.parametrize("operation", ["migrate", "abort_unstarted_migration"])
+def test_shared_catalog_refused_at_migration_resume(tmp_path, operation):
+    root, path, before = _legacy_project(tmp_path)
+
+    def interrupt(point):
+        if point == "migration_intent":
+            raise RuntimeError(point)
+
+    with pytest.raises(RuntimeError, match="migration_intent"):
+        Project.open(root, checkpoint=interrupt).migrate(confirmed=True)
+    intent = root / ".migration-intent"
+    pending = intent.read_bytes()
+    alias = tmp_path / "shared"
+    alias.hardlink_to(root / "project.sqlite")
+    catalog = alias.read_bytes()
+    with pytest.raises(ProjectError, match="control file"):
+        getattr(Project(root), operation)(confirmed=True)
+    assert alias.read_bytes() == catalog
+    assert path.read_bytes() == before and intent.read_bytes() == pending
+    alias.unlink()
+    # The migration marker itself legitimately shares the staged intent inode.
+    backup = Project(root).migrate(confirmed=True)
+    assert (backup / "project.lspx").read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "name", ["project.lspx", ".project.lock", "project.sqlite-shm", ".migration-intent"]
+)
+def test_project_control_files_must_be_regular(tmp_path, name):
+    (tmp_path / name).mkdir()
+    with pytest.raises(ProjectError, match="control file"):
+        internal(tmp_path, name)
+
+
+def test_reparse_tag_on_parent_refused_before_descent(tmp_path, monkeypatch):
+    import stat
+    from types import SimpleNamespace
+
+    directory = tmp_path / "cache"
+    directory.mkdir()
+    original = type(directory).lstat
+
+    def marked(path):
+        if path == directory:
+            return SimpleNamespace(
+                st_mode=stat.S_IFDIR,
+                st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT,
+            )
+        return original(path)
+
+    monkeypatch.setattr(type(directory), "lstat", marked)
+    with pytest.raises(ProjectError, match="links or reparse"):
+        internal(tmp_path, "cache/unpublished.stage")

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QMenu
 from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle
 from lineament_core.wire import decode_command
+from lineament_desktop.map_canvas import MapCanvas
 from lineament_desktop.workspace import LayerDisplay, ProjectWindow
 
 
@@ -244,8 +245,42 @@ def test_keyboard_menus_share_actions_and_respect_busy_state(app, language):
         bar = view.menuBar()
         # Qt also creates a private overflow menu on narrow windows.
         menus = [m for m in bar.findChildren(QMenu) if m.menuAction() in bar.actions()]
-        assert len(menus) == 6
-        entries = [action for menu in menus for action in menu.actions()]
+        titles = [a.text().replace("&", "") for a in bar.actions()]
+        assert titles == (
+            [
+                "Проект",
+                "Данные",
+                "Детекция",
+                "LSM",
+                "Анализ",
+                "Экспертиза",
+                "Датасет",
+                "Smart",
+                "Отчёты",
+                "Окна",
+            ]
+            if language == "ru"
+            else [
+                "Project",
+                "Data",
+                "Detection",
+                "LSM",
+                "Analysis",
+                "Review",
+                "Dataset",
+                "Smart",
+                "Reports",
+                "Windows",
+            ]
+        )
+        assert len(menus) == 10
+        entries = [
+            action
+            for menu in menus
+            if menu.objectName() != "windowsMenu"
+            for action in menu.actions()
+            if not action.menu()
+        ]
         assert len(entries) == len(view.actions)
         assert set(entries) == set(view.actions.values())
         imported = QSignalSpy(view.import_requested)
@@ -385,6 +420,141 @@ def test_support_example_shares_scale_and_preserves_input(app, language):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_window_shell_preserves_workspace_and_project(app, language):
+    view = ProjectWindow(language)
+    canvas = MapCanvas()
+    try:
+        view.set_map_canvas(canvas)
+        view.set_controller_ready(True)
+        view.show()
+        app.processEvents()
+        assert view.objectName() == "win.main"
+        assert view.header.isVisible()
+        assert view.workspace_link.text() == view.workspace.currentText()
+        assert view.settings_link.text() == (
+            "Настройки" if language == "ru" else "Settings"
+        )
+        original = dict(view.actions)
+        project = ProjectRef(uuid4())
+        title = "<b>Рельеф & DEM</b> " + "x" * 180
+        view.show_project(project, title, (LayerDisplay("DEM"),))
+        view.layers.setCurrentItem(view.layers.topLevelItem(0))
+        selected = view.layers.currentItem()
+        view.navigation_dock.hide()
+        view.workspace_link.trigger()
+        assert view.navigation_dock.isVisible()
+        assert view.workspace.hasFocus()
+        view.workspace.setCurrentIndex(2)
+        assert view.workspace_link.text() == view.workspace.currentText()
+        view.show_busy("Worker", can_cancel=True)
+        view.navigation_dock.hide()
+        view.settings_link.trigger()
+        app.processEvents()
+        assert view.preferences.isVisible()
+        assert view.workspace_link.text() != view.settings_link.text()
+        assert view.workspace.hasFocus()
+        assert view.actions["cancel"].isEnabled()
+        assert not view.actions["run"].isEnabled()
+        assert view.project_caption.textFormat() == Qt.TextFormat.PlainText
+        assert view.project_caption.text() == title
+        assert view.project_caption.width() >= 40
+        assert view.header.widgetForAction(view.settings_link).isVisible()
+        assert view.project_caption.accessibleName() == title
+        assert view.project == project and view.layers.currentItem() is selected
+        assert view.actions == original and len(original) == 32
+        assert view.central is view.centralWidget()
+        routes = view.workspace_menu.actions()
+        assert [a.objectName() for a in routes] == [
+            "ws.dashboard",
+            "ws.data",
+            "ws.detect",
+            "ws.lsm",
+            "ws.overview",
+            "ws.review",
+            "ws.dataset",
+            "ws.smart",
+            "ws.report",
+            "ws.settings",
+        ]
+        for i, route in enumerate(routes):
+            route.trigger()
+            route.trigger()
+            assert view.workspace.currentIndex() == i
+            assert [a for a in routes if a.isChecked()] == [route]
+            assert view.central.currentWidget() is canvas
+            assert view.layers.currentItem() is selected
+            assert view.actions["cancel"].isEnabled()
+            assert not view.actions["run"].isEnabled()
+    finally:
+        canvas.shutdown()
+        view.finish_busy()
+        view.close()
+        view.deleteLater()
+        app.processEvents()
+
+
+@pytest.fixture(params=["ru", "en"])
+def menu_window(app, request):
+    view = ProjectWindow(request.param)
+    yield view
+    view.finish_busy()
+    view.close()
+    view.deleteLater()
+    app.processEvents()
+
+
+def test_postprocessing_navigation_and_dock_menu(app, menu_window):
+    window = menu_window
+    window.show()
+    window.activateWindow()
+    app.processEvents()
+    windows = window.menuBar().findChild(QMenu, "windowsMenu")
+    for dock in (
+        window.navigation_dock,
+        window.processing_dock,
+        window.properties_dock,
+        window.review_dock,
+    ):
+        toggle = dock.toggleViewAction()
+        assert toggle in windows.actions()
+        dock.close()
+        toggle.trigger()
+        assert dock.isVisible()
+    post = window.menuBar().findChild(QMenu, "cmd.menu.post")
+    length, refine, match = post.actions()
+    assert post.title() == (
+        "Постобработка" if window.language == "ru" else "Post-processing"
+    )
+    assert [a.text() for a in post.actions()] == (
+        ["Длина Hough", "Фильтрация и объединение Canny", "Допуск сопоставления"]
+        if window.language == "ru"
+        else ["Hough length", "Canny filtering and merging", "Matching tolerance"]
+    )
+    assert not refine.isEnabled() and not match.isEnabled()
+    window.set_controller_ready(True)
+    window.show_project(ProjectRef(uuid4()), "Test", ())
+    window.dem.addItem("DEM")
+    window.algorithm.setCurrentIndex(window.algorithm.findData("canny_hough"))
+    requested = QSignalSpy(window.run_requested)
+    for link, target in (
+        (length, window.hough_length),
+        (refine, window.refine_lines),
+        (match, window.ensemble_distance),
+    ):
+        window.processing_dock.close()
+        assert link.isEnabled()
+        link.trigger()
+        app.processEvents()
+        assert window.processing_dock.isVisible() and target.hasFocus()
+    assert not window.refine_lines.isChecked()
+    window.show_busy("Worker", can_cancel=True)
+    assert not any(a.isEnabled() for a in post.actions())
+    window.finish_busy()
+    assert all(a.isEnabled() for a in post.actions())
+    assert not requested.count()
 
 
 @pytest.mark.parametrize("language", ["en", "ru"])

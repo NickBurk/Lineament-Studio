@@ -38,7 +38,7 @@ Implementation/test evidence заполняются только по факти
 | POST-001 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | POST-002 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | POST-003 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; Desktop reference timings (50265236812) and last matching session run. Regional acceptance pending | `IN_PROGRESS` |
+| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; Desktop reference timings (50265236812) and last matching session run. Single and matching-coverage comparisons now include full-DEM 1.5.0 results (tests/data/test_guarded_project.py). Regional acceptance pending | `IN_PROGRESS` |
 | ENS-002 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | MSC-001 | MULTISCALE_ANALYSIS | multiscale | P0 | resolution/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | LSM-001 | LSM_SPECIFICATION | support | P0 | partial: bounded I/D/S/M archive on a common projected grid, independent calibration and regional validation pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
@@ -61,10 +61,10 @@ Implementation/test evidence заполняются только по факти
 | DS-003 | DATASET_BUILDER | datasets | P1 | Dataset and chip source, review revision and candidate provenance (#78). | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | ML-001 | ML_ENGINE | ml | P1 | Random Forest, Extra Trees and Gradient Boosting, spatial split and held-out metrics. Independent regional validation pending. | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | ML-002 | ML_ENGINE | ml | P1 | Archive validation (#74), immutable registry with source, dataset, selected annotation digest, version, features, split and metrics (#78). No execution of model state on registration. | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | Nine workspace groups (50272665542), Settings for startup language and workspace (50275207812). Full workspace depth and manual accessibility pending | `IN_PROGRESS` |
-| UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | GUI state/accessibility | `IN_PROGRESS` |
+| UI-001 | UI_UX_SPECIFICATION | desktop.ui | P0 | Nine workspace groups (50272665542), Settings for startup language and workspace (50275207812). UI-INT-01 win.main, ui-design/v0.11.1-shell.1, test_window_shell_preserves_workspace_and_project. UI-INT-03 ten shell.1 routes preserve the live map and job state (RU/EN). UI-INT-04 shell.1 UI-C user-local Qt profiles, map focus and detached panel recovery (test_layouts.py). Physical monitor removal and accessibility pending. UI-INT-05 window-local light and dark palettes (test_themes.py). UI-INT-06 shell.1 route captions, RU Qt controls (test_shell_language.py). Native Windows appearance and full workspace depth pending | `IN_PROGRESS` |
+| UI-002 | UI_UX_SPECIFICATION | desktop.ui | P1 | UI-INT-07 shell.1 panel.assistant and cmd.help.open (test_assistant.py), existing field help only. Verified Help Library and CCR-UI-02 pending | `IN_PROGRESS` |
 | UI-003 | UI_UX_SPECIFICATION | desktop.ui | P1 | Hough length and LSM sigma/cutoff examples, RU/EN shared extent and contrast tests. Other parameter examples pending | `IN_PROGRESS` |
-| UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | #79 covers parameter initialization, positive minima, method selection and keyboard navigation. Full accessibility and workspaces pending. | `IN_PROGRESS` |
+| UI-004 | UI_UX_SPECIFICATION | desktop.ui | P0 | UI-INT-02 shell.1 cmd.menu.post and Windows dock toggles (test_postprocessing_navigation_and_dock_menu). #79 covers parameter initialization, positive minima, method selection and keyboard navigation. Full accessibility and workspaces pending. | `IN_PROGRESS` |
 | BAT-001 | FUNCTIONAL_REQUIREMENTS | workflow.batch | P1 | batch integration | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | QGIS-001 | QGIS_PLUGIN | qgis_adapter | P1 | partial: isolated SINGLE/Hillshade/24-configuration Ensemble Processing, native GeoPackage/GeoTIFF and clean-profile Linux QGIS 3.40.6 including saved Hillshade Modeler and two-row Batch; Windows QGIS and distributed installation pending | `IN_PROGRESS` |
 | GEE-001 | GEE_INTEGRATION | integrations.gee | P2 | optional adapter test | `NOT_STARTED` |
@@ -73,7 +73,7 @@ Implementation/test evidence заполняются только по факти
 | NFR-REL-001 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-REL-002 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| NFR-DATA-002 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-DATA-002 | PROJECT_STORAGE | storage/catalog | — | Write recovery, traversal rejection, LS-AUD-007 live control file checks (test_project.py). External substitution and full untrusted-project acceptance open | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-PERF-001 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
 | NFR-PERF-002 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
 | NFR-PERF-003 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
@@ -84,7 +84,7 @@ Implementation/test evidence заполняются только по факти
 | NFR-UX-001 | UI_UX_SPECIFICATION | desktop | — | #93 Worker job/batch diagnostics and immediate reopen (50271003311). Coverage of other errors pending | `IN_PROGRESS` |
 | NFR-UX-002 | UI_UX_SPECIFICATION | desktop | — | shared keyboard menus (#90), manual focus inspection pending | `IN_PROGRESS` |
 | NFR-OFF-001 | MASTER_TZ / NON_FUNCTIONAL_REQUIREMENTS | core/adapters | — | network-disabled Ubuntu Desktop/Worker, review, dataset, Ensemble and three ML paths (50265300071, 50265987004). Offline Windows pending | `IN_PROGRESS` |
-| NFR-SEC-001 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | #93 Desktop suppresses raw Worker stderr. Offline marker checks 50265300071/50265987004. Full secret scan pending | `IN_PROGRESS` |
+| NFR-SEC-001 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | #93 Desktop suppresses raw Worker stderr. test_worker_stream_limits_and_clean_retry covers live draining, bounded JSONL and retry (NFR-PERF-003, NFR-UX-001). Offline marker checks 50265300071/50265987004. Full secret scan pending | `IN_PROGRESS` |
 | NFR-SEC-002 | NON_FUNCTIONAL_REQUIREMENTS | contracts/storage | — | secret scan, malformed manifest/archive fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
 
 `—` в колонке приоритета NFR означает, что нормативный каталог не присваивает priority.
@@ -176,7 +176,7 @@ Windows standalone GIS bundle compatibility or product acceptance.
 | PRE-002 | P1 | Weighted Lambertian Average 1.0.0 candidate | src/lineament_core/science/hillshade.py | tests/science/test_multidirectional.py | Local numerical and tiled GeoTIFF tests | Independent implementation review, platform CI, representative terrain and performance | IN_PROGRESS |
 | PRE-003 | P1 | Slope 1.0.0 candidate | src/lineament_core/science/slope.py | tests/science/test_slope.py | Local scientific and project tests | Platform CI, independent review, large-raster benchmarks and Curvature/TPI/LRM pending | IN_PROGRESS |
 | NFR-REL-002 | — | Prior result survives crash/cancel in local profile | src/lineament_core/infrastructure/data/project.py | tests/data/test_result_provenance.py::test_result_process_death | Previous Push/PR CI JUnit | Worker/bundle tests | VERIFIED_IN_SUPPORTED_PROFILE |
-| NFR-DATA-001 | — | Local manifest/catalog recovery | src/lineament_core/infrastructure/data/project.py | tests/data/test_project.py::test_process_death_and_repeated_reopen | Previous Push/PR CI JUnit | Power-loss durability | VERIFIED_IN_SUPPORTED_PROFILE |
+| NFR-DATA-001 | — | Local manifest/catalog recovery and schema checks | src/lineament_core/infrastructure/data/project.py | tests/data/test_project.py::test_process_death_and_repeated_reopen, tests/data/test_catalog_shape.py | Previous Push/PR CI JUnit | Power-loss durability | VERIFIED_IN_SUPPORTED_PROFILE |
 | NFR-DATA-002 | — | Contained Copy paths and link denial | src/lineament_core/infrastructure/data/manifest.py | tests/data/test_project.py::test_unsafe_internal_paths | Previous Push/PR CI JUnit | Other filesystem profiles | VERIFIED_IN_SUPPORTED_PROFILE |
 | NFR-PERF-001 | — | Memory admission checks | src/lineament_core/infrastructure/gis/raster.py | tests/gis/test_raster.py::test_preflight | Previous Push/PR CI JUnit | Peak RAM on target laptop | IN_PROGRESS |
 | NFR-PERF-002 | — | Bounded tiled Hillshade | src/lineament_core/science/hillshade.py | tests/science/test_hillshade.py::test_analytic_oracle_and_tile_equivalence | Previous Push/PR CI JUnit | Target large-raster benchmark | IN_PROGRESS |
