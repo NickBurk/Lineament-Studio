@@ -73,7 +73,7 @@ Implementation/test evidence заполняются только по факти
 | NFR-REL-001 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-REL-002 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| NFR-DATA-002 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| NFR-DATA-002 | PROJECT_STORAGE | storage/catalog | — | Write recovery, traversal rejection, LS-AUD-007 live control file checks (test_project.py). External substitution and full untrusted-project acceptance open | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-PERF-001 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
 | NFR-PERF-002 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
 | NFR-PERF-003 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
