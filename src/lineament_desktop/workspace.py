@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QScrollArea,
+    QSizePolicy,
     QSlider,
     QStackedWidget,
     QTableWidget,
@@ -42,8 +43,12 @@ from lineament_core.domain import ProjectRef
 from lineament_core.lifecycle import JobLifecycle, JobState
 from lineament_core.science.detection import DETECTORS
 
+from .assistant import FieldAssistant
 from .length_example import show_length_example
-from .preferences import Preferences
+from .layouts import DockLayouts
+from .preferences import Preferences, startup_theme
+from .shell_language import ROUTES
+from .themes import apply_theme
 from .support_example import show_support_example
 
 GLOBAL_MIN_LENGTH_M = 20
@@ -650,9 +655,17 @@ class ProjectWindow(QMainWindow):
         self.ensemble_available = False
         self._cancellable = False
         self._cancel_sent = False
+        self.setObjectName("win.main")
         self.setWindowTitle("Lineament Studio")
+        self.header = QToolBar("Проект" if language == "ru" else "Project", self)
+        self.header.setObjectName("projectHeader")
+        self.header.setMovable(False)
+        self.header.setFloatable(False)
+        self.addToolBar(self.header)
+        self.addToolBarBreak()
+
         self.resize(1100, 720)
-        self.toolbar = QToolBar(self)
+        self.toolbar = QToolBar("Команды" if language == "ru" else "Commands", self)
         self.toolbar.setObjectName("projectToolbar")
         self.addToolBar(self.toolbar)
         self.actions = {}
@@ -698,7 +711,6 @@ class ProjectWindow(QMainWindow):
         self.actions["run"].triggered.connect(self.run_requested.emit)
         self.actions["batch"] = QAction(self.text["batch"], self)
         self.actions["batch"].triggered.connect(self.batch_requested.emit)
-        self._build_menus()
         self.message = QLabel(self.text["empty"])
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -893,9 +905,12 @@ class ProjectWindow(QMainWindow):
         ):
             dock = QDockWidget(self.text[name], self)
             dock.setObjectName(name)
+            if name == "layers":
+                self.navigation_dock = dock
+            else:
+                self.properties_dock = dock
             dock.setWidget(widget)
             self.addDockWidget(area, dock)
-            self.menuBar().addAction(dock.toggleViewAction())
         self.review_dock = review_dock = QDockWidget(self.text["review_studio"], self)
         review_dock.setObjectName("reviewStudio")
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, review_dock)
@@ -910,9 +925,12 @@ class ProjectWindow(QMainWindow):
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
             review_box.addWidget(button)
         review_dock.setWidget(review_panel)
-        self.menuBar().addAction(review_dock.toggleViewAction())
         review_dock.hide()
         self._build_workspaces()
+        self._build_header()
+        self._build_menus()
+        self.workspace.currentIndexChanged.connect(self.layouts.leave_map)
+        self.workspace.currentIndexChanged.connect(self._select_workspace)
         self.progress = QProgressBar()
         self.progress.hide()
         self.job_error = QToolButton(self)
@@ -923,52 +941,147 @@ class ProjectWindow(QMainWindow):
         self.clear_job_error()
         self.statusBar().addPermanentWidget(self.progress)
         self.statusBar().addPermanentWidget(self.opacity)
+        self.preferences.theme_saved.connect(self._set_theme)
+        self._set_theme(startup_theme())
         self._algorithm_changed()
+
+    def _set_theme(self, name):
+        apply_theme(self, name)
+
+    def _build_header(self) -> None:
+        """win.main keeps project identity and navigation available above the map."""
+        brand = QLabel("Lineament Studio")
+        font = brand.font()
+        font.setBold(True)
+        brand.setFont(font)
+        self.header.addWidget(brand)
+        self.header.addSeparator()
+        self.project_caption = QLabel(
+            "Нет открытого проекта" if self.language == "ru" else "No open project"
+        )
+        self.project_caption.setTextFormat(Qt.TextFormat.PlainText)
+        self.project_caption.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
+        self.project_caption.setMinimumWidth(40)
+        self.header.addWidget(self.project_caption)
+        self.header.addSeparator()
+        self.workspace_link = self.header.addAction(self.workspace.currentText())
+        self.workspace_link.triggered.connect(self._focus_workspace)
+        # The existing selector owns state and dispatch. Keep its saved keys stable.
+        button = self.header.widgetForAction(self.workspace_link)
+        self.workspace_menu = QMenu(button)
+        button.setMenu(self.workspace_menu)
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        for index in range(self.workspace.count()):
+            route_id = self.workspace.itemData(index, Qt.ItemDataRole.UserRole + 1)
+            caption = ROUTES[route_id][0 if self.language == "ru" else 1]
+            route = self.workspace_menu.addAction(caption)
+            route.setObjectName(route_id)
+            route.setToolTip(self.workspace.itemText(index))
+            route.setCheckable(True)
+            route.triggered.connect(lambda checked=False, i=index: self._navigate(i))
+        self.workspace.currentIndexChanged.connect(self._sync_navigation)
+        self._sync_navigation(self.workspace.currentIndex())
+        self.settings_link = self.header.addAction(
+            self.workspace.itemText(self.workspace.count() - 1)
+        )
+        self.settings_link.triggered.connect(self._open_settings)
+
+    def _focus_workspace(self) -> None:
+        self.layouts.leave_map()
+        self.navigation_dock.show()
+        self.navigation_dock.raise_()
+        self.workspace.setFocus(Qt.FocusReason.ShortcutFocusReason)
+
+    def _open_settings(self) -> None:
+        self._navigate(self.workspace.count() - 1)
+
+    def _sync_navigation(self, index: int) -> None:
+        caption = self.workspace.currentText()
+        if index == self.workspace.count() - 1:
+            caption = "Рабочая область" if self.language == "ru" else "Workspace"
+        self.workspace_link.setText(caption)
+        for i, route in enumerate(self.workspace_menu.actions()):
+            route.setChecked(i == index)
+
+    def _navigate(self, index: int) -> None:
+        if self.workspace.currentIndex() == index:
+            self._sync_navigation(index)
+        else:
+            self.workspace.setCurrentIndex(index)
+        self._focus_workspace()
 
     def _build_workspaces(self) -> None:
         choices = []
-        for english, russian, commands in (
-            ("Dashboard", "Обзор проекта", "new open import upgrade run batch"),
+        for route, english, russian, commands in (
             (
+                "ws.dashboard",
+                "Dashboard",
+                "Обзор проекта",
+                "new open import upgrade run batch",
+            ),
+            (
+                "ws.data",
                 "Data",
                 "Данные",
                 "import relink geology_raster osm_import osm_open osm_online",
             ),
             (
+                "ws.detect",
                 "Detection Studio",
                 "Детекция",
                 "run detection_window batch ensemble standard_ensemble export_guarded export_global",
             ),
-            ("LSM Explorer", "Карты поддержки", "support ensemble standard_ensemble"),
             (
+                "ws.lsm",
+                "LSM Explorer",
+                "Карты поддержки",
+                "support ensemble standard_ensemble",
+            ),
+            (
+                "ws.overview",
                 "Structural Analysis",
                 "Структурный анализ",
                 "statistics nodes density custom_rank rank_profile_editor",
             ),
             (
+                "ws.review",
                 "Review Studio",
                 "Экспертная проверка",
                 "review_snapshot review_advice consensus_preview artifact_catalog",
             ),
             (
+                "ws.dataset",
                 "Dataset Studio",
                 "Наборы данных",
                 "artifact_catalog dataset_export forest_train",
             ),
             (
+                "ws.smart",
                 "Smart Workflow",
                 "Помощь в анализе",
                 "tuning_preview review_advice consensus_preview",
             ),
-            ("Reports", "Отчёты и экспорт", "scientific_report export statistics"),
+            (
+                "ws.report",
+                "Reports",
+                "Отчёты и экспорт",
+                "scientific_report export statistics",
+            ),
         ):
             title = russian if self.language == "ru" else english
             self.workspace.addItem(title, commands)
+            self.workspace.setItemData(
+                self.workspace.count() - 1, route, Qt.ItemDataRole.UserRole + 1
+            )
             choices.append((title, english))
         self.preferences = Preferences(self.language, choices)
         self.navigation_layout.addWidget(self.preferences)
         self.workspace.addItem("Настройки" if self.language == "ru" else "Settings", "")
-        self.workspace.currentIndexChanged.connect(self._select_workspace)
+        self.workspace.setItemData(
+            self.workspace.count() - 1, "ws.settings", Qt.ItemDataRole.UserRole + 1
+        )
         self._select_workspace()
 
     def _select_workspace(self) -> None:
@@ -989,39 +1102,98 @@ class ProjectWindow(QMainWindow):
     def _build_menus(self) -> None:
         # Share controller connections and lifecycle guards with the toolbar.
         groups = (
-            ("&Project", "&Проект", "new open import relink upgrade artifact_catalog"),
-            ("&Layers", "&Слои", "geology_raster osm_import osm_open osm_online"),
+            ("&Project", "&Проект", "new open upgrade artifact_catalog"),
             (
-                "Pr&ocessing",
-                "&Обработка",
-                "detection_window run batch cancel ensemble standard_ensemble",
+                "&Data",
+                "&Данные",
+                "import relink geology_raster osm_import osm_open osm_online",
             ),
+            (
+                "De&tection",
+                "Детекци&я",
+                "detection_window run cancel ensemble standard_ensemble",
+            ),
+            ("&LSM", "&LSM", "support"),
             (
                 "&Analysis",
                 "&Анализ",
-                "support statistics nodes density custom_rank rank_profile_editor",
+                "statistics custom_rank rank_profile_editor density nodes",
             ),
             (
                 "&Review",
-                "Про&верка",
-                "review_snapshot review_advice tuning_preview forest_train consensus_preview",
+                "&Экспертиза",
+                "review_snapshot review_advice consensus_preview",
             ),
+            ("Data&set", "Да&тасет", "dataset_export forest_train"),
+            ("S&mart", "&Smart", "tuning_preview batch"),
             (
-                "&Export",
-                "&Экспорт",
-                "export export_guarded export_global dataset_export scientific_report",
+                "R&eports",
+                "&Отчёты",
+                "scientific_report export export_guarded export_global",
             ),
         )
+        ru = self.language == "ru"
         for english, russian, keys in groups:
-            title = russian if self.language == "ru" else english
-            menu = QMenu(title, self.menuBar())
-            self.menuBar().addMenu(menu)
+            menu = self.menuBar().addMenu(russian if ru else english)
             for key in keys.split():
                 menu.addAction(self.actions[key])
+            if "detection_window" in keys.split():
+                post = menu.addMenu("Постобработка" if ru else "Post-processing")
+                post.setObjectName("cmd.menu.post")
+                self.post_links = {}
+                # Filtering and merging share a single, opt-in Canny control.
+                for label, control in (
+                    ("Длина Hough" if ru else "Hough length", self.hough_length),
+                    (
+                        "Фильтрация и объединение Canny"
+                        if ru
+                        else "Canny filtering and merging",
+                        self.refine_lines,
+                    ),
+                    (
+                        "Допуск сопоставления" if ru else "Matching tolerance",
+                        self.ensemble_distance,
+                    ),
+                ):
+                    action = post.addAction(label)
+                    action.triggered.connect(
+                        lambda checked=False, target=control: self._focus_parameter(
+                            target
+                        )
+                    )
+                    self.post_links[control] = action
+        windows = self.menuBar().addMenu("О&кна" if ru else "&Windows")
+        windows.setObjectName("windowsMenu")
+        self.assistant = FieldAssistant(self)
+        docks = (
+            self.navigation_dock,
+            self.processing_dock,
+            self.properties_dock,
+            self.review_dock,
+            self.assistant,
+        )
+        for dock in docks:
+            windows.addAction(
+                self.assistant.command
+                if dock is self.assistant
+                else dock.toggleViewAction()
+            )
+        windows.addSeparator()
+        windows.addAction(self.settings_link)
+        self.layouts = DockLayouts(self, windows, docks)
         self.actions["import"].setShortcut(QKeySequence("Ctrl+I"))
         self.actions["run"].setShortcut(QKeySequence("F5"))
         self.actions["cancel"].setShortcut(QKeySequence("Ctrl+."))
         self.actions["export"].setShortcut(QKeySequence("Ctrl+Shift+E"))
+
+    def _focus_parameter(self, target) -> None:
+        if self._busy or not target.isEnabled():
+            return
+        self.layouts.leave_map()
+        self.processing_dock.show()
+        self.processing_dock.raise_()
+        self.processing_dock.widget().ensureWidgetVisible(target)
+        target.setFocus(Qt.FocusReason.MenuBarFocusReason)
 
     @staticmethod
     def _parameter_help(control, text):
@@ -1129,6 +1301,8 @@ class ProjectWindow(QMainWindow):
         """Render a validated immutable display snapshot on the Qt thread."""
         self.project = project
         self.setWindowTitle(f"{title} — Lineament Studio")
+        self.project_caption.setText(title)
+        self.project_caption.setAccessibleName(title)
         self.layers.clear()
         self.layers.blockSignals(True)
         self.properties.setRowCount(0)
@@ -1292,6 +1466,8 @@ class ProjectWindow(QMainWindow):
         self.actions["cancel"].setEnabled(
             self._controller_ready and self._cancellable and not self._cancel_sent
         )
+        for control, link in self.post_links.items():
+            link.setEnabled(not self._busy and control.isEnabled())
         for action in self.actions.values():
             action.setToolTip(
                 action.text() if self._controller_ready else self.text["unavailable"]
@@ -1324,4 +1500,5 @@ class ProjectWindow(QMainWindow):
             event.ignore()
             self.statusBar().showMessage(self.text["busy"])
         else:
+            self.layouts.save_session()
             super().closeEvent(event)
