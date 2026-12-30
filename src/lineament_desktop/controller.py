@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from time import monotonic
 from uuid import UUID, uuid4
 
-from PySide6.QtCore import QObject, QProcess, Qt, QTimer
+from PySide6.QtCore import QObject, QProcess, QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
 from lineament_core.application import Job
@@ -94,7 +94,7 @@ from lineament_core.science.hillshade import VERSION as HILLSHADE_VERSION
 from lineament_core.science.slope import VERSION as SLOPE_VERSION
 from lineament_core.science.user_ranking import save_profile
 from lineament_core.diagnostics import ErrorCode
-from lineament_core.wire import Cancel, decode_event, encode_command
+from lineament_core.wire import MAX_FRAME_BYTES, Cancel, decode_event, encode_command
 
 from .consensus_dialog import consensus_choices
 from .detection_window import detection_window
@@ -415,7 +415,7 @@ class ProjectController(QObject):
         project = ProjectRef(UUID(snapshot["project_id"]))
         layers = []
         rasters = []
-        self.window.dem.clear()
+        choices = []
         for asset in snapshot["assets"]:
             status = self._source_status.get(asset["asset_id"], "available")
             available = status == "available"
@@ -434,7 +434,16 @@ class ProjectController(QObject):
                     visible=available,
                 )
             )
-            self.window.dem.addItem(name, asset["asset_id"])
+            choices.append((name, asset["asset_id"]))
+        # Rebuilding the list must not redirect a subsequent job to the first DEM.
+        dem = self.window.dem
+        selected = dem.currentData()
+        with QSignalBlocker(dem):
+            dem.clear()
+            for name, asset_id in choices:
+                dem.addItem(name, asset_id)
+            if selected is not None and (index := dem.findData(selected)) >= 0:
+                dem.setCurrentIndex(index)
         for result in snapshot["results"]:
             provenance = result["provenance"]
             info = provenance["output"]
@@ -444,12 +453,24 @@ class ProjectController(QObject):
                 == (MASKED_DESCRIPTOR.algorithm.id, MASKED_DESCRIPTOR.algorithm.version)
                 else provenance["algorithm"]
             )
+            details = ()
+            if provenance["algorithm"] in DETECTORS:
+                details = (
+                    ("candidate_count", str(info["feature_count"])),
+                    ("result_id", result["id"]),
+                )
             if (provenance["algorithm"], provenance["algorithm_version"]) == (
                 GLOBAL_DETECTION_RESULT.algorithm.id,
                 GLOBAL_DETECTION_RESULT.algorithm.version,
             ):
                 label = "canny_global"
-            layers.append(self._display(self.window.text[label], info))
+                details += (
+                    (
+                        "global_min_votes",
+                        str(provenance["parameters"]["hough"]["min_votes"]),
+                    ),
+                )
+            layers.append(self._display(self.window.text[label], info, details))
             rasters.append(
                 RasterLayer(
                     self.root / result["path"], result["provenance"]["algorithm"]
@@ -502,9 +523,16 @@ class ProjectController(QObject):
         self.window.relink_available = (
             asset is not None and asset["storage_mode"] == "reference"
         )
-        self.window.ensemble_available = self.snapshot is not None and any(
+        self.window.batch_sources_available = self.snapshot is not None and all(
+            self._source_status.get(item["asset_id"], "available") == "available"
+            for item in self.snapshot["assets"]
+        )
+        # Match the source identity filter in science.ensemble.read_detection_runs.
+        self.window.ensemble_available = asset is not None and any(
             row["source_id"] == source_id
             and row["provenance"]["algorithm"] in DETECTORS
+            and row["provenance"]["source_version_id"] == asset["source_version_id"]
+            and row["provenance"]["source_checksum"] == asset["checksum"]
             for row in self.snapshot["results"]
         )
         self.window._update_actions()
@@ -617,7 +645,8 @@ class ProjectController(QObject):
 
     def export_support(self, destination):
         if (
-            not self.window.ensemble_available
+            not self.window.source_available
+            or not self.window.ensemble_available
             or self.window._busy
             or self._process is not None
         ):
@@ -1448,7 +1477,7 @@ class ProjectController(QObject):
             )
 
     @staticmethod
-    def _display(label, metadata):
+    def _display(label, metadata, details=()):
         return LayerDisplay(
             label,
             metadata.get("crs"),
@@ -1456,6 +1485,7 @@ class ProjectController(QObject):
             metadata.get("vertical_unit"),
             str(metadata.get("nodata")) if metadata.get("nodata") is not None else None,
             metadata.get("dtype"),
+            details,
         )
 
     def _require_idle_project(self) -> None:
@@ -1647,9 +1677,11 @@ class ProjectController(QObject):
         self._lifecycle = JobLifecycle(job)
         self._job = job
         self._buffer.clear()
+        self._stderr_size = 0
         process = QProcess(self)
         self._process = process
         process.readyReadStandardOutput.connect(self._read_events)
+        process.readyReadStandardError.connect(self._drain_stderr)
         process.started.connect(lambda: process.write(command))
         process.errorOccurred.connect(self._process_error)
         process.finished.connect(self._process_finished)
@@ -1695,12 +1727,22 @@ class ProjectController(QObject):
             f"{summary} — {detail}" if detail else summary
         )
 
+    def _drain_stderr(self):
+        # Drain during execution. Never retain paths, signed URLs or credentials.
+        self._stderr_size += self._process.readAllStandardError().size()
+
     def _read_events(self):
-        self._buffer.extend(self._process.readAllStandardOutput().data())
-        while b"\n" in self._buffer:
-            boundary = self._buffer.index(b"\n") + 1
-            frame = bytes(self._buffer[:boundary])
-            del self._buffer[:boundary]
+        while self._process.bytesAvailable():
+            # QIODevice.readLine reserves one byte for the trailing NUL.
+            chunk = self._process.readLine(MAX_FRAME_BYTES + 1 - len(self._buffer))
+            if not chunk:
+                return
+            self._buffer.extend(chunk.data())
+            if not self._buffer.endswith(b"\n") and len(self._buffer) < MAX_FRAME_BYTES:
+                continue
+            # At the limit even a missing newline is already a Wire error.
+            frame = bytes(self._buffer)
+            self._buffer.clear()
             try:
                 self._lifecycle.accept_frame(frame)
                 if self._lifecycle.state is JobState.FAILED:
@@ -1753,14 +1795,14 @@ class ProjectController(QObject):
             self.window.show_problem(f"Worker process error: {error}")
 
     def _process_finished(self, returncode, status):
-        stderr_size = self._process.readAllStandardError().size()
-        if stderr_size:
-            # Third-party tracebacks can include paths, signed URLs and credentials.
-            logging.getLogger(__name__).error(
+        self._drain_stderr()
+        if self._stderr_size:
+            logging.getLogger(__name__).log(
+                logging.WARNING if returncode == 0 else logging.ERROR,
                 "Worker %s exited with code %d, stderr bytes: %d",
                 self._job.id,
                 returncode,
-                stderr_size,
+                self._stderr_size,
             )
         self._read_events()
         process = self._process
@@ -1782,7 +1824,15 @@ class ProjectController(QObject):
                 self._discard_consensus_preview()
                 return
             if self._lifecycle.state is JobState.FAILED:
-                self.window.show_job_error(self._job, self._worker_error)
+                self.window.show_job_error(
+                    self._job,
+                    self._worker_error,
+                    whole_dem=self._job.algorithm
+                    in (
+                        GLOBAL_DETECTION_RESULT.algorithm,
+                        GLOBAL_DETECTION_EXPORT.algorithm,
+                    ),
+                )
             if self._batch_total:
                 if self._lifecycle.result is not None:
                     self._batch_completed += 1

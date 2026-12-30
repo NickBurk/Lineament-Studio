@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import stat
 from datetime import datetime
 from pathlib import Path, PureWindowsPath
 from uuid import UUID
@@ -68,6 +69,20 @@ def identity(value):
     return value
 
 
+# Live catalog and sidecars must be private to this project. Published artifacts
+# and migration intents use hard links deliberately during recoverable promotion.
+_PRIVATE_CONTROLS = frozenset(
+    {
+        ".project.lock",
+        "project.lspx",
+        "project.sqlite",
+        "project.sqlite-wal",
+        "project.sqlite-shm",
+        "project.sqlite-journal",
+    }
+)
+
+
 def internal(root: Path, uri: str) -> Path:
     if type(uri) is not str:
         raise ProjectError("Expected a relative internal path")
@@ -89,12 +104,19 @@ def internal(root: Path, uri: str) -> Path:
     path = root
     for part in parts:
         path /= part
-        if (
-            path.is_symlink()
-            or getattr(path.lstat() if path.exists() else None, "st_file_attributes", 0)
-            & 0x400
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(info.st_mode) or (
+            getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
         ):
             raise ProjectError("Project paths cannot cross links or reparse points")
+        if uri in _PRIVATE_CONTROLS or uri == ".migration-intent":
+            if not stat.S_ISREG(info.st_mode):
+                raise ProjectError("Project control file must be a regular file")
+            if uri in _PRIVATE_CONTROLS and info.st_nlink != 1:
+                raise ProjectError("Project control file must have exactly one link")
     if not path.resolve().is_relative_to(root.resolve()):
         raise ProjectError("Internal path escapes project")
     return path

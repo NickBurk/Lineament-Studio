@@ -620,7 +620,7 @@ def test_cleanup_failure_preserves_cancellation(seeded, monkeypatch, caplog):
         if point == "before_prepared_commit":
             requested = True
 
-    def cannot_cleanup(operation):
+    def cannot_cleanup(operation, expected):
         raise OSError("private cleanup detail")
 
     project.checkpoint = request
@@ -632,3 +632,140 @@ def test_cleanup_failure_preserves_cancellation(seeded, monkeypatch, caplog):
     assert "private cleanup detail" not in caplog.text
     assert not Project.open(project.root).snapshot()["results"]
     monkeypatch.setattr(project, "_cleanup", original_cleanup)
+
+
+@pytest.mark.parametrize("suffix", ["stage", "manifest"])
+def test_publication_preserves_unowned_cache_entry(seeded, monkeypatch, suffix):
+    from lineament_core.infrastructure.data import project as storage
+
+    project, _, key = seeded
+    operation = uuid4()
+    previous = project.root / "cache" / f"{operation}.{suffix}"
+    previous.write_bytes(b"unrelated data")
+    before = project.snapshot()
+    monkeypatch.setattr(storage, "uuid4", lambda: operation)
+    with pytest.raises(FileExistsError):
+        _compute(project, key)
+    assert previous.read_bytes() == b"unrelated data"
+    assert Project.open(project.root).snapshot() == before
+
+
+@pytest.mark.parametrize("recover", [False, True])
+def test_locked_stage_does_not_reverse_catalog_commit(
+    seeded, monkeypatch, caplog, recover, request
+):
+    from pathlib import Path
+
+    project, _, key = seeded
+    original = Path.unlink
+    cache = project.root / "cache"
+
+    def deny_cleanup(path, *args, **kwargs):
+        if path.parent == cache and path.suffix == ".stage" and path.exists():
+            raise PermissionError("private locked staging path")
+        return original(path, *args, **kwargs)
+
+    def hold_stage(point):
+        if point == "catalog_committed" and sys.platform == "win32":
+            (stage,) = cache.glob("*.stage")
+            handle = stage.open("rb")
+            request.addfinalizer(handle.close)
+
+    if sys.platform != "win32":
+        monkeypatch.setattr(Path, "unlink", deny_cleanup)
+    if recover:
+
+        def interrupt(point):
+            if point == "prepared_committed":
+                raise RuntimeError("interrupted")
+
+        project.checkpoint = interrupt
+        with pytest.raises(RuntimeError, match="interrupted"):
+            _compute(project, key)
+        project = Project.open(project.root, checkpoint=hold_stage)
+    else:
+        project.checkpoint = hold_stage
+        result_id = _compute(project, key)
+    state = project.snapshot()
+    (result,) = state["results"]
+    if not recover:
+        assert result["id"] == result_id
+    (retained,) = cache.glob("*.stage")
+    assert checksum(retained) == result["checksum"]
+    assert "Committed publication staging cleanup failed" in caplog.text
+    assert "private locked staging path" not in caplog.text
+    assert Project.open(project.root).snapshot() == state
+    with closing(sqlite3.connect(project.root / "project.sqlite")) as db:
+        assert db.execute("SELECT COUNT(*) FROM pending").fetchone() == (0,)
+        assert db.execute(
+            "SELECT COUNT(*) FROM receipts WHERE result_id=?", (result["id"],)
+        ).fetchone() == (1,)
+
+
+def test_stage_created_by_another_writer_is_not_rolled_back(seeded, monkeypatch):
+    from pathlib import Path
+
+    project, _, key = seeded
+    original = Path.open
+    cache = project.root / "cache"
+
+    def competing_create(path, mode="r", *args, **kwargs):
+        if path.parent == cache and path.suffix == ".stage" and mode == "xb":
+            with original(path, "xb") as other:
+                other.write(b"other writer")
+        return original(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", competing_create)
+    with pytest.raises(FileExistsError):
+        _compute(project, key)
+    (other,) = cache.glob("*.stage")
+    assert other.read_bytes() == b"other writer"
+    assert not Project.open(project.root).snapshot()["results"]
+
+
+@pytest.mark.parametrize("suffix", ["manifest", "stage"])
+def test_resume_preserves_reused_cache_name_after_promotion(seeded, suffix, caplog):
+    project, _, key = seeded
+
+    def stop(point):
+        if point == "artifact_promoted":
+            raise RuntimeError("interrupted")
+
+    project.checkpoint = stop
+    with pytest.raises(RuntimeError, match="interrupted"):
+        _compute(project, key)
+    (stage,) = (project.root / "cache").glob("*.stage")
+    path = stage.with_suffix("." + suffix)
+    if suffix == "stage":
+        # The promoted result still owns the original bytes via the other link.
+        stage.unlink()
+    with path.open("xb") as stream:
+        stream.write(b"other writer")
+    state = Project.open(project.root).snapshot()
+    assert path.read_bytes() == b"other writer"
+    assert "cache" in caplog.text
+    (saved,) = state["results"]
+    assert checksum(project.root / saved["path"]) == saved["checksum"]
+    assert Project.open(project.root).snapshot() == state
+    assert path.read_bytes() == b"other writer"
+
+
+def test_rollback_keeps_unrelated_replacement_of_staged_copy(seeded, caplog):
+    project, _, key = seeded
+    cache = project.root / "cache"
+
+    def interrupt(point):
+        if point == "staged":
+            (path,) = cache.glob("*.stage")
+            path.rename(cache / "moved")
+            with path.open("xb") as stream:
+                stream.write(b"other writer")
+            raise RuntimeError("interrupted")
+
+    project.checkpoint = interrupt
+    with pytest.raises(RuntimeError, match="interrupted"):
+        _compute(project, key)
+    (retained,) = cache.glob("*.stage")
+    assert retained.read_bytes() == b"other writer"
+    assert "cache" in caplog.text
+    assert not Project.open(project.root).snapshot()["results"]

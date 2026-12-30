@@ -200,6 +200,7 @@ def read_detection_runs(root, source_id):
 
     from lineament_core.infrastructure.data.manifest import checksum
     from lineament_core.infrastructure.data.project import Project
+    from lineament_core.infrastructure.data.provenance import is_global_detection
     from lineament_core.infrastructure.gis.vector import read_candidate_lines
 
     family_ids = {
@@ -237,7 +238,19 @@ def read_detection_runs(root, source_id):
                 raise ValueError("Selected DEM exceeds the bounded ensemble profile")
             parameters = record["parameters"]
             scale_factor = parameters.get("scale", {}).get("factor", 1)
-            footprint = tuple(value * scale_factor for value in parameters["window"])
+            if is_global_detection(record):
+                # Full-DEM results use the native grid and have no window parameter.
+                grid = record["source"]
+                if any(
+                    grid[key] != source["metadata"][key]
+                    for key in ("width", "height", "transform")
+                ):
+                    raise ValueError("Full-DEM detection grid differs from source")
+                footprint = (0, 0, grid["width"], grid["height"])
+            else:
+                footprint = tuple(
+                    value * scale_factor for value in parameters["window"]
+                )
             if coverage is None:
                 coverage = footprint
                 band = record["band"]

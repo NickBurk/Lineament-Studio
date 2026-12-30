@@ -481,6 +481,19 @@ def test_cataloged_global_result_requires_explicit_upgrade_and_reopens(
     assert result["job_id"] == str(job.id)
     assert result["provenance"]["algorithm_version"] == "1.5.0"
     assert result["provenance"]["output"]["feature_count"] >= 2
+    from lineament_core.science.ensemble import export_project_ensemble
+
+    comparison = tmp_path / "global.geojson"
+    export_project_ensemble(root, options["source_id"], comparison, distance_m=2)
+    collection = json.loads(comparison.read_bytes())
+    summary = collection["lineament_ensemble"]
+    assert summary["coverage_source_pixels"] == [0, 0, 64, 96]
+    assert summary["band"] == 1 and summary["mode"] == "single"
+    assert summary["runs"][0]["scale"] == "1"
+    assert summary["runs"][0]["checksum"] == result["checksum"]
+    assert (
+        len(collection["features"]) == result["provenance"]["output"]["feature_count"]
+    )
     if not prepared_interruption:
         record = result["provenance"]
         mutations = (
@@ -501,3 +514,21 @@ def test_cataloged_global_result_requires_explicit_upgrade_and_reopens(
                     source_id=options["source_id"],
                     output_checksum=result["checksum"],
                 )
+
+    current = replace(job, id=uuid4())
+    assert run_job(root, current) == ExitCode.COMPLETED
+    combined = tmp_path / "combined.geojson"
+    export_project_ensemble(root, options["source_id"], combined, distance_m=2)
+    summary = json.loads(combined.read_bytes())["lineament_ensemble"]
+    assert summary["mode"] == "ensemble"
+    assert summary["coverage_source_pixels"] == [0, 0, 64, 96]
+    assert {row["algorithm_version"] for row in summary["runs"]} == {"1.4.0", "1.5.0"}
+
+    partial = replace(
+        job, id=uuid4(), parameters={**job.parameters, "window": [0, 0, 64, 40]}
+    )
+    assert run_job(root, partial) == ExitCode.COMPLETED
+    mismatch = tmp_path / "mismatch.geojson"
+    with pytest.raises(ValueError, match="identical DEM coverage"):
+        export_project_ensemble(root, options["source_id"], mismatch, distance_m=2)
+    assert not mismatch.exists()

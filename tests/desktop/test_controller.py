@@ -804,6 +804,38 @@ def test_guarded_detection_requires_explicit_upgrade_and_reopens(
             saved["id"]: saved,
             global_result["id"]: global_result,
         }
+        reopened.algorithm.setCurrentIndex(reopened.algorithm.findData("canny_global"))
+        reopened.global_min_votes.setValue(100_000)
+        second.run_selected()
+        _until(lambda: not reopened._busy)
+        assert len(second.snapshot["results"]) == 3
+        labels = set()
+        for i, record in enumerate(second.snapshot["results"], start=1):
+            if record["id"] == saved["id"]:
+                continue
+            item = reopened.layers.topLevelItem(i)
+            labels.add(item.text(0))
+            assert record["id"][:8] in item.text(0)
+            assert record["id"] in item.toolTip(0)
+            reopened.layers.setCurrentItem(item)
+            assert second._selected_vector() == record["id"]
+            properties = {
+                reopened.properties.item(row, 0).text(): reopened.properties.item(
+                    row, 1
+                ).text()
+                for row in range(reopened.properties.rowCount())
+            }
+            assert record["id"] in properties.values()
+            count = record["provenance"]["output"]["feature_count"]
+            assert properties[reopened.text["candidate_count"]] == str(count)
+            if record["id"] == global_result["id"]:
+                assert properties[reopened.text["global_min_votes"]] == "21"
+                assert count > 0
+            else:
+                assert properties[reopened.text["global_min_votes"]] == "100000"
+                assert count == 0
+                assert reopened.text["no_candidates"] in item.text(0)
+        assert len(labels) == 2
     finally:
         _close(reopened, second)
     assert app is QApplication.instance()
@@ -844,4 +876,91 @@ def test_survey_foot_slope_preserves_vertical_conversion(tmp_path):
             expected = np.degrees(np.arctan((1200 / 3937) / 2))
             assert dataset.read(1)[4, 4] == pytest.approx(expected, abs=1e-5)
     finally:
+        _close(window, controller)
+
+
+def test_worker_stream_limits_and_clean_retry(tmp_path, caplog):
+    """Stop a stalled record without waiting for EOF, then handle a noisy real job."""
+    import logging
+
+    from lineament_core.wire import MAX_FRAME_BYTES
+
+    root = tmp_path / "project"
+    source = tmp_path / "dem.tif"
+    with rasterio.open(
+        source,
+        "w",
+        driver="GTiff",
+        width=16,
+        height=16,
+        count=1,
+        crs="EPSG:32633",
+        transform=Affine(2, 0, 500000, 0, -2, 5500000),
+        dtype="float32",
+    ) as dataset:
+        dataset.write(np.arange(256, dtype="float32").reshape(16, 16), 1)
+        dataset.set_band_unit(1, "m")
+    project = Project.create(root)
+    try:
+        project.add_dem(source, "reference")
+    finally:
+        project.close()
+    stalled = f"""
+import sys
+sys.stdin.buffer.readline()
+sys.stdout.buffer.write(b'x' * {MAX_FRAME_BYTES})
+sys.stdout.buffer.flush()
+sys.stdin.buffer.read()
+"""
+    window = ProjectWindow("en")
+    controller = ProjectController(
+        window, worker_command=(sys.executable, "-c", stalled)
+    )
+    try:
+        controller.open_project(root)
+        _until(lambda: not window._busy)
+        controller.run_selected()
+        _until(lambda: not window._busy, timeout=8)
+        assert controller._process is None
+        assert "transport_failure" in window.job_error.toolTip()
+        assert not controller.snapshot["results"]
+
+        caplog.clear()
+        noisy = """
+import sys, time
+from pathlib import Path
+sys.stderr.buffer.write(b'private-data' * 32768)
+sys.stderr.buffer.flush()
+while not Path(sys.argv[1]).exists():
+    time.sleep(0.01)
+from lineament_core.worker import serve
+from lineament_core.wire import MAX_FRAME_BYTES
+class PaddedOutput:
+    def write(self, frame):
+        # A legal full-size frame may receive its final LF separately.
+        sys.stdout.buffer.write(frame[:-1].ljust(MAX_FRAME_BYTES - 1))
+        sys.stdout.buffer.flush()
+        sys.stdout.buffer.write(bytes([10]))
+    def flush(self):
+        sys.stdout.buffer.flush()
+raise SystemExit(serve(Path(sys.argv[2]), sys.stdin.buffer.raw, PaddedOutput()))
+"""
+        marker = tmp_path / "allow-worker"
+        controller._worker_command = (sys.executable, "-c", noisy, str(marker))
+        controller.run_selected()
+        _until(lambda: controller._stderr_size >= len(b"private-data") * 32768)
+        assert window._busy
+        marker.touch()
+        _until(lambda: not window._busy)
+        assert len(controller.snapshot["results"]) == 1
+        assert controller._process is None
+        assert window.job_error.isHidden()
+        assert "private-data" not in caplog.text
+        assert not any(r.levelno >= logging.ERROR for r in caplog.records)
+        assert "stderr bytes:" in caplog.text
+    finally:
+        if controller._process is not None:
+            process = controller._process
+            process.kill()
+            process.waitForFinished(5000)
         _close(window, controller)
