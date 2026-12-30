@@ -62,9 +62,25 @@ def check_agent(name, header):
     )
 
 
+def check_baseline(manifest, status, start):
+    """Keep the current snapshot separate from links in historical notes."""
+    baseline = manifest["baseline"]
+    require(re.fullmatch(r"[a-f0-9]{40}", baseline), "integration SHA")
+    runs = "https://github.com/NickBurk/Lineament-Studio/actions/runs/"
+    for page in (status, start):
+        require(baseline in page, "stale integration SHA")
+        require(f"({runs}{manifest['core_ci']})" in page, "stale Core CI")
+    require(f"({runs}{manifest['junit']})" in status, "stale JUnit")
+
+
 def check(root=ROOT):
     data = root / "docs/handover"
     manifest = json.loads((data / "HANDOVER_MANIFEST.json").read_bytes())
+    check_baseline(
+        manifest,
+        (data / "CURRENT_STATUS.md").read_text(encoding="utf-8").split("\n\n")[1],
+        (data / "START_HERE.md").read_text(encoding="utf-8").split("\n\n")[2],
+    )
     check_ui(manifest["ui_review"], (data / "UI_STATUS.md").read_text(encoding="utf-8"))
     for name in manifest["documents"]:
         require((data / name).is_file(), name)

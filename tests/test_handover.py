@@ -85,3 +85,25 @@ def test_reviewer_permissions_are_independent():
         for unsafe in ("", rule.replace("deny", "allow"), rule.replace("*", "*.md")):
             with pytest.raises(ValueError):
                 check_agent("ls-qa", header.replace(rule, unsafe))
+
+
+def test_handover_rejects_stale_integration_evidence():
+    import pytest
+
+    from scripts.check_handover import check_baseline
+
+    sha = "a" * 40
+    manifest = {"baseline": sha, "core_ci": 123, "junit": 456}
+    url = "https://github.com/NickBurk/Lineament-Studio/actions/runs/"
+    status = f"{sha} [CI]({url}123) [JUnit]({url}456)"
+    start = f"{sha} [CI]({url}123)"
+    check_baseline(manifest, status, start)
+    for stale, entry in [
+        (status.replace(sha, "b" * 40), start),
+        (status.replace("456", "4567"), start),
+        (status.replace("123", "124"), start),
+        (status, start.replace(sha, "c" * 40)),
+        (status, start.replace("123", "1230")),
+    ]:
+        with pytest.raises(ValueError):
+            check_baseline(manifest, stale, entry)
