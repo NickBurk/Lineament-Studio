@@ -2,7 +2,16 @@
 
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QApplication, QDockWidget, QLabel, QScrollArea, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QDockWidget,
+    QFormLayout,
+    QLabel,
+    QPlainTextEdit,
+    QScrollArea,
+    QStackedLayout,
+    QWidget,
+)
 
 
 class FieldAssistant(QDockWidget):
@@ -26,7 +35,20 @@ class FieldAssistant(QDockWidget):
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.body)
         scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setWidget(scroll)
+        # Keep the field view separate from the keyboard-scrollable index.
+        # Reading the index must never send focus to an editor or parse HTML.
+        self.guide = QPlainTextEdit()
+        self.guide.setReadOnly(True)
+        self.guide.setTabChangesFocus(True)
+        self.guide.setAccessibleName(
+            "Доступные параметры" if ru else "Available parameters"
+        )
+        content = QWidget()
+        self.pages = QStackedLayout(content)
+        self.pages.addWidget(scroll)
+        self.pages.addWidget(self.guide)
+        self.setWidget(content)
+        self.field_scroll = scroll
         window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self)
         self.hide()
         self.command = toggle = QAction(self.windowTitle(), window)
@@ -39,7 +61,6 @@ class FieldAssistant(QDockWidget):
         window.addAction(toggle)
         self.visibilityChanged.connect(self.refresh)
         QApplication.instance().focusChanged.connect(self._focus_changed)
-        window.algorithm.currentIndexChanged.connect(self.refresh)
 
     @Slot()
     def _toggle_help(self):
@@ -80,4 +101,22 @@ class FieldAssistant(QDockWidget):
             control = control.parentWidget()
         if self.body.text() != text:
             self.body.setText(text)
-            self.widget().verticalScrollBar().setValue(0)
+            self.field_scroll.verticalScrollBar().setValue(0)
+        browsing = text == self.intro
+        self.pages.setCurrentWidget(self.guide if browsing else self.field_scroll)
+        if browsing:
+            self._show_guide()
+
+    def _show_guide(self):
+        # The form owns the current method, units, defaults and enablement.
+        # Some rows are live examples, not input fields.
+        form = self.form.layout()
+        cards = [self.intro, self.guide.accessibleName()]
+        for row in range(form.rowCount()):
+            item = form.itemAt(row, QFormLayout.ItemRole.FieldRole)
+            field = item.widget() if item is not None else None
+            if field is not None and field.isEnabled() and field.whatsThis():
+                cards.append(field.accessibleName() + "\n" + field.whatsThis())
+        content = "\n\n".join(cards)
+        if self.guide.toPlainText() != content:
+            self.guide.setPlainText(content)
