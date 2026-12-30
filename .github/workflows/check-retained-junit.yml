@@ -20,7 +20,7 @@ jobs:
           import hashlib, io, os, subprocess, zipfile
           import xml.etree.ElementTree as ET
           suites = {"core", "desktop", "science", "data", "gis", "integration"}
-          artifacts = [[18206306794, "75ad1e6f6f30badc26d946313245527c231ead6246f31a34b042ed17b08c10a0", "core-junit-windows-latest"], [18204763875, "f23b5d78f5cdce47dc7f20c736764143f4a84e1e89a389a7f46f3f40be4200ff", "core-junit-ubuntu-latest"], [18204949119, "5c6f40dfb16f109a7e4927d2e6889d17b8fb34983920aae2899bd324bbc8c2ba", "core-junit-windows-latest"], [18204549316, "773e4d2173dcc738a229d3fdb2fe28b11c68465d5d0f608fe09c45a6f02fd9a9", "core-junit-ubuntu-latest"]]
+          artifacts = [[18206706656, "5918e949824481c8fcc1b9f5de335935ca5ec656b46af26808c0edfaf0c6f206", "core-junit-ubuntu-latest"], [18206532634, "53790dd94c05ded8c3b8e5e37ab38337023e04f1757df8dc14b66a15bc167200", "core-junit-windows-latest"], [18205479641, "4f80105c5ad246b3e5b75b911792a4d9bd54f2d95ab05c843deacee0d65c813d", "core-junit-ubuntu-latest"], [18205428349, "664bc07388f5efb2f46f8726de9eb4f3e50a76ab5c5a38ea22606c63c852f139", "core-junit-windows-latest"], [18206142029, "f8f184c5d52b09fcf0bd85f5c84c4614f43a424d33cd45fe4cf9ebcf1fe4c012", "core-junit-ubuntu-latest"], [18205333701, "0245a18360bf7aebd2b9a69b8582aa01af5ba0efb47bfe640e3efa6b00f640e9", "core-junit-windows-latest"]]
           for ident, digest, name in artifacts:
               path = f"/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{ident}/zip"
               data = subprocess.check_output(["gh", "api", path])
@@ -30,7 +30,7 @@ jobs:
               counts = {}
               identities = set()
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                  if ident in [18206306794, 18204763875, 18204949119, 18204549316]:
+                  if ident in [18206706656, 18206532634, 18205479641, 18205428349, 18206142029, 18205333701]:
                       import json
                       outcomes = json.loads(archive.read("catalog-predecessor.json"))
                       phases = {"migration_intent", "migration_catalog_committed", "migration_manifest_replaced", "committed"}
