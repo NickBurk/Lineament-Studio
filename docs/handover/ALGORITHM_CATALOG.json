@@ -1,5 +1,5 @@
 {
-  "baseline": "5db6882aa5247dcc7abac6868c6dc889b0366f9b",
+  "baseline": "61a6daa3bdc37570befd80b1b3500e593742c288",
   "algorithms": [
     {
       "inventory_id": "hillshade",
@@ -174,7 +174,67 @@
         ]
       },
       "validation": "Engineering fixtures only",
-      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31"
+      "next": "Проверить независимый регион, контрольный эталон, ошибки и расход памяти по OQ-31",
+      "windows_benchmark": {
+        "application": "57a340848ebbebdde7f407b383a1a4e01ca421fe",
+        "qa": "e23a5a069a43c543f6109112be7c1c56ced91fbf",
+        "run": 52770028451,
+        "scope": "Frozen worker, synthetic plane. See V1_RELEASE_COMPLETION.md#slope-119 for sampling limits.",
+        "runs": [
+          {
+            "size": 1000,
+            "output_bytes": 10347,
+            "valid": 995995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "sha256:7f4356f9452a4ee551af990e364a7366e508c48223e26684e4748a4219b713a1",
+            "output": "sha256:2afbed49b823fb7a5bdce68fab2b3a53f63143e9847ed5b24dc04ef96be11732",
+            "seconds": 1.156,
+            "sampled_peak_working_set_bytes": 149303296,
+            "sampled_cpu_seconds": 0.9375,
+            "sampled_project_bytes": 69783,
+            "progress_frames": 0
+          },
+          {
+            "size": 5000,
+            "output_bytes": 170207,
+            "valid": 24979995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "sha256:0b290fb2ff147048241890409869e4c84db3ec294187da7610b6780a34cf94d4",
+            "output": "sha256:65335741cb436022241b7878dd769fed9a12183b7f33cb394bbf266701529dd9",
+            "seconds": 10.141,
+            "sampled_peak_working_set_bytes": 274243584,
+            "sampled_cpu_seconds": 9.75,
+            "sampled_project_bytes": 229651,
+            "progress_frames": 24
+          },
+          {
+            "size": 10000,
+            "output_bytes": 568171,
+            "valid": 99959995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "sha256:a3fdf1cfe100816fdb80d538861b5cab9fb855d30d3f69dcc2d656d29e15202d",
+            "output": "sha256:dc8ecbb386408ee02bcb75b395c0af8ad4429ab241099b293704e4a80db45ae8",
+            "seconds": 35.219,
+            "sampled_peak_working_set_bytes": 291287040,
+            "sampled_cpu_seconds": 34.71875,
+            "sampled_project_bytes": 627617,
+            "progress_frames": 99
+          },
+          {
+            "size": 20000,
+            "output_bytes": 2138883,
+            "valid": 399919995,
+            "max_error_deg": 3.788720341901808e-07,
+            "source": "sha256:00b4eb923c2dc9c996b11148098768c4766da188d959e8d96d5f5c1933b0b9bf",
+            "output": "sha256:5d00b5ce51d50924e8465749722d917eb11eedcb038d8a1900799920d6de72dd",
+            "seconds": 185.812,
+            "sampled_peak_working_set_bytes": 289148928,
+            "sampled_cpu_seconds": 156.640625,
+            "sampled_project_bytes": 2227007,
+            "progress_frames": 399
+          }
+        ]
+      }
     },
     {
       "inventory_id": "curvature",

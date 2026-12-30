@@ -1,13 +1,13 @@
 # Передача Lineament Studio · подготовлена к пробному запуску
 
-**Статус PARTIAL. Фактическая передача управления не состоялась.** Ветка feature/opencode-migration-handover от integration/phase-2-3-baseline. Проверенный продукт 5db6882aa5247dcc7abac6868c6dc889b0366f9b, Core CI 52631977002 и проверка JUnit 52665707874. SHA пакета и SHA кандидата PR сверять отдельно. Для текущей копии выполнить git rev-parse HEAD, для архива см. HANDOVER_SHA.txt.
+**Статус PARTIAL. Фактическая передача управления не состоялась.** Ветка feature/opencode-migration-handover от integration/phase-2-3-baseline. Проверенный продукт 61a6daa3bdc37570befd80b1b3500e593742c288, Core CI 52768666961 и проверка JUnit 52770529150. SHA пакета и SHA кандидата PR сверять отдельно. Для текущей копии выполнить git rev-parse HEAD, для архива см. HANDOVER_SHA.txt.
 
 **Начните с [START_HERE](docs/handover/START_HERE.md) и [Windows-инструкции](docs/handover/ENVIRONMENT_SETUP.md).** Не требуется история диалогов. [Обзор](docs/handover/PROJECT_OVERVIEW.md), [карта проекта](docs/handover/REPOSITORY_MAP.md), [машинный индекс](docs/handover/HANDOVER_MANIFEST.json).
 
 | Тема | Где продолжить |
 |---|---|
 | Открытые PR, Core, Desktop, установка | [Состояние](docs/handover/CURRENT_STATUS.md) и [первая задача](docs/handover/NEXT_ACTIONS.md) |
-| 62 FR и 16 NFR | [Матрица](docs/handover/REQUIREMENTS_STATUS.md), 55 ограниченных профилей, 22 в работе, один не начат. [Порядок завершения](docs/handover/DEVELOPMENT_ROADMAP.md) |
+| 62 FR и 16 NFR | [Матрица](docs/handover/REQUIREMENTS_STATUS.md), 59 ограниченных профилей, 18 в работе, один не начат. [Порядок завершения](docs/handover/DEVELOPMENT_ROADMAP.md) |
 | Ошибки и ограничения | [Дефекты](docs/handover/KNOWN_ISSUES.md), [долг](docs/handover/TECHNICAL_DEBT.md) |
 | Архитектурные решения и вопросы | [Карта](docs/handover/ARCHITECTURE_MAP.md), [ADR, CCR, OQ и решения Owner](docs/handover/OWNER_DECISIONS.md) |
 | Научная и UI-передача | [Методы](docs/handover/ALGORITHM_STATUS.md), [дизайн](docs/handover/UI_STATUS.md) |

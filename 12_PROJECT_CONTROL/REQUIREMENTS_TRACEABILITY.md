@@ -4,14 +4,14 @@
 Implementation/test evidence заполняются только по фактическим результатам.
 Статус реализации определяется словарём ниже; проектный приёмочный тест в нормативном каталоге не является evidence.
 
-Срез передачи на `5db6882aa5247dcc7abac6868c6dc889b0366f9b` (#117), развитие таблицы #79. [62 FR и 16 NFR по слоям](../docs/handover/REQUIREMENTS_STATUS.md). Статусы нижеследующих исторических разделов относятся к указанным этапам. Полная приёмка V1.0 остаётся открытой.
+Срез передачи на `61a6daa3bdc37570befd80b1b3500e593742c288` (#120), развитие таблицы #79. [62 FR и 16 NFR по слоям](../docs/handover/REQUIREMENTS_STATUS.md). Статусы нижеследующих исторических разделов относятся к указанным этапам. Полная приёмка V1.0 остаётся открытой.
 
 | Requirement ID | Спецификация | Модуль | Приоритет | Приёмочный тест | Текущий статус |
 |---|---|---|---:|---|---|
 | PROJ-001 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | PROJ-002 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | PROJ-003 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | IN_PROGRESS: Desktop Locate/Relink for Reference, bound confirmation, preserved history and same-path map refit (#91), multi-DEM selection and revision isolation in tests/desktop/test_relink.py (UI-004, ENS-001, BAT-001). Two same-name missing sources: numbered tree/selector, original and replacement paths, cancellation, restore in reverse order, historical GeoJSON byte comparison. Windows gate pending | `IN_PROGRESS` |
+| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | Desktop Locate/Relink for Reference, bound confirmation, preserved history and same-path map refit (#91), multi-DEM selection and revision isolation in tests/desktop/test_relink.py (UI-004, ENS-001, BAT-001). Two same-name missing sources: numbered tree/selector, original and replacement paths, cancellation, restore in reverse order, historical GeoJSON byte comparison. #119 coverage retained on #120 Ubuntu + Windows offscreen, AC-PROJ-002, runs 52768666961 and 52770529150. Native dialogs pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | PROJ-008 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | PROJ-005 | DATA_MODEL | catalog.jobs/events | P1 | журнал эксперимента и событий, сохранение связей | `IN_PROGRESS` |
 | PROJ-006 | METADATA_SCHEMA | project manifest | P0 | Project manifest schema | `VERIFIED_IN_SUPPORTED_PROFILE` |
@@ -25,7 +25,7 @@ Implementation/test evidence заполняются только по факти
 | DATA-006 | INPUT_OUTPUT_FORMATS | data.adapters | P0 | CRS regression with source unchanged | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | DATA-005 | OSM_INTEGRATION | integrations.osm | P1 | local/online provenance | `IN_PROGRESS` |
 | OSM-001 | OSM_INTEGRATION | integrations.osm | P1 | partial: local GeoJSON, GeoPackage, bounded PBF and explicit Overpass ways candidate with Qt overlay and attribution; live service/runtime evidence, richer queries and catalog pending | `IN_PROGRESS` |
-| DATA-007 | PERFORMANCE_REQUIREMENTS | data.windowed | P0 | large-raster benchmark | `IN_PROGRESS` |
+| DATA-007 | PERFORMANCE_REQUIREMENTS | data.windowed | P0 | Slope 1.0.0, 1024 px windows on 1k/5k/10k/20k masked analytic DEM, Worker from 57a3408. [Windows 52770028451](https://github.com/NickBurk/Lineament-Studio-Dependencies/actions/runs/52770028451) and [metrics](../V1_RELEASE_COMPLETION.md#slope-119). Owner hardware and mosaic pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | PRE-001 | DEM_PROCESSING | preprocessing | P0 | analytic surface fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | PRE-002 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | PRE-003 | DEM_PROCESSING | preprocessing | P1 | analytic surface fixtures | `VERIFIED_IN_SUPPORTED_PROFILE` |
@@ -38,7 +38,7 @@ Implementation/test evidence заполняются только по факти
 | POST-001 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | POST-002 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | POST-003 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; Desktop reference timings (50265236812) and last matching session run. Single and matching-coverage comparisons now include full-DEM 1.5.0 results (tests/data/test_guarded_project.py). tests/desktop/test_bundle_smoke.py and scripts/smoke_windows_bundle.py cover Single followed by six inputs, refinement, two scales, full I/D/S/M and statistics. Regional acceptance pending | `IN_PROGRESS` |
+| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | Desktop/Worker runs bounded fixed 24-direction/scale plan; Desktop reference timings (50265236812) and last matching session run. Single and matching-coverage comparisons now include full-DEM 1.5.0 results (tests/data/test_guarded_project.py). tests/desktop/test_bundle_smoke.py and scripts/smoke_windows_bundle.py cover Single followed by six inputs, refinement, two scales, full I/D/S/M and statistics. Qualified Windows smoke 52669547328 on 57a3408 plus tests/desktop/test_standard_ensemble.py. Regional acceptance pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | ENS-002 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | MSC-001 | MULTISCALE_ANALYSIS | multiscale | P0 | resolution/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | LSM-001 | LSM_SPECIFICATION | support | P0 | partial: bounded I/D/S/M archive on a common projected grid, independent calibration and regional validation pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
@@ -75,7 +75,7 @@ Implementation/test evidence заполняются только по факти
 | NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-DATA-002 | PROJECT_STORAGE | storage/catalog | — | Write recovery, traversal rejection, LS-AUD-007 live control file checks (test_project.py). External substitution and full untrusted-project acceptance open | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-PERF-001 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency. [Linux synthetic Slope 1k–20k](../docs/handover/ALGORITHM_STATUS.md) only. Target Windows hardware pending | `IN_PROGRESS` |
-| NFR-PERF-002 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
+| NFR-PERF-002 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | Slope 1.0.0, 1024 px windows on 1k/5k/10k/20k masked analytic DEM, Worker from 57a3408. [Windows 52770028451](https://github.com/NickBurk/Lineament-Studio-Dependencies/actions/runs/52770028451) and [metrics](../V1_RELEASE_COMPLETION.md#slope-119). Owner hardware and mosaic pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-PERF-003 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
 | NFR-REPRO-001 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-REPRO-002 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability | `VERIFIED_IN_SUPPORTED_PROFILE` |
