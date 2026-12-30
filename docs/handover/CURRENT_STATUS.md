@@ -1,15 +1,15 @@
 # Состояние на начало передачи
 
-Последняя проверенная интеграция #101, 44a7091591f5b946f25abfa9e925e7f1284b476d. [CI](https://github.com/NickBurk/Lineament-Studio/actions/runs/52099761470) и [JUnit](https://github.com/NickBurk/Lineament-Studio/actions/runs/52100962165) по 988 исполнений (581 различный JUnit ID) на Ubuntu и Windows, 0 failures/errors/skips. Это не результат Windows-квалификации того же SHA.
+Последняя проверенная интеграция #117, 5db6882aa5247dcc7abac6868c6dc889b0366f9b. [CI](https://github.com/NickBurk/Lineament-Studio/actions/runs/52631977002) и [JUnit](https://github.com/NickBurk/Lineament-Studio/actions/runs/52665707874) по 1090 исполнений (645 различных JUnit ID) на Ubuntu и Windows, 0 failures/errors/skips. Отдельная [проверка Windows Beta и SHA-256](../../V1_RELEASE_COMPLETION.md) прошла на этом же коммите. Стабильная поставка не разрешена.
 
 | Направление | Уровень и ограничение |
 |---|---|
 | Исследовательский MVP | Есть сквозной инженерный профиль на контролируемых DEM. Нужна экспертная оценка реальных территорий |
 | Core | Версионные алгоритмы, Worker и Storage, исторические readers. Открыты threat model, восстановление на Windows, ресурсы |
 | Desktop | Реальные команды и карта, очередь, review, dataset и ML. Не приняты все ошибки, доступность, layouts и история |
-| UI/UX | #100 REVIEW 0.11.1, исходный ZIP DRAFT, частичный базис A–F, [#108](UI_STATUS.md) |
+| UI/UX | #100 REVIEW 0.11.1, исходный ZIP DRAFT, частичный базис A–F, [UI-INT-01–07](UI_STATUS.md) |
 | Наука | Аналитические тесты и синтетические данные. Нет полной региональной валидации |
-| Доставка | Тестировались Windows development packages. Нет финального RC на текущей интеграции |
+| Доставка | Внутренняя Beta с новым Desktop доступна владельцу. Нет финального RC на текущей интеграции |
 | Документация | Есть нормативный комплект, RU guide, этот срез. Подтвердить по конечной сборке |
 | V1.0 | BLOCKED по безопасности, лицензиям, полному P0/P1, внешним проверкам и независимой приёмке |
 
@@ -20,10 +20,10 @@
 - [#101 · оригинальные пакеты после скачивания](https://github.com/NickBurk/Lineament-Studio/actions/runs/51701513183). Тестовый merge 443d5a0705a6714ed6f6836305060e6b7bc2bd57, build 51651546942. На Windows runner сопоставлены 1416 файлов, проверены кириллица, Portable Worker, установленный Desktop и Worker, удаление приложения, 47 неизменённых файлов и 8 результатов после открытия. Внутренние SHA-256 после распаковки контейнеров Actions:
   - Portable ZIP 5d084d45a4ab6ab356b2899e6903ef6291f442e18e55e5965f44473ff5908518
   - Installer EXE 72cb633c010b1d5ea10fd92cbf4dc1dfab7fde538a869ab1db4751d8b8a174db
-- [Проверены JUnit и контрольные суммы](https://github.com/NickBurk/Lineament-Studio/actions/runs/51700517535). #102 на 2a7cac0 по 990 тестов, #103 на 5e7e171 по 994, [#104](https://github.com/NickBurk/Lineament-Studio/pull/104) на 321054c8b9a54c6d77893179692943a6479f8ddd по 998. Каждое событие отдельно, обе ОС, 0 failures/errors/skips. #103 и #104 также прошли development build (51653395742, 51654831738), по 93 проверки перед упаковкой, без Installer/Portable. #104 предотвращает потерю существующего staging при сбое создания и ложный отказ после commit при блокировке удаления. Для совместного дерева #103 и #104 прошли 18 целевых проверок Linux. После слияния нужны exact-SHA gates.
+- [Проверены JUnit и контрольные суммы](https://github.com/NickBurk/Lineament-Studio/actions/runs/51700517535). #102 на 2a7cac0 по 990 тестов, #103 на 5e7e171 по 994, [#104](https://github.com/NickBurk/Lineament-Studio/pull/104) на 321054c8b9a54c6d77893179692943a6479f8ddd по 998. Каждое событие отдельно, обе ОС, 0 failures/errors/skips. #103 и #104 также прошли development build (51653395742, 51654831738), по 93 проверки перед упаковкой, без Installer/Portable. #104 предотвращает потерю существующего staging при сбое создания и ложный отказ после commit при блокировке удаления. Для совместного дерева #103 и #104 прошли 18 целевых проверок Linux. Исторические кандидаты. В #117 уже входят #103–107 и защита #115–116, результаты интеграции указаны в начале.
 - [Прогон Desktop и Worker](https://github.com/NickBurk/Lineament-Studio/pull/15#issuecomment-8052056489) по NFR-PERF-003 на #99, Linux offscreen, аналитические DEM 5k, 10k, 20k. На 20k Slope 130,053 с, отмена 0,391 с после сигнала. Нужна проверка на целевой машине.
 
 
 - #101 [merge и проверка](https://github.com/NickBurk/Lineament-Studio/pull/101#issuecomment-8119115179) приняты. Рабочая очередь на момент обновления приведена в [NEXT_ACTIONS](NEXT_ACTIONS.md). Проверять статус через GitHub перед началом.
-- #102 предыдущий HEAD a71b661c1ab1902bfa7eb3d18991bb04225da25d, Windows QA 51969801643. Повторить проверку архива при смене хешей. Фактическое переключение на OpenCode ожидает Owner.
+- #102 предыдущий HEAD 5fbcde6dce2078cf1f3134109a33c15f1f8da7b5, Windows QA 52101509744. Повторить проверку архива при смене хешей. Фактическое переключение на OpenCode ожидает Owner.
 - LS-AUD-008 заблокирован на публикации тестовой закрытой wheel из-за квоты GitHub Actions, run 51868258635 attempt 2. Совместимость не доказана. Прежние закреплённые зависимости сохраняются, без изменения квоты не повторять.

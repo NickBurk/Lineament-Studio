@@ -1,6 +1,6 @@
 # Передача Lineament Studio · подготовлена к пробному запуску
 
-**Статус PARTIAL. Фактическая передача управления не состоялась.** Ветка feature/opencode-migration-handover от integration/phase-2-3-baseline. Проверенный продукт 44a7091591f5b946f25abfa9e925e7f1284b476d, Core CI 52099761470 и проверка JUnit 52100962165. SHA пакета и SHA кандидата PR сверять отдельно. Для текущей копии выполнить git rev-parse HEAD, для архива см. HANDOVER_SHA.txt.
+**Статус PARTIAL. Фактическая передача управления не состоялась.** Ветка feature/opencode-migration-handover от integration/phase-2-3-baseline. Проверенный продукт 5db6882aa5247dcc7abac6868c6dc889b0366f9b, Core CI 52631977002 и проверка JUnit 52665707874. SHA пакета и SHA кандидата PR сверять отдельно. Для текущей копии выполнить git rev-parse HEAD, для архива см. HANDOVER_SHA.txt.
 
 **Начните с [START_HERE](docs/handover/START_HERE.md) и [Windows-инструкции](docs/handover/ENVIRONMENT_SETUP.md).** Не требуется история диалогов. [Обзор](docs/handover/PROJECT_OVERVIEW.md), [карта проекта](docs/handover/REPOSITORY_MAP.md), [машинный индекс](docs/handover/HANDOVER_MANIFEST.json).
 
