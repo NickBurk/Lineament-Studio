@@ -20,7 +20,7 @@ from lineament_desktop.controller import ProjectController
 from lineament_desktop.workspace import ProjectWindow
 
 
-def _dem(path, offset=0):
+def _dem(path, offset=0, *, crs="EPSG:32633"):
     with rasterio.open(
         path,
         "w",
@@ -29,7 +29,7 @@ def _dem(path, offset=0):
         height=16,
         count=1,
         dtype="float32",
-        crs="EPSG:32633",
+        crs=crs,
         transform=Affine(2, 0, 500000, 0, -2, 5500000),
     ) as dataset:
         pixels = np.tile(np.arange(16, dtype="float32"), (16, 1))
@@ -459,6 +459,35 @@ def test_project_status_recovers_after_import_error_and_source_loss(tmp_path, la
         _wait(window)
         assert status() == window.text["completed"]
         assert window.actions["run"].isEnabled()
+    finally:
+        _wait(window)
+        controller.shutdown()
+        window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
+        assert app
+
+
+def test_unknown_grid_error_survives_import_and_reopen(tmp_path):
+    app = QApplication.instance() or QApplication([])
+    dem = tmp_path / "unknown.tif"
+    _dem(dem, crs=None)
+    window = ProjectWindow("en")
+    controller = ProjectController(window)
+    try:
+        root = tmp_path / "project"
+        controller.new_project(root)
+        _wait(window)
+        controller.import_dem(dem, "copy")
+        _wait(window)
+        expected = "Error — Map preview requires a known CRS"
+        assert window.statusBar().currentMessage() == expected
+        controller.open_project(root)
+        _wait(window)
+        assert window.statusBar().currentMessage() == expected
+        assert window.layers.topLevelItemCount() == 1
+        assert window.actions["open"].isEnabled()
+        assert controller.map._grid is None
     finally:
         _wait(window)
         controller.shutdown()

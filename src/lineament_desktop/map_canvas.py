@@ -191,7 +191,8 @@ class MapCanvas(QGraphicsView):
         self.horizontalScrollBar().valueChanged.connect(self.refresh)
         self.verticalScrollBar().valueChanged.connect(self.refresh)
 
-    def set_layers(self, layers: tuple[RasterLayer, ...], grid_metadata=None):
+    def set_layers(self, layers: tuple[RasterLayer, ...], grid_metadata=None) -> bool:
+        """Return whether the grid was accepted. Preview pixels arrive later."""
         previous_grid = self._grid
         previous = self._layers[0].path if self._layers else None
         self._generation += 1
@@ -203,7 +204,7 @@ class MapCanvas(QGraphicsView):
             self._grid = None
             self.scene().clear()
             self._items.clear()
-            return
+            return True
         try:
             self._grid = (
                 _grid_from_metadata(grid_metadata)
@@ -216,7 +217,7 @@ class MapCanvas(QGraphicsView):
             self.scene().clear()
             self._items.clear()
             self.preview_error.emit(str(exc))
-            return
+            return False
         if layers[0].path != previous or self._grid != previous_grid:
             self.scene().setSceneRect(0, 0, self._grid[2], self._grid[3])
             self.fitInView(self.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
@@ -250,6 +251,7 @@ class MapCanvas(QGraphicsView):
         self._highlight.setZValue(len(self._items))
         self.scene().addItem(self._highlight)
         self.refresh()
+        return True
 
     def select_review_layer(self, index: int | None):
         if self._review_layer != index:
