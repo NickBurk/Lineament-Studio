@@ -99,7 +99,14 @@ includes the exact OpenSSL 3.5.10 Apache-2.0 license in its indexed notices.
 
 The original Beta.2 application and its private archive remain pinned to their historical inputs.
 For the refreshed profile, `wheel_run_id` identifies the Windows verification of the pair.
-Rasterio was built in run 50184394840. The successful Pyogrio job in run 50040087559
+The internal Desktop test at `57a3408` retains its original Rasterio wheel
+(run 50184394840) with libpng 1.6.46. Only use trusted copies for those tests.
+The replacement Rasterio was built in private run 52666726703 with libpng 1.6.59.
+The joint check loaded that DLL in Windows and compared its SHA-256 with the
+frozen copy. The qualified build checks this same digest in its Onedir tree.
+That compatibility test is separate from application qualification and does
+not clear LS-AUD-008, other libraries, or distribution rights.
+The successful Pyogrio job in run 50040087559
 supplied the second wheel. Its separate Rasterio job failed and supplied no binary.
 The private archive contains both source references, build notices, hashes and native inventories.
 The revised Rasterio build excludes netCDF from GDAL's default features. Both builds
@@ -115,7 +122,7 @@ reviewed application commit. The caller grants read access to contents and
 Actions only. No personal token or inherited secrets are required. The checkout
 of the application and the separate private input checkout both disable
 credential persistence. The private path uses the candidate wheel bytes pinned
-to commit `aee1c345263a53c9401edde43f03825cef1014ec`, checks the exact two filenames
+to commit `5b6bdcb2b94a160561b919ed29da0655de7d685f`, checks the exact two filenames
 and SHA-256 values against the application manifest, and fails before install on
 a mismatch. It never falls back to a newly built wheel. Output names, BUILD.json
 and installer evidence identify the application commit. The run belongs to

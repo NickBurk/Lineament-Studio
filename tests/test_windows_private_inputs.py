@@ -17,8 +17,8 @@ def test_private_gis_inputs_have_no_expiring_public_fallback():
     assert f"'private-inputs/{folder}'" in workflow
     assert "actions/download-artifact@" not in workflow
     assert "github.event.repository.private" in workflow
-    assert "ref: aee1c345263a53c9401edde43f03825cef1014ec" in workflow
+    assert "ref: 5b6bdcb2b94a160561b919ed29da0655de7d685f" in workflow
     assert pin["wheels"] == {
-        "rasterio-1.4.4-cp311-cp311-win_amd64.whl": "a42834d3ac15c9e1a972a0aa7d3b587535668cdb6b82b65d7bf06c09db765bd6",
+        "rasterio-1.4.4-cp311-cp311-win_amd64.whl": "0ab02dc5fb19cbfe000cdb2cabc85a122921f8267f24237485492b6e0f18a79f",
         "pyogrio-0.13.0-cp311-abi3-win_amd64.whl": "0df57663b056f555f614edfa54a4abb190bd2199e1767748d6afbfbf06ee8d57",
     }

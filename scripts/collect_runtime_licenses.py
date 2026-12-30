@@ -85,9 +85,9 @@ def _notice_entries(item):
 
 # Generated evidence from the reviewed private CCR-009 archive.
 _GIS_ARCHIVES = {
-    "native-inventory.zip": "36a4fd4dccc7fc6a052a6ac4e63404834b13e13c84c30023c2d39a54f7a23a9d",
+    "native-inventory.zip": "463a3e16e5b77057bc7de9c1ba1cfe2dbf309289cab236d64c5656cd8e4fb16b",
     "pyogrio-evidence.zip": "ea03255426d77808c5211fa74a6a0e2947aad933ac403bfc6c13783c77a4ce94",
-    "rasterio-evidence.zip": "28c746e63454a097081583e2da233f9a0878136f9e937fdbac349461dda7db77",
+    "rasterio-evidence.zip": "febdeb648f7efbbebef104405279eb79b1a0c38933ed1bfa805178dbe80d51c7",
 }
 
 

@@ -87,15 +87,15 @@ jobs:
         if: inputs.application_sha != ''
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: aee1c345263a53c9401edde43f03825cef1014ec
+          ref: 5b6bdcb2b94a160561b919ed29da0655de7d685f
           persist-credentials: false
           path: private-inputs
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840/*.whl
-            /gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840/native-inventory.zip
-            /gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840/pyogrio-evidence.zip
-            /gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840/rasterio-evidence.zip
+            /gis-wheels/windows-x64/openssl-3.5.10/candidate-52666726703/*.whl
+            /gis-wheels/windows-x64/openssl-3.5.10/candidate-52666726703/native-inventory.zip
+            /gis-wheels/windows-x64/openssl-3.5.10/candidate-52666726703/pyogrio-evidence.zip
+            /gis-wheels/windows-x64/openssl-3.5.10/candidate-52666726703/rasterio-evidence.zip
       - name: Stage only the two manifest inputs
         if: inputs.application_sha != ''
         shell: pwsh
@@ -104,7 +104,7 @@ jobs:
           if ($pin.schema_version -ne 1 -or $pin.architecture -ne 'windows-x64' -or $pin.openssl_version -ne '3.5.10') {
             throw 'Unexpected qualified runtime.'
           }
-          $files = @(Get-ChildItem -LiteralPath 'private-inputs/gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840' -File -Filter '*.whl')
+          $files = @(Get-ChildItem -LiteralPath 'private-inputs/gis-wheels/windows-x64/openssl-3.5.10/candidate-52666726703' -File -Filter '*.whl')
           if ($files.Count -ne 2 -or @($pin.wheels.PSObject.Properties).Count -ne 2) { throw 'Unexpected GIS input set.' }
           New-Item -ItemType Directory -Path qualified-wheels | Out-Null
           foreach ($file in $files) {
@@ -174,7 +174,7 @@ jobs:
             $qualifiedNotice = @('--openssl-license', 'packaging/licenses/openssl/LICENSE.txt')
           }
           if ('${{ inputs.application_sha != '' }}' -eq 'true') {
-            $qualifiedNotice += @('--gis-evidence', 'private-inputs/gis-wheels/windows-x64/openssl-3.5.10/candidate-50184394840')
+            $qualifiedNotice += @('--gis-evidence', 'private-inputs/gis-wheels/windows-x64/openssl-3.5.10/candidate-52666726703')
           }
           ./.venv/Scripts/python.exe scripts/collect_runtime_licenses.py --notices dist/LineamentStudio/THIRD_PARTY_NOTICES @qualifiedNotice | Out-File -Encoding utf8 windows-dev-licenses.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

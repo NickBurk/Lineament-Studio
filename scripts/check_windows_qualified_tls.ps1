@@ -29,3 +29,12 @@ foreach ($folder in $expected) {
     }
 }
 if ($inventory.Count -ne 6) { throw 'Unexpected additional TLS libraries.' }
+
+# Check the Rasterio copy measured by the Windows compatibility run.
+# Pyogrio has a separate, independently pinned native runtime.
+$png = @(Get-ChildItem -LiteralPath (Join-Path $root '_internal/rasterio.libs') -File -Filter 'libpng16*.dll')
+if ($png.Count -ne 1) { throw 'Expected one Rasterio libpng DLL.' }
+$pngDigest = (Get-FileHash -LiteralPath $png[0].FullName -Algorithm SHA256).Hash
+if ($pngDigest -ne 'BB4E19D9593F7D1B1BEE3900FD974A1BD39C1981DF731B92F2111B29D8390208') {
+    throw 'Frozen Rasterio libpng differs from the verified 1.6.59 build.'
+}
