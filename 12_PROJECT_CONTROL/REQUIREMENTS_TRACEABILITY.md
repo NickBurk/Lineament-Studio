@@ -17,7 +17,7 @@ Implementation/test evidence заполняются только по факти
 | PROJ-006 | METADATA_SCHEMA | project manifest | P0 | Project manifest schema | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | PROJ-007 | METADATA_SCHEMA | project manifest | P1 | Explicit upgrade to Manifest 2.3 / SQLite 6, verified backup and recovery. Actual predecessor refuses incompatible states before writing (#78). | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | DATA-001 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| DATA-002 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
+| DATA-002 | DEM_PROCESSING | data.raster/preflight | P0 | Raster fixtures. AC-DATA-001 stored DEM inspection in Properties (grid, units, calibration, mask, original inspection resource estimates), RU/EN missing Reference reopen in tests/desktop/test_controller.py::test_preflight_shows_grid_and_calibration_from_stored_dem | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | DATA-008 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | DATA-009 | DEM_PROCESSING | data.raster/preflight | P0 | raster fixture matrix | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | DATA-003 | INPUT_OUTPUT_FORMATS | data.adapters | P1 | Georeferenced palette and RGB(A) GeoTIFF overlays. Persistent context catalog and clean Windows acceptance pending. | `VERIFIED_IN_SUPPORTED_PROFILE` |
