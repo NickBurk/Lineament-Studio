@@ -1473,6 +1473,9 @@ class ProjectWindow(QMainWindow):
                 action.text() if self._controller_ready else self.text["unavailable"]
             )
 
+        if hasattr(self, "assistant"):
+            self.assistant.refresh()
+
     def _show_layer(self, current, previous) -> None:
         self.properties.setRowCount(0)
         if current is None:
