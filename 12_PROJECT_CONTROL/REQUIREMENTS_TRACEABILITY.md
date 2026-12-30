@@ -11,7 +11,7 @@ Implementation/test evidence заполняются только по факти
 | PROJ-001 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | PROJ-002 | PROJECT_STORAGE | project | P0 | create/save/reopen E2E | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | PROJ-003 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | IN_PROGRESS: Desktop Locate/Relink for Reference, bound confirmation, preserved history and same-path map refit (#91), multi-DEM selection and revision isolation in tests/desktop/test_relink.py (UI-004, ENS-001, BAT-001), broader manual acceptance pending | `IN_PROGRESS` |
+| PROJ-004 | PROJECT_STORAGE | source resolver | P0 | IN_PROGRESS: Desktop Locate/Relink for Reference, bound confirmation, preserved history and same-path map refit (#91), multi-DEM selection and revision isolation in tests/desktop/test_relink.py (UI-004, ENS-001, BAT-001). Two same-name missing sources: numbered tree/selector, original and replacement paths, cancellation, restore in reverse order, historical GeoJSON byte comparison. Windows gate pending | `IN_PROGRESS` |
 | PROJ-008 | PROJECT_STORAGE | source resolver | P0 | reference/copy/missing/relink | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | PROJ-005 | DATA_MODEL | catalog.jobs/events | P1 | журнал эксперимента и событий, сохранение связей | `IN_PROGRESS` |
 | PROJ-006 | METADATA_SCHEMA | project manifest | P0 | Project manifest schema | `VERIFIED_IN_SUPPORTED_PROFILE` |
@@ -38,7 +38,7 @@ Implementation/test evidence заполняются только по факти
 | POST-001 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | POST-002 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | POST-003 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; Desktop reference timings (50265236812) and last matching session run. Single and matching-coverage comparisons now include full-DEM 1.5.0 results (tests/data/test_guarded_project.py). Regional acceptance pending | `IN_PROGRESS` |
+| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; Desktop reference timings (50265236812) and last matching session run. Single and matching-coverage comparisons now include full-DEM 1.5.0 results (tests/data/test_guarded_project.py). tests/desktop/test_bundle_smoke.py and scripts/smoke_windows_bundle.py cover Single followed by six inputs, refinement, two scales, full I/D/S/M and statistics. Regional acceptance pending | `IN_PROGRESS` |
 | ENS-002 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | MSC-001 | MULTISCALE_ANALYSIS | multiscale | P0 | resolution/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | LSM-001 | LSM_SPECIFICATION | support | P0 | partial: bounded I/D/S/M archive on a common projected grid, independent calibration and regional validation pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
