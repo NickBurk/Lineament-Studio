@@ -6,6 +6,7 @@ Intent signals do no IO. Keep actions disabled until a controller is connected.
 
 from collections import Counter
 from dataclasses import dataclass
+from html import escape
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
@@ -591,6 +592,52 @@ _TEXT = {
 }
 
 
+# Only present the stored inspection. Do not reopen, recalibrate or infer missing units.
+_DEM_PROPERTIES = (
+    ("format", "Формат", "Format"),
+    ("width", "Ширина, пикс.", "Width, px"),
+    ("height", "Высота, пикс.", "Height, px"),
+    ("resolution", "Размер пикселя X, Y", "Pixel size X, Y"),
+    ("transform", "Аффинное преобразование", "Affine transform"),
+    ("bounds", "Границы Xmin, Ymin, Xmax, Ymax", "Bounds Xmin, Ymin, Xmax, Ymax"),
+    ("rotated", "Поворот или сдвиг осей", "Rotation or shear"),
+    ("crs_state", "Статус CRS", "CRS status"),
+    ("projected", "Проекционная CRS", "Projected CRS"),
+    (
+        "horizontal_metres_per_unit",
+        "Метров в горизонтальной единице",
+        "Metres per horizontal unit",
+    ),
+    ("bands", "Количество каналов", "Band count"),
+    ("band", "Канал", "Band"),
+    ("band_scale", "Множитель канала", "Band scale"),
+    ("band_offset", "Смещение канала", "Band offset"),
+    ("raw_minimum", "Исходный минимум", "Raw minimum"),
+    ("raw_maximum", "Исходный максимум", "Raw maximum"),
+    ("minimum", "Минимум с калибровкой", "Calibrated minimum"),
+    ("maximum", "Максимум с калибровкой", "Calibrated maximum"),
+    ("mask", "Флаги маски", "Mask flags"),
+    ("valid_pixels", "Валидные пиксели", "Valid pixels"),
+    ("valid_percent", "Доля валидных, %", "Valid share, %"),
+    ("nan_count", "Количество NaN", "NaN count"),
+    ("inf_count", "Бесконечные значения", "Infinite values"),
+    ("empty", "Нет валидных пикселей", "No valid pixels"),
+    ("constant", "Постоянное значение", "Constant value"),
+    ("full_array_bytes", "Размер массива, байт", "Array size, bytes"),
+    (
+        "window_working_bytes",
+        "Оценка памяти окна, байт",
+        "Estimated window memory, bytes",
+    ),
+    (
+        "available_disk_bytes",
+        "Свободно при проверке, байт",
+        "Free at inspection, bytes",
+    ),
+    ("sidecars", "Сопутствующие файлы", "Sidecars"),
+)
+
+
 @dataclass(frozen=True, slots=True)
 class LayerDisplay:
     """UI-only text fields supplied by the project controller, never persisted."""
@@ -602,6 +649,7 @@ class LayerDisplay:
     nodata: str | None = None
     dtype: str | None = None
     details: tuple[tuple[str, str], ...] = ()
+    preflight: tuple[tuple[str, str], ...] = ()
 
 
 class ProjectWindow(QMainWindow):
@@ -1476,6 +1524,24 @@ class ProjectWindow(QMainWindow):
         if hasattr(self, "assistant"):
             self.assistant.refresh()
 
+    def dem_properties(self, metadata):
+        ru = self.language == "ru"
+
+        def describe(value):
+            if value is None:
+                return self.text["missing"]
+            if isinstance(value, bool):
+                return ("Нет", "Да")[value] if ru else ("No", "Yes")[value]
+            if isinstance(value, list):
+                return ", ".join(map(str, value)) or "—"
+            return str(value)
+
+        return tuple(
+            (russian if ru else english, describe(metadata[key]))
+            for key, russian, english in _DEM_PROPERTIES
+            if key in metadata
+        )
+
     def _show_layer(self, current, previous) -> None:
         self.properties.setRowCount(0)
         if current is None:
@@ -1489,14 +1555,16 @@ class ProjectWindow(QMainWindow):
             ("dtype", layer.dtype),
             *layer.details,
         )
-        for row, (key, value) in enumerate(fields):
-            self.properties.insertRow(row)
-            self.properties.setItem(row, 0, QTableWidgetItem(self.text[key]))
-            self.properties.setItem(
-                row,
-                1,
-                QTableWidgetItem(value if value is not None else self.text["missing"]),
-            )
+        rows = [(self.text[key], value) for key, value in fields]
+        rows.extend(layer.preflight)
+        self.properties.setRowCount(len(rows))
+        for row, (caption, value) in enumerate(rows):
+            for column, text in enumerate((caption, value)):
+                item = QTableWidgetItem(
+                    text if text is not None else self.text["missing"]
+                )
+                item.setToolTip(f"<qt>{escape(item.text())}</qt>")
+                self.properties.setItem(row, column, item)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._busy:
