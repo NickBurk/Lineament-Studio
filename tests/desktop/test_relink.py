@@ -256,6 +256,11 @@ def test_relink_second_dem_preserves_job_input_and_excludes_old_detections(
         assert window.dem.currentData() == second_id
         assert window.actions["ensemble"].isEnabled()
         assert window.actions["support"].isEnabled()
+        window.layers.setCurrentItem(window.layers.topLevelItem(2))
+        before_export = tmp_path / "до.geojson"
+        controller.export_selected(before_export)
+        _wait(window)
+        assert before_export.stat().st_size > 0
         moved = located.with_name("перенесённая.tif")
         located.rename(moved)
         controller.open_project(root)
@@ -295,6 +300,10 @@ def test_relink_second_dem_preserves_job_input_and_excludes_old_detections(
         assert controller.snapshot["results"] == [saved]
         window.layers.setCurrentItem(window.layers.topLevelItem(2))
         assert window.actions["export"].isEnabled()
+        after_export = tmp_path / "после.geojson"
+        controller.export_selected(after_export)
+        _wait(window)
+        assert after_export.read_bytes() == before_export.read_bytes()
 
         # Returning to identical bytes creates another revision, not the original.
         monkeypatch.setattr(
@@ -312,6 +321,92 @@ def test_relink_second_dem_preserves_job_input_and_excludes_old_detections(
         assert restored["source_version_id"] != saved["provenance"]["source_version_id"]
         assert not window.actions["ensemble"].isEnabled()
         assert controller.snapshot["results"] == [saved]
+        assert app is QApplication.instance()
+    finally:
+        controller.shutdown()
+        window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
+
+
+def test_two_missing_same_named_references_are_distinct_and_recover_independently(
+    tmp_path, monkeypatch
+):
+    app = QApplication.instance() or QApplication([])
+    root = tmp_path / "Проект"
+    files = [tmp_path / area / "съёмка" / "dem.tif" for area in ("север", "юг")]
+    project = Project.create(root)
+    try:
+        ids = []
+        for number, path in enumerate(files):
+            path.parent.mkdir(parents=True)
+            _dem(path, 10 * number)
+            ids.append(project.add_dem(path, "reference"))
+        initial = {a["asset_id"]: a for a in project.snapshot()["assets"]}
+    finally:
+        project.close()
+    moved = [tmp_path / "Архив" / p.relative_to(tmp_path) for p in files]
+    for path, dest in zip(files, moved, strict=True):
+        dest.parent.mkdir(parents=True)
+        path.rename(dest)
+    window = ProjectWindow("ru")
+    controller = ProjectController(window)
+    try:
+
+        def reopen():
+            controller.open_project(root)
+            _wait(window)
+            return {a["asset_id"]: a for a in controller.snapshot["assets"]}
+
+        assert reopen() == initial
+        combo = window.dem
+        assert combo.itemText(0) != combo.itemText(1)
+        for key in ids:
+            row = combo.findData(key)
+            assert (
+                combo.itemData(row, Qt.ItemDataRole.ToolTipRole) == initial[key]["uri"]
+            )
+            assert window.layers.topLevelItem(row).text(0) == combo.itemText(row)
+        choices = iter(["", str(moved[0]), str(moved[1]), str(moved[0])])
+        monkeypatch.setattr(
+            QFileDialog, "getOpenFileName", lambda *_, **__: (next(choices), "")
+        )
+        prompts = []
+
+        def decline(parent, title, text, buttons, default):
+            prompts.append((text, default))
+            return QMessageBox.StandardButton.No
+
+        monkeypatch.setattr(QMessageBox, "question", decline)
+        for expected in (0, 1):
+            combo.setCurrentIndex(combo.findData(ids[1]))
+            assert not window.actions["run"].isEnabled()
+            window.actions["relink"].trigger()
+            _wait(window)
+            assert len(prompts) == expected
+            assert reopen() == initial
+        assert str(files[1]) in prompts[0][0]
+        assert str(moved[0]) in prompts[0][0]
+        assert initial[ids[0]]["checksum"] in prompts[0][0]
+        assert prompts[0][1] == QMessageBox.StandardButton.No
+
+        for idx in (1, 0):
+            combo.setCurrentIndex(combo.findData(ids[idx]))
+            window.actions["relink"].trigger()
+            _wait(window)
+            assert combo.currentData() == ids[idx]
+            assert window.actions["run"].isEnabled()
+            assert window.actions["batch"].isEnabled() == (idx == 0)
+            current = reopen()
+            original = initial[ids[idx]]
+            original["uri"] = str(moved[idx])
+            # Successful relink refreshes preflight, including current free disk space.
+            available = current[ids[idx]]["metadata"]["available_disk_bytes"]
+            assert available >= 0
+            original["metadata"]["available_disk_bytes"] = available
+            assert current == initial
+        assert len(prompts) == 1
+        assert combo.itemText(0) != combo.itemText(1)
         assert app is QApplication.instance()
     finally:
         controller.shutdown()

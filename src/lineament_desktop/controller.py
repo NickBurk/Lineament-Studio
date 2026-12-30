@@ -4,7 +4,7 @@ import json
 import logging
 import math
 import sys
-from collections import deque
+from collections import Counter, deque
 from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -350,11 +350,16 @@ class ProjectController(QObject):
             return
         if kind == "relink" and isinstance(result, RelinkConfirmationRequired):
             path, (asset_id, _) = request
+            original = next(
+                item["uri"]
+                for item in self.snapshot["assets"]
+                if item["asset_id"] == asset_id
+            )
             choice = QMessageBox.question(
                 self.window,
                 self.window.text["relink"],
                 self.window.text["relink_confirm"].format(
-                    path=path, digest=result.candidate_checksum
+                    previous=original, path=path, digest=result.candidate_checksum
                 ),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
@@ -416,7 +421,8 @@ class ProjectController(QObject):
         layers = []
         rasters = []
         choices = []
-        for asset in snapshot["assets"]:
+        names = Counter(Path(a["uri"]).name.casefold() for a in snapshot["assets"])
+        for index, asset in enumerate(snapshot["assets"], start=1):
             status = self._source_status.get(asset["asset_id"], "available")
             available = status == "available"
             info = asset["metadata"]
@@ -426,7 +432,11 @@ class ProjectController(QObject):
                 if available
                 else self.window.text[f"source_{status}"].format(name=path.name)
             )
-            layers.append(self._display(name, info))
+            if names[path.name.casefold()] > 1:
+                name = f"#{index} · {name} · {path.parent.name}"
+            layers.append(
+                self._display(name, info, preflight=self.window.dem_properties(info))
+            )
             rasters.append(
                 RasterLayer(
                     path if path.is_absolute() else self.root / path,
@@ -498,6 +508,7 @@ class ProjectController(QObject):
         for index, asset in enumerate(snapshot["assets"]):
             item = self.window.layers.topLevelItem(index)
             item.setToolTip(0, asset["uri"])
+            dem.setItemData(index, asset["uri"], Qt.ItemDataRole.ToolTipRole)
             if self._source_status.get(asset["asset_id"], "available") != "available":
                 item.setCheckState(0, Qt.CheckState.Unchecked)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
@@ -1477,7 +1488,7 @@ class ProjectController(QObject):
             )
 
     @staticmethod
-    def _display(label, metadata, details=()):
+    def _display(label, metadata, details=(), *, preflight=()):
         return LayerDisplay(
             label,
             metadata.get("crs"),
@@ -1486,6 +1497,7 @@ class ProjectController(QObject):
             str(metadata.get("nodata")) if metadata.get("nodata") is not None else None,
             metadata.get("dtype"),
             details,
+            preflight,
         )
 
     def _require_idle_project(self) -> None:
