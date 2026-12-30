@@ -74,6 +74,7 @@ def test_project_import_slope_close_reopen(tmp_path):
         ),
     )
     assert controller.snapshot["results"][0]["provenance"]["algorithm"] == "hillshade"
+    assert window.statusBar().currentMessage() == window.text["completed"]
     window.algorithm.setCurrentIndex(1)
     window.tile.setValue(3)
     controller.run_selected()

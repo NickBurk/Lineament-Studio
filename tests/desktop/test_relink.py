@@ -118,6 +118,7 @@ def test_locate_relink_preserves_history_and_requires_confirmation_for_new_bytes
         )
         window.actions["relink"].trigger()
         _wait(window)
+        assert window.statusBar().currentMessage() == window.text["cancelled"]
         assert controller.snapshot["assets"][0] == restored
 
         def replace_before_confirmation(*_, **__):
@@ -413,3 +414,55 @@ def test_two_missing_same_named_references_are_distinct_and_recover_independentl
         window.close()
         window.deleteLater()
         QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_project_status_recovers_after_import_error_and_source_loss(tmp_path, language):
+    app = QApplication.instance() or QApplication([])
+    dem = tmp_path / "исходный.tif"
+    root = tmp_path / "project"
+    window = ProjectWindow(language)
+    controller = ProjectController(window)
+    status = window.statusBar().currentMessage
+    try:
+        assert not window.actions["run"].isEnabled()
+        controller.new_project(root)
+        assert window._busy and status() == window.text["new"]
+        assert not window.actions["open"].isEnabled()
+        _wait(window)
+        assert window.actions["import"].isEnabled()
+        assert not window.actions["run"].isEnabled()
+        assert status() == window.text["completed"]
+
+        controller.import_dem(dem, "reference")
+        _wait(window)
+        assert status().startswith(window.text["error"])
+        assert window.actions["import"].isEnabled()
+        assert not window.actions["run"].isEnabled()
+        _dem(dem)
+        controller.import_dem(dem, "reference")
+        _wait(window)
+        assert status() == window.text["completed"]
+        assert window.actions["run"].isEnabled()
+
+        dem.rename(tmp_path / "moved.tif")
+        controller.open_project(root)
+        assert status() == window.text["open"]
+        _wait(window)
+        assert status().startswith(window.text["warning"])
+        assert window.text["source_missing"].format(name=dem.name) in status()
+        assert window.actions["relink"].isEnabled()
+        assert not window.actions["run"].isEnabled()
+        assert not window.actions["cancel"].isEnabled()
+        (tmp_path / "moved.tif").rename(dem)
+        controller.open_project(root)
+        _wait(window)
+        assert status() == window.text["completed"]
+        assert window.actions["run"].isEnabled()
+    finally:
+        _wait(window)
+        controller.shutdown()
+        window.close()
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(window, QEvent.Type.DeferredDelete)
+        assert app
