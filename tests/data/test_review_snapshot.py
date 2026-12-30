@@ -436,6 +436,7 @@ def test_geological_assignment_preserves_v1_then_replays_v2_and_explicit_clear(
         geology_scheme="Regional field map",
         geology_evidence="Field notebook A-27",
         geology_confidence=4,
+        geology_notes="Контакт по данным полевого маршрута",
     )
     record_review_snapshot(*arguments, three, previous=two, notes="Geometry checked")
     record_review_snapshot(*arguments, four, previous=three, geology_mode="clear")
@@ -471,6 +472,66 @@ def test_geological_assignment_preserves_v1_then_replays_v2_and_explicit_clear(
     path.write_bytes(encode(tampered))
     with pytest.raises(ValueError, match="Invalid detached"):
         import_review_snapshot(project, path)
+
+    assert assignment.scheme == "Regional field map"
+    assert assignment.evidence_source == "Field notebook A-27"
+    assert assignment.notes == "Контакт по данным полевого маршрута"
+    _check_imported_orders(project, old, (one, two, three, four), tmp_path)
+
+
+def _check_imported_orders(project, initial, revisions, tmp_path):
+    """Import only the final history. Recover past attributes after clearing."""
+    from hashlib import sha256
+    from zipfile import ZipFile
+
+    from lineament_core.infrastructure.data.artifact_catalog import (
+        catalog_entries,
+        register_review_history,
+        select_review_revision,
+    )
+    from lineament_core.infrastructure.data.dataset_export import export_dataset
+    from lineament_core.infrastructure.data.manifest import ProjectError
+    from lineament_core.infrastructure.data.review_snapshot import (
+        encode_review_snapshot,
+    )
+
+    _migrate_to_catalog(project)
+    history = project.snapshot()["results"]
+    set_id = str(initial.id)
+    originals = [path.read_bytes() for path in revisions]
+    digests = ["sha256:" + sha256(raw).hexdigest() for raw in originals]
+    assert register_review_history(project, revisions[-1]) == digests[-1]
+    with closing(Project.open(project.root)) as reopened:
+        assert register_review_history(reopened, revisions[-1]) == digests[-1]
+        with pytest.raises(ProjectError, match="does not continue"):
+            register_review_history(reopened, revisions[1])
+        assert len(catalog_entries(reopened, "review")) == len(revisions)
+        for revision, original in enumerate(originals, 1):
+            saved, digest = select_review_revision(reopened, set_id, revision)
+            assert digest == digests[revision - 1]
+            assert encode_review_snapshot(saved) == original
+
+        # The second revision still has its Geological Order, absent on the head.
+        dataset = tmp_path / "геология.zip"
+        export_dataset(
+            reopened,
+            None,
+            dataset,
+            catalog_revision=(set_id, 2),
+            ratios=(50, 25, 25),
+            size=8,
+            stride=8,
+        )
+        with ZipFile(dataset) as archive:
+            metadata = json.loads(archive.read("manifest.json"))
+        assert metadata["annotation_snapshot_checksum"] == digests[1]
+        assert metadata["annotation_set_id"] == set_id
+        assert metadata["annotation_set_revision"] == 2
+        assert metadata["annotation_schema_version"] == 2
+        assert metadata["reviewer_id"] == str(initial.reviewer_id)
+        assert metadata["result_checksum"] == initial.source.result_checksum
+        assert reopened.snapshot()["results"] == history
+    assert [path.read_bytes() for path in revisions] == originals
 
 
 def test_independent_consensus_requires_exact_confirmed_choices(publication, tmp_path):
