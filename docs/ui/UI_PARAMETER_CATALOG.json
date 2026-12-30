@@ -26,7 +26,8 @@
     "design_crosswalk links are review candidates, not approved bindings. Parameter values from the prototype are illustrative only.",
     "requirements = original 0.11.1 refs. trace_review.direct = task-specific subset. context_only = inherited, indirect or too broad. proposed = uncovered direct links to review. No FR is accepted by association.",
     "Original baseline identifies the design review. Live evidence covers the later Desktop tree pinned by source_sha256. Shell-only ID matches do not authorize prototype parameter cards.",
-    "Qt, source hashes and bindings on 5db6882aa5247dcc7abac6868c6dc889b0366f9b. baseline remains the original design audit reference."
+    "Qt, source hashes and bindings on 5db6882aa5247dcc7abac6868c6dc889b0366f9b. baseline remains the original design audit reference.",
+    "UI-INT-08 offline parameter guide. Refreshed Desktop evidence at fb9ee90dec61ac4bb774656e22eb2d33c40aade7. No changes to the wire or algorithm descriptors."
   ],
   "workspaces": [
     {
@@ -2681,15 +2682,14 @@
         "74": "view.tile.setValue(64)"
       },
       "assistant.py": {
-        "12": "self.setObjectName('panel.assistant')",
-        "32": "QAction(self.windowTitle(), window)",
-        "34": "self.toggleViewAction().toggled.connect(toggle.setChecked)",
-        "35": "toggle.triggered.connect(self._toggle_help)",
-        "36": "toggle.setObjectName('cmd.help.open')",
-        "40": "self.visibilityChanged.connect(self.refresh)",
-        "41": "QApplication.instance().focusChanged.connect(self._focus_changed)",
-        "42": "window.algorithm.currentIndexChanged.connect(self.refresh)",
-        "83": "self.widget().verticalScrollBar().setValue(0)"
+        "104": "self.field_scroll.verticalScrollBar().setValue(0)",
+        "21": "self.setObjectName('panel.assistant')",
+        "54": "QAction(self.windowTitle(), window)",
+        "56": "self.toggleViewAction().toggled.connect(toggle.setChecked)",
+        "57": "toggle.triggered.connect(self._toggle_help)",
+        "58": "toggle.setObjectName('cmd.help.open')",
+        "62": "self.visibilityChanged.connect(self.refresh)",
+        "63": "QApplication.instance().focusChanged.connect(self._focus_changed)"
       },
       "consensus_dialog.py": {
         "104": "QComboBox()",
@@ -4994,7 +4994,7 @@
       "src/lineament_desktop/__init__.py": "1ed2b24678a99ad4c6cf4265edd0001e44a7a5ce9aedf80ad21d5ee603d63787",
       "src/lineament_desktop/__main__.py": "fa635e7c62a1297b71eff37ad310454031ed0a6926476f489d6589a8a2b562d4",
       "src/lineament_desktop/_smoke.py": "8893b41d59e1643ba6e238b0a82c24f76ef9561c80b508522ea03b0a12364853",
-      "src/lineament_desktop/assistant.py": "1260fd6a1cc96d17b2d62f44ea5ed4af9053c3515c180566345a8981bffd4e87",
+      "src/lineament_desktop/assistant.py": "58d1487bd07e5105599385ea848bec8339bd376284b89849de0b874183412494",
       "src/lineament_desktop/consensus_dialog.py": "b1c11c816d6fc904fe0f7ed7c21fd35f9926f1f13f0ba7c2477b9d1761702fe0",
       "src/lineament_desktop/controller.py": "630468ed0ce911edfb9293ffba40e1845ee9d01dd96418e831abaf708b6918a7",
       "src/lineament_desktop/detection_window.py": "a53e14b97b8a7ad57c36b8282d189bb625c4243d78499e500928e878697c2d00",
@@ -5011,7 +5011,7 @@
       "src/lineament_desktop/support_example.py": "211eae4362d814f65a02c148b68136f930dbcf5cfa6403f471792bd063a2e4bf",
       "src/lineament_desktop/themes.py": "920454ef576efaa992dde7f20befc924c5df62b509de50472b54e998a61faa87",
       "src/lineament_desktop/tuning_dialog.py": "41fe1f60ea0d15b1007d41bd9002c0747ec921443532d50430c0a489a708b6bb",
-      "src/lineament_desktop/workspace.py": "7acb32d41352ff51085c036a1b72f9d8b3b4370647776a60fb5f55f84255e58f"
+      "src/lineament_desktop/workspace.py": "992522067fdee5389a81cc5ee5cec034b22bd1b64b59a8563b9ad87663eb6c45"
     },
     "wire": "1.0"
   },

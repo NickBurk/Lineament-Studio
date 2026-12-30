@@ -110,3 +110,60 @@ def test_f1_reveals_background_tab_without_losing_form_input(peer_name, closed):
         view.close()
         view.deleteLater()
         app.processEvents()
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_offline_guide_tracks_available_parameters_and_units(language):
+    app = QApplication.instance() or QApplication([])
+    view = ProjectWindow(language)
+    view.show()
+    view.activateWindow()
+    app.processEvents()
+    try:
+        panel = view.assistant
+        view.workspace.setFocus()
+        jobs = QSignalSpy(view.run_requested)
+        QTest.keyClick(view.workspace, Qt.Key.Key_F1)
+        app.processEvents()
+        guide = panel.guide
+        assert guide.isVisible() and guide.isReadOnly() and guide.tabChangesFocus()
+        assert view.workspace.hasFocus()
+        assert view.tile.whatsThis() in guide.toPlainText()
+        assert view.support_sigma.whatsThis() not in guide.toPlainText()
+        view.ensemble_available = True
+        view.set_controller_ready(True)
+        assert view.support_sigma.whatsThis() in guide.toPlainText()
+        view.show_busy("Processing", can_cancel=True)
+        assert view.support_sigma.whatsThis() not in guide.toPlainText()
+        view.finish_busy()
+        assert view.support_sigma.whatsThis() in guide.toPlainText()
+        for method, size in (("tpi", 256), ("slope", 1024), ("hillshade", 512)):
+            view.algorithm.setCurrentIndex(view.algorithm.findData(method))
+            assert view.text["tile_help"].format(size=size) in guide.toPlainText()
+        view.algorithm.setCurrentIndex(view.algorithm.findData("canny_global"))
+        whole = view.hough_length.whatsThis()
+        assert whole in guide.toPlainText()
+        assert view.global_min_votes.whatsThis() in guide.toPlainText()
+        assert view.scale_factor.whatsThis() not in guide.toPlainText()
+        view.algorithm.setCurrentIndex(view.algorithm.findData("canny_hough"))
+        window = view.hough_length.whatsThis()
+        assert window in guide.toPlainText() and whole not in guide.toPlainText()
+        assert view.scale_factor.whatsThis() in guide.toPlainText()
+        assert view.tile.whatsThis() not in guide.toPlainText()
+        view.algorithm.setCurrentIndex(view.algorithm.findData("canny_guarded"))
+        assert view.algorithm.currentData() == "canny_guarded"
+        assert window not in guide.toPlainText()
+        view.algorithm.setCurrentIndex(view.algorithm.findData("hillshade"))
+        view.z_factor.setFocus()
+        assert not guide.isVisible() and panel.body.text().endswith(
+            view.z_factor.whatsThis()
+        )
+        view.workspace.setFocus()
+        assert guide.isVisible()
+        guide.setFocus()
+        QTest.keyClick(guide, Qt.Key.Key_F1)
+        assert not panel.isVisible() and jobs.count() == 0
+    finally:
+        view.close()
+        view.deleteLater()
+        app.processEvents()
