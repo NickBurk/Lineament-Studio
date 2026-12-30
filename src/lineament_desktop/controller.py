@@ -313,7 +313,7 @@ class ProjectController(QObject):
             raise RuntimeError("Another operation is active")
         label = (
             "open"
-            if kind == "refresh"
+            if kind in {"refresh", "batch_refresh"}
             else "catalog_models"
             if kind == "catalog_model_details"
             else kind
@@ -366,6 +366,8 @@ class ProjectController(QObject):
             )
             if choice == QMessageBox.StandardButton.Yes:
                 self._start("relink", root, path, (asset_id, result))
+            else:
+                self.window.statusBar().showMessage(self.window.text["cancelled"])
             return
         if isinstance(result, Exception):
             logging.getLogger(__name__).error(
@@ -390,14 +392,16 @@ class ProjectController(QObject):
             self.window.statusBar().showMessage(self.window.text["artifact_saved"])
             return
         if kind == "osm_open":
-            self._attach_osm(result)
+            if self._attach_osm(result):
+                self.window.statusBar().showMessage(self.window.text["completed"])
             return
         if kind in {"export", "ensemble", "support", "statistics", "density", "nodes"}:
             return
         if kind in {"geology_raster", "geology_faults"}:
             path, metadata = result
             self._geology_layers[path] = kind, metadata
-            self._render()
+            if self._render():
+                self.window.statusBar().showMessage(self.window.text["completed"])
             return
         if self.root != root or kind in {"open", "upgrade"}:
             self._source_status = {}
@@ -409,13 +413,30 @@ class ProjectController(QObject):
             self._geology_layers.clear()
         self.root = root
         self.snapshot = result
-        self._render()
-        if backup is not None:
-            self.window.statusBar().showMessage(
-                self.window.text["upgrade_backup"].format(path=backup)
-            )
+        if not self._render():
+            if backup is not None:
+                status = self.window.statusBar()
+                saved = self.window.text["upgrade_backup"].format(path=backup)
+                status.showMessage(f"{status.currentMessage()} · {saved}")
+            return
+        if kind == "batch_refresh":
+            # Keep the queue outcome and count set by _finish_batch.
+            return
+        # A refresh follows a committed job. Do not leave its loading label
+        # on screen or report success before the replacement view is ready.
+        message = (
+            self.window.text["upgrade_backup"].format(path=backup)
+            if backup is not None
+            else self.window.text["completed"]
+        )
+        for index, asset in enumerate(self.snapshot["assets"]):
+            if self._source_status.get(asset["asset_id"], "available") != "available":
+                label = self.window.dem.itemText(index)
+                self.window.show_problem(f"{message} · {label}", warning=True)
+                return
+        self.window.statusBar().showMessage(message)
 
-    def _render(self):
+    def _render(self) -> bool:
         snapshot = self.snapshot
         project = ProjectRef(UUID(snapshot["project_id"]))
         layers = []
@@ -500,7 +521,7 @@ class ProjectController(QObject):
             rasters.append(RasterLayer(path, "osm_context"))
         self.window.vector_selected = False
         self.window.show_project(project, self.root.name, tuple(layers))
-        self.map.set_layers(
+        grid_ready = self.map.set_layers(
             tuple(rasters),
             grid_metadata=snapshot["assets"][0]["metadata"] if rasters else None,
         )
@@ -513,6 +534,7 @@ class ProjectController(QObject):
                 item.setCheckState(0, Qt.CheckState.Unchecked)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
         self._refresh_ensemble_action()
+        return grid_ready
 
     def _refresh_ensemble_action(self):
         source_id = self.window.dem.currentData()
@@ -940,10 +962,11 @@ class ProjectController(QObject):
             raise ValueError(self.window.text["osm_open"])
         self._start("osm_open", self.root, Path(path).absolute())
 
-    def _attach_osm(self, resolved):
+    def _attach_osm(self, resolved) -> bool:
         if resolved not in self._osm_layers:
             self._osm_layers.append(resolved)
-            self._render()
+            return self._render()
+        return bool(self.map._layers) or self._render()
 
     def _osm_import_dialog(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -1734,7 +1757,7 @@ class ProjectController(QObject):
         self._batch_stop = False
         self.window.finish_busy()
         if not self._closing:
-            self._start("refresh", self.root)
+            self._start("batch_refresh", self.root)
         self.window.statusBar().showMessage(
             f"{summary} — {detail}" if detail else summary
         )
@@ -1872,8 +1895,9 @@ class ProjectController(QObject):
                             for entry in (*OSM_IMPORTS, OSM_ONLINE)
                         )
                         and osm_output is not None
+                        and not self._attach_osm(osm_output)
                     ):
-                        self._attach_osm(osm_output)
+                        return
                     self.window.statusBar().showMessage(
                         self.window.text["artifact_saved"]
                     )

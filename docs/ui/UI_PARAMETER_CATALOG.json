@@ -30,7 +30,8 @@
     "UI-INT-08 offline parameter guide. Refreshed Desktop evidence at fb9ee90dec61ac4bb774656e22eb2d33c40aade7. No changes to the wire or algorithm descriptors.",
     "PROJ-004 duplicate DEM presentation. Controller line numbers and Desktop hashes at 43087b6e39de000e087f4c5c4b5be3be13a949e2. Same bindings and Worker contracts.",
     "Packaged acceptance bindings and source hash at 2a0e03454020f6ffe56343a2b161f2f47051ec6b. No changes to scientific operations.",
-    "AC-DATA-001. Line references and Desktop source hashes for stored DEM metadata at 03fefcc05a17db6aed04341473b56a27ea061390. Unchanged action bindings and Worker contracts."
+    "AC-DATA-001. Line references and Desktop source hashes for stored DEM metadata at 03fefcc05a17db6aed04341473b56a27ea061390. Unchanged action bindings and Worker contracts.",
+    "UI-004. Controller and map grid status at ebcaa4cb37e227908791b19bbea3e259d58cdcdf. Same 45 controller bindings, updated line references."
   ],
   "workspaces": [
     {
@@ -2712,12 +2713,12 @@
         "55": "QTableWidget(len(rows), len(names) + 3, dialog)"
       },
       "controller.py": {
-        "1447": "self.window.opacity.setValue(round(self.map._layers[index].opacity * 100))",
-        "1695": "process.readyReadStandardOutput.connect(self._read_events)",
-        "1696": "process.readyReadStandardError.connect(self._drain_stderr)",
-        "1697": "process.started.connect(lambda: process.write(command))",
-        "1698": "process.errorOccurred.connect(self._process_error)",
-        "1699": "process.finished.connect(self._process_finished)",
+        "1470": "self.window.opacity.setValue(round(self.map._layers[index].opacity * 100))",
+        "1718": "process.readyReadStandardOutput.connect(self._read_events)",
+        "1719": "process.readyReadStandardError.connect(self._drain_stderr)",
+        "1720": "process.started.connect(lambda: process.write(command))",
+        "1721": "process.errorOccurred.connect(self._process_error)",
+        "1722": "process.finished.connect(self._process_finished)",
         "231": "self._poll.timeout.connect(self._poll_operation)",
         "249": "self.map.preview_error.connect(window.show_problem)",
         "250": "self.map.candidate_selected.connect(window.set_review_candidate)",
@@ -5004,11 +5005,11 @@
       "src/lineament_desktop/_smoke.py": "f3be007d9e244683af54de2142b7d16dd393f966b111be268a5076ad31e2d7d5",
       "src/lineament_desktop/assistant.py": "58d1487bd07e5105599385ea848bec8339bd376284b89849de0b874183412494",
       "src/lineament_desktop/consensus_dialog.py": "b1c11c816d6fc904fe0f7ed7c21fd35f9926f1f13f0ba7c2477b9d1761702fe0",
-      "src/lineament_desktop/controller.py": "022b77ccec2c3babbd8eb967ec157e68df31972c0cac0cb1618c4f691f69fe8b",
+      "src/lineament_desktop/controller.py": "8c046e991c126fc84b0632fb4db9ed4e9709567f22a95be81509e109b7a58dd2",
       "src/lineament_desktop/detection_window.py": "a53e14b97b8a7ad57c36b8282d189bb625c4243d78499e500928e878697c2d00",
       "src/lineament_desktop/layouts.py": "22098c7c5f5ef9c3b7228f0474a9685bd95b4292ae3262070220b73fd8dd140c",
       "src/lineament_desktop/length_example.py": "7fe8a7f66e2bde635ad42ee06d3a3007512f4d7742bbd7b5965f8c63a3181462",
-      "src/lineament_desktop/map_canvas.py": "3d4c4c6cd9cd2941d93422ec00bb9bdfc70d21607c8be65bbd5ff8d0fd8d0c89",
+      "src/lineament_desktop/map_canvas.py": "199f072661199c9a08d0a1a32f854d3c90b9eff6220e2b1b6a4a996b7fa7d651",
       "src/lineament_desktop/osm_dialog.py": "0af49fcba7454d449a82b765a2c3ef6691f34278bca7d76d7c705d6809201d4b",
       "src/lineament_desktop/preferences.py": "3227d221104e8bc8cd948c6b240871495643607a114cf5c17976625c020512e2",
       "src/lineament_desktop/ranking_dialog.py": "4fa8681be41f3529ff8b1665b568789b5f464ebcf5b109009ecdb5eeb7fe9c4a",

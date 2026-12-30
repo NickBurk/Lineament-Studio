@@ -161,6 +161,7 @@ def test_desktop_attaches_external_map_without_changing_project(
         )
         window.actions["geology_raster"].trigger()
         _wait(window)
+        assert window.statusBar().currentMessage() == window.text["completed"]
         assert window.layers.topLevelItemCount() == 2
         assert (
             window.layers.topLevelItem(1).text(0) == "Геологическая карта: геология.tif"
@@ -200,6 +201,7 @@ def test_desktop_attaches_external_map_without_changing_project(
         )
         window.actions["geology_raster"].trigger()
         _wait(window)
+        assert window.statusBar().currentMessage() == window.text["completed"]
         assert window.layers.topLevelItemCount() == 3
         assert (
             window.layers.topLevelItem(2).text(0)
@@ -248,6 +250,7 @@ def test_desktop_attaches_external_map_without_changing_project(
         )
         controller.open_osm_context(osm_path)
         _wait(window)
+        assert window.statusBar().currentMessage() == window.text["completed"]
         assert [layer.kind for layer in controller.map._layers[1:]] == [
             "geology_raster",
             "geology_faults",
