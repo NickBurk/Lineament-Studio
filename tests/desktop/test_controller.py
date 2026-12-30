@@ -964,3 +964,87 @@ raise SystemExit(serve(Path(sys.argv[2]), sys.stdin.buffer.raw, PaddedOutput()))
             process.kill()
             process.waitForFinished(5000)
         _close(window, controller)
+
+
+@pytest.mark.parametrize("language", ["ru", "en"])
+def test_preflight_shows_grid_and_calibration_from_stored_dem(tmp_path, language):
+    app = QApplication.instance() or QApplication([])
+    dem = tmp_path / "поверхность.tif"
+    affine = Affine(2, 0, 500000, 0, -3, 5500000)
+    with rasterio.open(
+        dem,
+        "w",
+        driver="GTiff",
+        width=8,
+        height=6,
+        count=1,
+        dtype="int16",
+        crs="EPSG:32633",
+        transform=affine,
+        nodata=-9999,
+    ) as ds:
+        values = np.arange(48, dtype="int16").reshape(6, 8)
+        values[0, 0] = -9999
+        ds.write(values, 1)
+        ds.scales = (2.0,)
+        ds.offsets = (-5.0,)
+    root = tmp_path / "project"
+    view = ProjectWindow(language)
+    controller = ProjectController(view)
+    try:
+        controller.new_project(root)
+        _until(lambda: not view._busy)
+        controller.import_dem(dem, "reference")
+        _until(lambda: not view._busy)
+        metadata = controller.snapshot["assets"][0]["metadata"]
+
+        def displayed(view):
+            view.layers.setCurrentItem(view.layers.topLevelItem(0))
+            return {
+                view.properties.item(i, 0).text(): view.properties.item(i, 1).text()
+                for i in range(view.properties.rowCount())
+            }
+
+        properties = displayed(view)
+        ru = language == "ru"
+        assert properties["Ширина, пикс." if ru else "Width, px"] == "8"
+        assert properties["Высота, пикс." if ru else "Height, px"] == "6"
+        assert (
+            properties["Размер пикселя X, Y" if ru else "Pixel size X, Y"] == "2.0, 3.0"
+        )
+        assert properties[
+            "Аффинное преобразование" if ru else "Affine transform"
+        ] == ", ".join(map(str, affine[:6]))
+        assert properties["Валидные пиксели" if ru else "Valid pixels"] == "47"
+        assert properties["Исходный минимум" if ru else "Raw minimum"] == "1.0"
+        assert (
+            properties["Минимум с калибровкой" if ru else "Calibrated minimum"]
+            == "-3.0"
+        )
+        assert properties[view.text["vertical"]] == view.text["missing"]
+        assert properties["NoData"] == "-9999.0"
+        assert len(properties) == view.properties.rowCount() == len(metadata)
+        assert properties["Поворот или сдвиг осей" if ru else "Rotation or shear"] == (
+            "Нет" if ru else "No"
+        )
+    finally:
+        controller.shutdown()
+        view.close()
+        view.deleteLater()
+        QCoreApplication.sendPostedEvents(view, QEvent.Type.DeferredDelete)
+
+    dem.rename(tmp_path / "moved.tif")
+    view = ProjectWindow(language)
+    controller = ProjectController(view)
+    try:
+        controller.open_project(root)
+        _until(lambda: not view._busy)
+        assert not view.actions["run"].isEnabled()
+        assert displayed(view) == properties
+        assert controller.snapshot["assets"][0]["metadata"] == metadata
+        assert app is QApplication.instance()
+    finally:
+        controller.shutdown()
+        view.close()
+        view.deleteLater()
+        QCoreApplication.sendPostedEvents(view, QEvent.Type.DeferredDelete)

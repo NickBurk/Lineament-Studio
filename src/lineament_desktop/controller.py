@@ -434,7 +434,9 @@ class ProjectController(QObject):
             )
             if names[path.name.casefold()] > 1:
                 name = f"#{index} · {name} · {path.parent.name}"
-            layers.append(self._display(name, info))
+            layers.append(
+                self._display(name, info, preflight=self.window.dem_properties(info))
+            )
             rasters.append(
                 RasterLayer(
                     path if path.is_absolute() else self.root / path,
@@ -1486,7 +1488,7 @@ class ProjectController(QObject):
             )
 
     @staticmethod
-    def _display(label, metadata, details=()):
+    def _display(label, metadata, details=(), *, preflight=()):
         return LayerDisplay(
             label,
             metadata.get("crs"),
@@ -1495,6 +1497,7 @@ class ProjectController(QObject):
             str(metadata.get("nodata")) if metadata.get("nodata") is not None else None,
             metadata.get("dtype"),
             details,
+            preflight,
         )
 
     def _require_idle_project(self) -> None:
