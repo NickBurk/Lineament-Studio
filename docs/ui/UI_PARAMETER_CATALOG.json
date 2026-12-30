@@ -27,7 +27,8 @@
     "requirements = original 0.11.1 refs. trace_review.direct = task-specific subset. context_only = inherited, indirect or too broad. proposed = uncovered direct links to review. No FR is accepted by association.",
     "Original baseline identifies the design review. Live evidence covers the later Desktop tree pinned by source_sha256. Shell-only ID matches do not authorize prototype parameter cards.",
     "Qt, source hashes and bindings on 5db6882aa5247dcc7abac6868c6dc889b0366f9b. baseline remains the original design audit reference.",
-    "UI-INT-08 offline parameter guide. Refreshed Desktop evidence at fb9ee90dec61ac4bb774656e22eb2d33c40aade7. No changes to the wire or algorithm descriptors."
+    "UI-INT-08 offline parameter guide. Refreshed Desktop evidence at fb9ee90dec61ac4bb774656e22eb2d33c40aade7. No changes to the wire or algorithm descriptors.",
+    "PROJ-004 duplicate DEM presentation. Controller line numbers and Desktop hashes at 43087b6e39de000e087f4c5c4b5be3be13a949e2. Same bindings and Worker contracts."
   ],
   "workspaces": [
     {
@@ -2704,12 +2705,12 @@
         "55": "QTableWidget(len(rows), len(names) + 3, dialog)"
       },
       "controller.py": {
-        "1436": "self.window.opacity.setValue(round(self.map._layers[index].opacity * 100))",
-        "1683": "process.readyReadStandardOutput.connect(self._read_events)",
-        "1684": "process.readyReadStandardError.connect(self._drain_stderr)",
-        "1685": "process.started.connect(lambda: process.write(command))",
-        "1686": "process.errorOccurred.connect(self._process_error)",
-        "1687": "process.finished.connect(self._process_finished)",
+        "1445": "self.window.opacity.setValue(round(self.map._layers[index].opacity * 100))",
+        "1692": "process.readyReadStandardOutput.connect(self._read_events)",
+        "1693": "process.readyReadStandardError.connect(self._drain_stderr)",
+        "1694": "process.started.connect(lambda: process.write(command))",
+        "1695": "process.errorOccurred.connect(self._process_error)",
+        "1696": "process.finished.connect(self._process_finished)",
         "231": "self._poll.timeout.connect(self._poll_operation)",
         "249": "self.map.preview_error.connect(window.show_problem)",
         "250": "self.map.candidate_selected.connect(window.set_review_candidate)",
@@ -4996,7 +4997,7 @@
       "src/lineament_desktop/_smoke.py": "8893b41d59e1643ba6e238b0a82c24f76ef9561c80b508522ea03b0a12364853",
       "src/lineament_desktop/assistant.py": "58d1487bd07e5105599385ea848bec8339bd376284b89849de0b874183412494",
       "src/lineament_desktop/consensus_dialog.py": "b1c11c816d6fc904fe0f7ed7c21fd35f9926f1f13f0ba7c2477b9d1761702fe0",
-      "src/lineament_desktop/controller.py": "630468ed0ce911edfb9293ffba40e1845ee9d01dd96418e831abaf708b6918a7",
+      "src/lineament_desktop/controller.py": "119ae923e2e2a4baf72f2d99170d04f8bda61d39e88f15bc33c55514039a0622",
       "src/lineament_desktop/detection_window.py": "a53e14b97b8a7ad57c36b8282d189bb625c4243d78499e500928e878697c2d00",
       "src/lineament_desktop/layouts.py": "22098c7c5f5ef9c3b7228f0474a9685bd95b4292ae3262070220b73fd8dd140c",
       "src/lineament_desktop/length_example.py": "7fe8a7f66e2bde635ad42ee06d3a3007512f4d7742bbd7b5965f8c63a3181462",
@@ -5011,7 +5012,7 @@
       "src/lineament_desktop/support_example.py": "211eae4362d814f65a02c148b68136f930dbcf5cfa6403f471792bd063a2e4bf",
       "src/lineament_desktop/themes.py": "920454ef576efaa992dde7f20befc924c5df62b509de50472b54e998a61faa87",
       "src/lineament_desktop/tuning_dialog.py": "41fe1f60ea0d15b1007d41bd9002c0747ec921443532d50430c0a489a708b6bb",
-      "src/lineament_desktop/workspace.py": "992522067fdee5389a81cc5ee5cec034b22bd1b64b59a8563b9ad87663eb6c45"
+      "src/lineament_desktop/workspace.py": "06c2faba02f2bccc0ce0a2eed458228d505f136ed14bc5d6fd2253b4441448d5"
     },
     "wire": "1.0"
   },
