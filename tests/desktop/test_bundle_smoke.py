@@ -48,6 +48,8 @@ def test_smoke_desktop_creates_runs_and_reopens(tmp_path):
     assert evidence["driver_policy"] == "passed"
     assert evidence["pdf_report"] == "passed"
     assert evidence["batch_results"] == 2
+    assert evidence["comparison_results"] == 2
+    assert evidence["ensemble_support_statistics"] == "passed"
     assert evidence["python"] == platform.python_version()
 
 

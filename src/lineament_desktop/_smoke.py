@@ -40,6 +40,8 @@ def main(arguments):
         raise RuntimeError("Missing required GDAL input driver")
 
     source, root = map(Path, arguments)
+    if any(root.parent.glob("smoke-*")) or (root.parent / "Научный отчёт.pdf").exists():
+        raise FileExistsError("Use a fresh smoke output directory")
     application = QApplication.instance() or QApplication([sys.argv[0]])
     view = ProjectWindow("ru")
     view.show()
@@ -80,6 +82,16 @@ def main(arguments):
                 ),
                 algorithm,
             )
+            if algorithm == "canny_hough":
+                single = root.parent / "smoke-single.geojson"
+                view.ensemble_distance.setValue(6)
+                controller.export_ensemble(single)
+                _until(application, lambda: not view._busy, "single detection")
+                data = json.loads(single.read_bytes())
+                assert (
+                    data["features"] and data["lineament_ensemble"]["mode"] == "single"
+                )
+                assert len(data["lineament_ensemble"]["runs"]) == 1
         _until(
             application,
             lambda: ready(controller.map),
@@ -102,6 +114,57 @@ def main(arguments):
             lambda: ready(second.map),
             "reopened map preview",
         )
+        # Extend the six original maps only after checking all six on reopen.
+        # Keep the native run and add both a second scale and a refined result.
+        reopened.algorithm.setCurrentIndex(reopened.algorithm.findData("canny_hough"))
+        for scale, refine in ((2, False), (0, True)):
+            reopened.scale_factor.setValue(scale)
+            reopened.refine_lines.setChecked(refine)
+            prior = {r["id"] for r in second.snapshot["results"]}
+            second.run_selected()
+            _until(application, lambda: not reopened._busy, "comparison run")
+            (new,) = (r for r in second.snapshot["results"] if r["id"] not in prior)
+            record = new["provenance"]
+            assert record["algorithm"] == "canny_hough"
+            assert record["output"]["feature_count"] == 1
+            if refine:
+                assert record["algorithm_version"] == "1.2.0"
+                assert record["parameters"]["postprocess"]
+            else:
+                assert record["parameters"]["scale"]["factor"] == 2
+
+        reopened.ensemble_distance.setValue(6)
+        ensemble = root.parent / "smoke-ensemble.geojson"
+        second.export_ensemble(ensemble)
+        _until(application, lambda: not reopened._busy, "ensemble comparison")
+        collection = json.loads(ensemble.read_bytes())
+        summary = collection["lineament_ensemble"]
+        assert collection["features"] and summary["mode"] == "ensemble"
+        assert {r["scale"] for r in summary["runs"]} == {"1", "2"}
+        assert len(summary["runs"]) == 6
+        assert {r["id"] for r in summary["runs"]} == {
+            r["id"] for r in second.snapshot["results"] if r["path"].endswith(".gpkg")
+        }
+        reopened.support_sigma.setValue(2)
+        reopened.support_cutoff.setValue(6)
+        reopened.support_full.setChecked(True)
+        maps = root.parent / "smoke-support.zip"
+        second.export_support(maps)
+        _until(application, lambda: not reopened._busy, "four-component support")
+        with ZipFile(maps) as archive:
+            metadata = json.loads(archive.read("metadata.json"))
+            assert metadata["weights"] == dict.fromkeys("IDSM", 0.25)
+            assert metadata["disabled_components"] == []
+            assert archive.testzip() is None
+            for component in ("DEM", "I", "D", "S", "M"):
+                assert archive.getinfo(f"LSM_{component}.tif").file_size > 0
+        stats = root.parent / "smoke-statistics.zip"
+        second.export_statistics(stats)
+        _until(application, lambda: not reopened._busy, "structural analysis")
+        with ZipFile(stats) as archive:
+            assert json.loads(archive.read("statistics.json"))["count"] > 0
+            assert len(archive.read("line-geometry.csv").splitlines()) > 1
+
         index = next(
             i
             for i, item in enumerate(
@@ -122,6 +185,21 @@ def main(arguments):
             review,
         )
         _until(application, lambda: not reopened._busy, "expert snapshot")
+        accepted = review.read_bytes()
+        revised = root.parent / "smoke-rejected.json"
+        second.save_review(
+            ReviewEntry(1, "", "", ReviewStatus.REJECTED, "", False, review),
+            revised,
+        )
+        _until(application, lambda: not reopened._busy, "second expert snapshot")
+        decisions = json.loads(revised.read_bytes())
+        assert decisions["id"] == json.loads(accepted)["id"]
+        assert [(d["revision"], d["status"]) for d in decisions["decisions"]] == [
+            (1, "accepted"),
+            (2, "rejected"),
+        ]
+        assert review.read_bytes() == accepted
+        # The dataset must follow the selected older snapshot, not the latest one.
         archive = root.parent / "smoke-dataset.zip"
         second.export_review_dataset(review, archive, size=4, stride=4)
         _until(application, lambda: not reopened._busy, "training dataset")
@@ -159,6 +237,8 @@ def main(arguments):
             for row in second.snapshot["results"]
             if row["id"] not in previous_results
         ]
+        assert len(previous_results) == 8
+        assert previous_results <= {row["id"] for row in second.snapshot["results"]}
         assert len(batch) == 2
         assert {row["provenance"]["algorithm"] for row in batch} == {"slope"}
         assert {row["source_id"] for row in batch} == {
@@ -181,6 +261,8 @@ def main(arguments):
                 "driver_policy": "passed",
                 "review_dataset": "passed",
                 "pdf_report": "passed",
+                "comparison_results": 2,
+                "ensemble_support_statistics": "passed",
                 "batch_results": len(batch),
             }
         )
