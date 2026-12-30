@@ -4,7 +4,7 @@
 Implementation/test evidence заполняются только по фактическим результатам.
 Статус реализации определяется словарём ниже; проектный приёмочный тест в нормативном каталоге не является evidence.
 
-Состояние на `568bbe6d356f541623396e58515e889403cda6d6` (#79). Статусы нижеследующих исторических разделов относятся к указанным этапам. Полная приёмка V1.0 остаётся открытой.
+Срез передачи на `5db6882aa5247dcc7abac6868c6dc889b0366f9b` (#117), развитие таблицы #79. [62 FR и 16 NFR по слоям](../docs/handover/REQUIREMENTS_STATUS.md). Статусы нижеследующих исторических разделов относятся к указанным этапам. Полная приёмка V1.0 остаётся открытой.
 
 | Requirement ID | Спецификация | Модуль | Приоритет | Приёмочный тест | Текущий статус |
 |---|---|---|---:|---|---|
@@ -74,7 +74,7 @@ Implementation/test evidence заполняются только по факти
 | NFR-REL-002 | NON_FUNCTIONAL_REQUIREMENTS | jobs/worker | — | crash isolation, cancel/restart | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-DATA-001 | PROJECT_STORAGE | storage/catalog | — | write recovery, traversal rejection | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | NFR-DATA-002 | PROJECT_STORAGE | storage/catalog | — | Write recovery, traversal rejection, LS-AUD-007 live control file checks (test_project.py). External substitution and full untrusted-project acceptance open | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| NFR-PERF-001 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
+| NFR-PERF-001 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency. [Linux synthetic Slope 1k–20k](../docs/handover/ALGORITHM_STATUS.md) only. Target Windows hardware pending | `IN_PROGRESS` |
 | NFR-PERF-002 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
 | NFR-PERF-003 | PERFORMANCE_REQUIREMENTS | resources/desktop | — | 1k–20k, RAM, event-loop latency | `IN_PROGRESS` |
 | NFR-REPRO-001 | METADATA_SCHEMA / SCIENTIFIC_VALIDATION | provenance | — | manifest completeness, repeatability | `VERIFIED_IN_SUPPORTED_PROFILE` |

@@ -1,0 +1,12 @@
+# Переносимость OpenCode
+
+Версионная опора — [официальный источник v2.6.7](https://github.com/anomalyco/opencode/tree/v2.6.7/services/site/src/docs/content). Проверены config.mdx, instructions.mdx, agents.mdx, commands.mdx, skills.mdx, permissions.mdx, cli/commands.mdx и index.mdx. Сайт схемы ответил 403, использовать верификацию установленным CLI. Версия 2 применяет permissions, shell и subagent. Не переносить синтаксис V1. Установленный для диагностики Linux CLI из @opencode/cli@2.6.7, MIT, вне runtime. В репозитории нет провайдера, модели, плагина или ключа. Проверить локальные настройки и разрешение передачи кода до открытия модельной сессии.
+
+1. В новой папке получить точную ветку, сохранить git rev-parse HEAD и git status. Прочесть START_HERE, проверить документы, входы и полномочия.
+2. Выполнить ENVIRONMENT_SETUP, python scripts/check_handover.py, smoke Qt и Worker, импорт GIS и targeted pytest. Зафиксировать версии, логи и JUnit отдельно.
+3. opencode debug config должен видеть корневой opencode.json, debug agents должны показать 7 ls-* primary. Убедиться в отсутствии неожиданных plugin/provider и отсутствии разрешения subagent. Не публиковать объединённый config. Статический список Skills и команд не доказывает их автоматическую загрузку в TUI.
+4. После решения Owner испытать /ls-start-project, /ls-status в новой сессии, убедиться, что правильно назван следующий шаг, проверить доступность skills с обеих директорий. Не передавать секреты модели. Остальные команды: /ls-continue, /ls-plan, /ls-audit, /ls-review, /ls-test, /ls-benchmark, /ls-ui-audit, /ls-build-windows, /ls-release-check, /ls-handover, /ls-checkpoint.
+5. Сохранить резервную копию refs, отдельно проверить чтение приватного SHA и архивов Owner. Убедиться, что нет незапушенных изменений на старой машине. Не удалять прежние Skills и checkout. Подтвердить чистую Windows, offline и вывод пакетов по BUILD_GUIDE.
+6. Принять переход только после локальной проверки Owner, семантической сверки первого задания и возможности восстановить предыдущую среду. До этого статус PARTIAL. Для отката закрыть CLI, вернуться в прежний worktree, не переносить глобальную конфигурацию и не переустанавливать данные проекта.
+
+Архив содержит только разрешённые документы и правила из Git. Он не заменяет clone. При изменении алгоритмов обновить соответствующие строки и baseline по delta, проверить ID и ссылки до коммита.
