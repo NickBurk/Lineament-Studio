@@ -28,7 +28,8 @@
     "Original baseline identifies the design review. Live evidence covers the later Desktop tree pinned by source_sha256. Shell-only ID matches do not authorize prototype parameter cards.",
     "Qt, source hashes and bindings on 5db6882aa5247dcc7abac6868c6dc889b0366f9b. baseline remains the original design audit reference.",
     "UI-INT-08 offline parameter guide. Refreshed Desktop evidence at fb9ee90dec61ac4bb774656e22eb2d33c40aade7. No changes to the wire or algorithm descriptors.",
-    "PROJ-004 duplicate DEM presentation. Controller line numbers and Desktop hashes at 43087b6e39de000e087f4c5c4b5be3be13a949e2. Same bindings and Worker contracts."
+    "PROJ-004 duplicate DEM presentation. Controller line numbers and Desktop hashes at 43087b6e39de000e087f4c5c4b5be3be13a949e2. Same bindings and Worker contracts.",
+    "Packaged acceptance bindings and source hash at 2a0e03454020f6ffe56343a2b161f2f47051ec6b. No changes to scientific operations."
   ],
   "workspaces": [
     {
@@ -2679,8 +2680,13 @@
   "evidence": {
     "bindings": {
       "_smoke.py": {
-        "152": "reopened.tile.setValue(64)",
-        "74": "view.tile.setValue(64)"
+        "121": "reopened.scale_factor.setValue(scale)",
+        "136": "reopened.ensemble_distance.setValue(6)",
+        "148": "reopened.support_sigma.setValue(2)",
+        "149": "reopened.support_cutoff.setValue(6)",
+        "230": "reopened.tile.setValue(64)",
+        "76": "view.tile.setValue(64)",
+        "87": "view.ensemble_distance.setValue(6)"
       },
       "assistant.py": {
         "104": "self.field_scroll.verticalScrollBar().setValue(0)",
@@ -4994,7 +5000,7 @@
       "src/lineament_core/worker.py": "ac880344771fb4699c9fdf406bfa77105b669300d0a3f8adf2be317b6007b076",
       "src/lineament_desktop/__init__.py": "1ed2b24678a99ad4c6cf4265edd0001e44a7a5ce9aedf80ad21d5ee603d63787",
       "src/lineament_desktop/__main__.py": "fa635e7c62a1297b71eff37ad310454031ed0a6926476f489d6589a8a2b562d4",
-      "src/lineament_desktop/_smoke.py": "8893b41d59e1643ba6e238b0a82c24f76ef9561c80b508522ea03b0a12364853",
+      "src/lineament_desktop/_smoke.py": "f3be007d9e244683af54de2142b7d16dd393f966b111be268a5076ad31e2d7d5",
       "src/lineament_desktop/assistant.py": "58d1487bd07e5105599385ea848bec8339bd376284b89849de0b874183412494",
       "src/lineament_desktop/consensus_dialog.py": "b1c11c816d6fc904fe0f7ed7c21fd35f9926f1f13f0ba7c2477b9d1761702fe0",
       "src/lineament_desktop/controller.py": "119ae923e2e2a4baf72f2d99170d04f8bda61d39e88f15bc33c55514039a0622",

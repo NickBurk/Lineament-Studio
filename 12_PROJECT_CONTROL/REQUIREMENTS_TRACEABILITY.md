@@ -38,7 +38,7 @@ Implementation/test evidence заполняются только по факти
 | POST-001 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | POST-002 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | POST-003 | DETECTION_ENGINE | postprocessing | P0 | geometry/merge regression | `VERIFIED_IN_SUPPORTED_PROFILE` |
-| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; Desktop reference timings (50265236812) and last matching session run. Single and matching-coverage comparisons now include full-DEM 1.5.0 results (tests/data/test_guarded_project.py). Regional acceptance pending | `IN_PROGRESS` |
+| ENS-001 | ENSEMBLE_ANALYSIS | ensemble | P0 | partial: Desktop/Worker runs bounded fixed 24-direction/scale plan; Desktop reference timings (50265236812) and last matching session run. Single and matching-coverage comparisons now include full-DEM 1.5.0 results (tests/data/test_guarded_project.py). tests/desktop/test_bundle_smoke.py and scripts/smoke_windows_bundle.py cover Single followed by six inputs, refinement, two scales, full I/D/S/M and statistics. Regional acceptance pending | `IN_PROGRESS` |
 | ENS-002 | ENSEMBLE_ANALYSIS | ensemble | P0 | single/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | MSC-001 | MULTISCALE_ANALYSIS | multiscale | P0 | resolution/matching tests | `VERIFIED_IN_SUPPORTED_PROFILE` |
 | LSM-001 | LSM_SPECIFICATION | support | P0 | partial: bounded I/D/S/M archive on a common projected grid, independent calibration and regional validation pending | `VERIFIED_IN_SUPPORTED_PROFILE` |
